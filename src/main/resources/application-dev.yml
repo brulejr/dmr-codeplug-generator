@@ -1,0 +1,8 @@
+# Activate with SPRING_PROFILES_ACTIVE=dev: templates reload from source without a rebuild.
+gg:
+  jte:
+    use-precompiled-templates: false
+    development-mode: true
+    template-location: src/main/jte
+    # The templates are Kotlin (.kte); development mode looks for .jte unless told.
+    template-suffix: .kte

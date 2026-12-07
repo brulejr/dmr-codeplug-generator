@@ -1,0 +1,51 @@
+# DMR Codeplug Generator
+
+Kotlin · Spring Boot · htmx · JTE · PostgreSQL · Docker
+
+Graduated from the `bootstrap-ham-appl` planning workspace on 2026-12-07. The plan and
+architecture decisions live in [`docs/`](docs/PLAN.md).
+
+## Requirements
+
+- JDK 25 (Gradle downloads it automatically through the toolchain resolver if missing)
+- Docker with Compose (PostgreSQL for development, Testcontainers for tests)
+
+## Run
+
+```bash
+./scripts/bootstrap.sh          # once: database settings and passwords into .env
+docker compose up -d            # PostgreSQL, from docker/dev
+./gradlew bootRun               # the application, on http://localhost:8080
+./gradlew test                  # unit + Testcontainers integration tests
+```
+
+Live template reload in development: run with `SPRING_PROFILES_ACTIVE=dev`.
+
+Docker is set up for three ways of running it, each in its own folder under
+[`docker/`](docker/README.md):
+
+| Folder | Use |
+| --- | --- |
+| `docker/dev/` | Development in the IDE: Docker runs only the support services (PostgreSQL) |
+| `docker/local/` | The application and its dependencies in Docker on a workstation |
+| `docker/prod/` | Production, deployed by Ansible behind Traefik and Authelia |
+
+## Layout
+
+```
+src/main/kotlin/io/brulejr/
+├── DmrCodeplugGeneratorApplication.kt
+└── home/                 # sample feature showing the conventions; replace it
+src/main/jte/             # JTE templates (.kte)
+src/main/resources/db/migration/       # Flyway migrations
+docker/                   # Dockerfile, initdb, and dev/ local/ prod/ compose files
+scripts/bootstrap.sh      # writes .env (gitignored) with the database settings
+docs/                     # PLAN.md, ADRs, research notes
+.claude/                  # CLAUDE.md + CONVENTIONS.md for Claude Code
+```
+
+## License
+
+MIT, see [`LICENSE`](LICENSE). Every source file starts with the license block.
+IntelliJ adds it to new files through the copyright profile in `.idea/copyright/`, and
+**Code → Update Copyright** adds it to any file that lacks it.

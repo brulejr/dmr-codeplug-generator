@@ -1,0 +1,69 @@
+# Sources and Targets
+
+Research notes for the plugin backlog. Checked 2026-12-06; re-check each before
+building its plugin. "Verify" marks items not yet confirmed against current docs.
+
+## Sources (ingest plugins)
+
+| Source                     | Kind                                                                | Data                                                 | Storage policy            | Notes                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| RadioID.net user database  | Feed (bulk CSV/JSON)                                                | private contacts (DMR ID, callsign, name, location)  | `STREAM_ONLY`             | very large, changes daily; the contacts source. Verify current download URL and any API key requirement |
+| RadioID.net repeaters      | Feed                                                                | DMR repeaters with color code, location              | `PERSIST` (verify terms)  |                                                                                                         |
+| BrandMeister API           | Feed (REST)                                                         | talkgroups; repeater static TG assignments           | `PERSIST`                 | verify API version and whether a key is needed for read-only calls                                      |
+| TGIF network               | Feed                                                                | talkgroup list                                       | `PERSIST`                 | verify endpoint                                                                                         |
+| RepeaterBook               | Feed (REST, `api/export.php` NA, `api/exportROW.php` rest of world) | repeaters, `DMR Capable`, `DMR ID`, `DMR Color Code` | `CACHE_TTL`               | see constraints below                                                                                   |
+| Club and network web pages | Scrape (jsoup)                                                      | per-repeater TG plans, local nets                    | `PERSIST`                 | one plugin per site; brittle by nature                                                                  |
+| Generic CSV                | Import                                                              | repeaters, channels, TGs with a column-mapping step  | `PERSIST` (owner-private) |                                                                                                         |
+| AnyTone CPS CSV export     | Import                                                              | an existing codeplug as a starting point             | `PERSIST` (owner-private) | same format as the AnyTone target, in reverse                                                           |
+| qdmr YAML                  | Import                                                              | an existing codeplug                                 | `PERSIST` (owner-private) | same format as the qdmr target, in reverse                                                              |
+| CHIRP CSV                  | Import                                                              | analog channels                                      | `PERSIST` (owner-private) |                                                                                                         |
+
+### RepeaterBook constraints (from its API wiki)
+
+- Access needs approval; commercial use needs paid access. Approval covers this
+  specific application only.
+- A server-side app gets a shared `app_` token sent as `X-RB-App-Token`; it must stay
+  server-side.
+- A unique User-Agent with an app identifier and a contact email is required.
+- Back off on 429 and honour `Retry-After`; treat any redirect on an authenticated call
+  as a stop.
+- Codeplug and radio-programming tools are a likely-approved use. Clients may cache
+  only the minimum needed.
+- **Not permitted without written consent:** offline databases, mirrors, bulk exports,
+  redistribution, public directories or maps. So RepeaterBook data does not go into
+  the shared pool; it is fetched per generation for the recipe's area.
+- Public-facing apps must credit RepeaterBook and link to RepeaterBook.com.
+
+Source: [RepeaterBook API wiki](https://www.repeaterbook.com/wiki/doku.php?do=export_raw&id=api)
+
+## Targets (output plugins)
+
+| Target                        | Output                                                                                             | Radios covered                                                                                                                                                                                   | Priority | Notes                                                                                                                                                                                                                                                                  |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| qdmr YAML                     | one `.yaml` codeplug                                                                               | many, via qdmr and `dmrconf`: AnyTone D868/D878/D578 family, Radioddity GD-77/GD-73, RD-5R, TYT/Retevis MD-390/UV380/UV390/MD-2017, BTECH DM-1701/6x2, Baofeng DM-32UV, OpenGD77-family firmware | 1        | highest coverage per unit of work; qdmr also writes to the radio. GPL-3.0 tool, but we only emit its file format. Target qdmr 0.15.x (0.15.1 latest, 2026-12-07); DM-32UV supported since 0.14. Format: [manual ch. 3](https://static.dm3mat.de/qdmr/manual/ch03.html) |
+| Radioddity GD-168 CPS format  | to be researched (M5)                                                                              | GD-168                                                                                                                                                                                           | 2        | owner's radio, not supported by qdmr (ADR-0006)                                                                                                                                                                                                                        |
+| Radioddity DB25-D CPS format  | to be researched (M5)                                                                              | DB25-D                                                                                                                                                                                           | 2        | owner's radio, not supported by qdmr (ADR-0006)                                                                                                                                                                                                                        |
+| AnyTone CPS CSV set           | ZIP of CPS import CSVs (channels, zones, talkgroups, scan lists, RX group lists, digital contacts) | AT-D878UV/UVII, AT-D578UV                                                                                                                                                                        | backlog  | column layout varies by CPS version: one writer per CPS version                                                                                                                                                                                                        |
+| OpenGD77 CPS CSV              | ZIP of CSVs                                                                                        | GD-77, DM-1801, RD-5R and others on OpenGD77 firmware                                                                                                                                            | backlog  |                                                                                                                                                                                                                                                                        |
+| TYT/Retevis CPS CSV or editcp | CSV / JSON                                                                                         | MD-380/390, MD-UV380/390                                                                                                                                                                         | later    |                                                                                                                                                                                                                                                                        |
+| dmrconfig `.conf`             | text                                                                                               | radios supported by dmrconfig                                                                                                                                                                    | later    |                                                                                                                                                                                                                                                                        |
+| CHIRP CSV                     | CSV                                                                                                | analog-only radios                                                                                                                                                                               | later    | analog subset of the IR                                                                                                                                                                                                                                                |
+
+Sources: [qdmr on GitHub](https://github.com/hmatuschek/qdmr),
+[dmrconf man page](https://manpages.ubuntu.com/manpages/noble/man1/dmrconf.1.html),
+[AnyTone D878UV codeplug notes](https://dmr-tools.github.io/codeplugs/d878uv_4.00.html),
+[RATS DMR generator (prior art)](https://codeplugs.rats.net/dmrgenerator),
+[BridgeCom contact list import guide](https://www.bridgecomsystems.com/blogs/bridgecom-tx-rx-blog/how-to-import-the-digital-contact-list)
+
+## Transforms (middle plugins), initial set in `transform-core`
+
+- **Area filter**: radius from a point, or state/county/region list.
+- **Network filter**: BrandMeister, TGIF, c-Bridge, local, analog.
+- **TG expansion**: one channel per repeater × talkgroup × timeslot from the
+  repeater's static plan, or a user-defined TG list.
+- **Zone builder**: zones by city, county, network, or a fixed user layout.
+- **Naming**: abbreviation rules and templates (e.g. `{city} {tg}`), fitted to the
+  device's name length.
+- **Scan list builder**: one per zone, or user-defined.
+- **Dedupe and ordering**: stable ordering so that small data changes give small
+  codeplug diffs.

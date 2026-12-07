@@ -1,0 +1,66 @@
+# Production: the application and its database on one Docker host, behind Traefik and
+# Authelia. The host is managed by Ansible, which checks out this repository, builds the
+# jar and runs this file; see docker/prod/README.md for what it must provide.
+#
+#   ./gradlew bootJar
+#   docker compose -f docker/prod/compose.prod.yaml --env-file <env file> up -d --build
+#
+# The application has no login of its own: Traefik sends every request through Authelia
+# first. It is published on loopback only (APP_BIND_IP) and reached by Traefik over the
+# shared Docker network (DOCKER_NETWORK, default homelab, which must already exist) as
+# http://dmr-codeplug-generator:8080, so its port cannot skip Authelia. PostgreSQL stays on the
+# stack's own network.
+name: dmr-codeplug-generator
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile
+    image: dmr-codeplug-generator:${APP_VERSION:-latest}
+    # The name Traefik's route reaches it by: backend_url http://dmr-codeplug-generator:8080.
+    container_name: ${APP_CONTAINER_NAME:-dmr-codeplug-generator}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+      POSTGRES_APP_USERNAME: ${POSTGRES_APP_USERNAME:?set POSTGRES_APP_USERNAME}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}
+    ports:
+      - "${APP_BIND_IP:-127.0.0.1}:${APP_PORT:-8080}:8080"
+    networks:
+      - default
+      - edge
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+      POSTGRES_APP_USERNAME: ${POSTGRES_APP_USERNAME:?set POSTGRES_APP_USERNAME}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}
+    ports:
+      # Loopback only: the application reaches it over the compose network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ../postgres/initdb:/docker-entrypoint-initdb.d:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+
+networks:
+  # Traefik's network, shared with the other homelab apps; created outside this stack.
+  edge:
+    name: ${DOCKER_NETWORK:-homelab}
+    external: true

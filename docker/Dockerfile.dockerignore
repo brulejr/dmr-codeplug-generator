@@ -1,0 +1,4 @@
+# The build context is the repository root, which holds .env and the sources. The image
+# needs only the jar Gradle built.
+*
+!build/libs/dmr-codeplug-generator.jar

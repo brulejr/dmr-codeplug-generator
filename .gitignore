@@ -1,0 +1,14 @@
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+# IntelliJ settings stay local, except the copyright profile that adds the MIT
+# license header to new files.
+.idea/*
+!.idea/copyright/
+*.iml
+out/
+.vscode/
+.DS_Store
+.env
+jte-classes/

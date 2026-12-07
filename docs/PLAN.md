@@ -1,0 +1,601 @@
+# DMR Codeplug Generator: Project Plan
+
+|            |                                                              |
+| ---------- | ------------------------------------------------------------ |
+| Project    | `dmr-codeplug-generator`                                     |
+| Stage      | Scaffolded (2026-12-07) |
+| Created    | 2026-12-06                                                   |
+| Stack      | Kotlin · Spring Boot 4 · htmx · Docker (see `docs/STACK.md`) |
+| Repository | this repository (graduated 2026-12-07) |
+
+## 1. Problem and goals
+
+Building a DMR codeplug by hand means gathering repeaters, talkgroups and contacts
+from several places, reconciling them, then re-keying them into each radio's CPS in
+that CPS's own format and within that radio's limits. Doing it again for a second radio
+model, or a trip to a new area, means doing it all again.
+
+Goals:
+
+1. **Ingest** DMR data from many sources (file imports, web scraping, online feeds)
+   into one normalized, provenance-tracked data pool.
+2. **Select and transform** that pool for a specific purpose and device: by area,
+   network, mode, naming rules and zone layout, saved as a reusable _recipe_.
+3. **Generate** a codeplug for several target CPS platforms from the same recipe, fitted
+   to each device's limits, with clear warnings for anything dropped or truncated.
+4. **Stream** the large DMR contacts list at generation time, filtered, without ever
+   storing it.
+5. **Extend** through plugins on the ingest, transform and output sides, so new
+   sources and radios are added without touching the core.
+
+## 2. Users and roles
+
+A multi-user web application for the owner and a few invited friends, hosted on the
+owner's homelab (ADR-0004). Users log in through Authelia over OIDC (ADR-0005); the app
+never stores passwords.
+
+| Role                | Can                                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Operator** (user) | keep a profile (callsign, DMR ID), upload private imports, build recipes, generate and download codeplugs, share recipes and imports |
+| **Admin**           | everything above, plus manage shared sources and their schedules, enable/disable plugins, manage users                               |
+
+Roles come from Authelia groups, mapped in `AccountDatafill`: membership of the
+operator group is required to log in at all, and the admin group adds `ROLE_ADMIN`.
+An account row is created on first login, keyed by the OIDC issuer and subject.
+
+## 3. Scope
+
+### In scope (v1)
+
+- Repeaters (DMR and analog), simplex channels, talkgroups, per-repeater static
+  talkgroup plans, digital contacts (streamed), zones, scan lists, RX group lists.
+- Sources: file imports, at least two online feeds, one scraper.
+- Targets, in this order (ADR-0006):
+  1. qdmr YAML (covers the owner's Baofeng DM-32UV, through qdmr 0.14+)
+  2. native CPS formats for the owner's radios that qdmr does not support:
+     Radioddity GD-168 and Radioddity DB25-D (format to be researched, see M5)
+  3. later, unvalidated by the owner: AnyTone D878UV/D578UV CPS CSV, OpenGD77 CPS CSV
+- Download as a ZIP of CPS import files plus a generation report.
+
+### Out of scope (for now)
+
+- Writing directly to radios over USB (users import into their CPS, or use
+  qdmr/dmrconf, which already do this).
+- Reading binary vendor codeplug files (`.rdt`, `.img`).
+- Mobile app; offline desktop app.
+- Firmware management.
+- Public sign-up (ADR-0004).
+
+## 4. Domain model
+
+Two layers: the **pool** (normalized data from sources, in Postgres, §6) and the
+**codeplug IR** (vendor-neutral intermediate representation of one generated
+codeplug, in memory, §5.5).
+
+```mermaid
+classDiagram
+  direction LR
+  class Source { id; pluginId; storagePolicy; schedule; owner; visibility; priority }
+  class SourceRun { startedAt; status; counts; warnings }
+  class Repeater { callsign; rxHz; txHz; colorCode; lat; lon; network; status }
+  class Talkgroup { number; name; network; category }
+  class TalkgroupAssignment { timeslot; static/dynamic }
+  class SimplexChannel { name; freqHz; mode; tone }
+  class Recipe { name; owner; spec(selection, transforms[]); target; deviceProfile }
+  class GenerationRun { recipe; startedAt; status; artifact; report }
+  Source "1" --> "*" SourceRun
+  SourceRun "1" --> "*" Repeater : provenance
+  Repeater "1" --> "*" TalkgroupAssignment
+  TalkgroupAssignment "*" --> "1" Talkgroup
+  Recipe "1" --> "*" GenerationRun
+```
+
+Every pool record carries **provenance** (source, run, source-native key) so that
+merges are explainable and a re-ingest updates rather than duplicates.
+
+### 4.1 Units and representations
+
+These hold everywhere: database, plugin API, IR. They are converted only at the edges
+(CSV columns in MHz, UI display).
+
+| Quantity        | Representation                                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Frequency       | `Long` hertz (`BIGINT` in SQL). Never floating point MHz                                                               |
+| CTCSS tone      | `Int` tenths of a hertz (`1000` = 100.0 Hz)                                                                            |
+| DCS code        | octal code as `Int` (`23` = D023) plus `inverted: Boolean`                                                             |
+| Color code      | `Int` 0–15                                                                                                             |
+| Timeslot        | enum `TS1`, `TS2`                                                                                                      |
+| DMR ID          | `Int` (fits 24 bits)                                                                                                   |
+| Location        | WGS84 `Double` latitude and longitude, nullable together                                                               |
+| Time            | `Instant`, `TIMESTAMPTZ`, UTC; displayed in the browser's zone                                                         |
+| Country, region | ISO 3166-1 alpha-2 country; region (state/province) as free text from the source, normalized to ISO 3166-2 where known |
+
+## 5. Architecture
+
+### 5.1 Pipeline
+
+```mermaid
+flowchart LR
+  subgraph Ingest
+    S1[Import plugins] --> N
+    S2[Feed plugins] --> N
+    S3[Scrape plugins] --> N
+    N[Normalize + merge] --> P[(Pool: Postgres)]
+  end
+  subgraph Generate["Generate (per recipe)"]
+    P --> SEL[Select]
+    L[Live sources: CACHE_TTL / STREAM_ONLY] --> SEL
+    SEL --> T[Transform chain]
+    T --> IR[Codeplug IR]
+    IR --> FIT[Fit to device profile]
+    FIT --> W[Target writer plugin]
+    C[Contact stream] --> W
+    W --> Z[ZIP + report]
+  end
+```
+
+Plugins sit at three points: **sources** (ingest), **transforms** (middle) and
+**targets** (output). Contacts are a specialised source that is only ever streamed
+straight into the target writer.
+
+### 5.2 Source storage policy
+
+Not every source may, or should, be stored. Each source plugin declares one policy
+(ADR-0002):
+
+| Policy        | Meaning                                                                  | Examples                                                         |
+| ------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `PERSIST`     | ingested on a schedule into the pool                                     | BrandMeister talkgroups, user CSV imports, scraped club TG plans |
+| `CACHE_TTL`   | fetched on demand, held in a short-lived cache, never in the pool tables | RepeaterBook                                                     |
+| `STREAM_ONLY` | fetched during a generation, consumed once, discarded                    | RadioID contacts list                                            |
+
+The RadioID contacts download may be kept as a raw file on a cache volume for a few
+hours so that several generations share one download (ADR-0003). It never enters
+Postgres.
+
+### 5.3 Feature packages (application, root `src/`)
+
+Per `CONVENTIONS.md`, each feature has its own `@Configuration`, `*Datafill`,
+`*Service`, `*Controller`, `*HealthIndicator`, `*InfoContributor`. Features with screens
+also have a `*ViewController` (`@Controller`) for their htmx views. Packages live under
+`io.brulejr`; configuration lives under `dmr.*` (the sample `home` feature's `app.home`
+prefix goes away with it in M0).
+
+| Feature package | Responsibility                                                  | Datafill prefix  |
+| --------------- | --------------------------------------------------------------- | ---------------- |
+| `account`       | accounts from OIDC, roles, operator profile (callsign, DMR ID)  | `dmr.account`    |
+| `plugin`        | plugin registry, descriptors, parameter schemas, enable/disable | `dmr.plugin`     |
+| `ingest`        | runs source plugins on schedule or upload, records `SourceRun`s | `dmr.ingest`     |
+| `catalog`       | the pool: normalize, merge/dedupe, query, provenance            | `dmr.catalog`    |
+| `contacts`      | streaming contact access, filters, transient file cache         | `dmr.contacts`   |
+| `recipe`        | user recipes: selection, transform chain, target + device       | `dmr.recipe`     |
+| `device`        | device profiles (limits, capabilities) contributed by targets   | `dmr.device`     |
+| `generation`    | pipeline orchestration, fit-to-device, artifacts, reports       | `dmr.generation` |
+
+Cross-cutting packages (not features): `security`, `web` (layout, htmx helpers,
+error pages), `observability`.
+
+Every plugin also follows the conventions: it is its own feature package with its own
+`@Configuration`, `*Datafill`, `*HealthIndicator` (e.g. "feed reachable, last run OK")
+and `*InfoContributor` (plugin id, version, capabilities).
+
+### 5.4 Gradle modules
+
+The application stays in the root project's `src/`, as `STACK.md` prescribes and the
+scaffold already has it; `plugin-api` and the plugins are subprojects (ADR-0007).
+
+```
+dmr-codeplug-generator/
+├── src/                     # Spring Boot application, feature packages above
+├── plugin-api/              # interfaces + IR + descriptors; no Spring Web dependency
+└── plugins/
+    ├── source-csv-import/
+    ├── source-radioid/      # contacts (STREAM_ONLY) + repeaters
+    ├── source-brandmeister/
+    ├── source-repeaterbook/ # after API approval
+    ├── transform-core/      # radius, network, naming, zone builder, TG expansion
+    ├── target-qdmr/
+    ├── target-<gd168>/      # names settled by the M5 research step
+    └── target-<db25d>/
+```
+
+| Thing                     | Convention                                                                |
+| ------------------------- | ------------------------------------------------------------------------- |
+| Plugin id                 | the module name, e.g. `target-qdmr`                                       |
+| Plugin package            | `io.brulejr.plugins.<kind>.<name>`, e.g. `io.brulejr.plugins.target.qdmr` |
+| Plugin API package        | `io.brulejr.pluginapi` (not `io.brulejr.plugin`, which is the feature)    |
+| Enable flag               | `dmr.plugins.<id>.enabled` (`@ConditionalOnProperty`, default `true`)     |
+| Plugin Datafill prefix    | `dmr.plugins.<id>`                                                        |
+| `plugin-api` dependencies | Kotlin stdlib only; no Spring                                             |
+| Plugin dependencies       | `plugin-api`, Spring Boot autoconfigure/actuator; never the app           |
+
+### 5.5 Plugin API
+
+```kotlin
+interface Plugin {
+    val descriptor: PluginDescriptor
+}
+
+interface SourcePlugin : Plugin {
+    val storagePolicy: StoragePolicy
+    fun fetch(ctx: SourceContext): SourceBatch // repeaters, talkgroups, assignments, channels
+}
+
+interface ContactSourcePlugin : Plugin {
+    fun stream(filter: ContactFilter): Sequence<PrivateContact>
+}
+
+interface TransformPlugin : Plugin {
+    fun apply(input: CodeplugIR, params: ParameterValues, ctx: TransformContext): CodeplugIR
+}
+
+interface TargetPlugin : Plugin {
+    val deviceProfiles: List<DeviceProfile>
+    fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink): WriteReport
+}
+```
+
+`SourceContext` carries the source's parameter values, the uploaded file (for
+imports), the last successful run's time, an HTTP client already set up with the
+User-Agent and back-off rules of §7, and a `warn(...)` sink. A `SourceBatch` holds
+plain records (`SourceRepeater`, `SourceTalkgroup`, ...) each with its `nativeKey`; the
+`catalog` feature, not the plugin, does merging.
+
+**Descriptor and parameter schema:**
+
+```kotlin
+data class PluginDescriptor(
+    val id: String,                 // module name
+    val version: String,
+    val kind: PluginKind,           // SOURCE, CONTACT_SOURCE, TRANSFORM, TARGET
+    val name: String,
+    val description: String,
+    val parameters: List<ParameterSpec>,
+    val terms: SourceTerms? = null, // terms-of-use URL, required attribution text/link
+)
+
+data class ParameterSpec(
+    val key: String, val label: String, val type: ParameterType,
+    val required: Boolean = false, val default: String? = null, val help: String? = null,
+)
+
+sealed interface ParameterType {
+    data class Text(val maxLength: Int? = null, val pattern: String? = null) : ParameterType
+    data class Integer(val min: Long? = null, val max: Long? = null) : ParameterType
+    data class Decimal(val min: Double? = null, val max: Double? = null) : ParameterType
+    data object Bool : ParameterType
+    data class Choice(val options: List<Option>, val multiple: Boolean = false) : ParameterType
+    data object GeoPoint : ParameterType               // lat,lon
+    data class Distance(val maxKm: Double) : ParameterType
+    data class Upload(val accept: List<String>) : ParameterType  // imports only
+}
+```
+
+Values travel as `ParameterValues` (string map, parsed and validated against the specs
+by the `plugin` feature). Secrets such as API tokens are never parameters: they live in
+the plugin's `*Datafill` from the environment (§8). The UI renders every plugin's form
+from its specs, with no per-plugin UI code.
+
+**Codeplug IR** (in `plugin-api`, immutable, built per generation, never persisted).
+Elements refer to each other by stable string ids, not object references, so a
+transform can rebuild one list without rewiring the others, and the same input gives
+the same ids (small data change, small codeplug diff).
+
+```kotlin
+data class CodeplugIR(
+    val settings: RadioSettings,
+    val channels: List<Channel>,
+    val zones: List<Zone>,
+    val scanLists: List<ScanList>,
+    val rxGroupLists: List<RxGroupList>,
+    val talkgroups: List<TalkgroupContact>,
+)
+data class RadioSettings(val callsign: String, val dmrId: Int, val introLines: List<String>)
+
+sealed interface Channel {
+    val id: String; val name: String; val rxHz: Long; val txHz: Long
+    val power: Power; val scanListId: String?; val provenance: Provenance?
+}
+data class DigitalChannel(/* common fields */, val colorCode: Int, val timeslot: Timeslot,
+    val txTalkgroupId: String?, val rxGroupListId: String?) : Channel
+data class AnalogChannel(/* common fields */, val bandwidth: Bandwidth,
+    val rxTone: Tone?, val txTone: Tone?) : Channel
+
+sealed interface Tone {
+    data class Ctcss(val deciHz: Int) : Tone
+    data class Dcs(val code: Int, val inverted: Boolean) : Tone
+}
+data class Zone(val id: String, val name: String, val channelIds: List<String>)
+data class ScanList(val id: String, val name: String, val channelIds: List<String>)
+data class RxGroupList(val id: String, val name: String, val talkgroupIds: List<String>)
+data class TalkgroupContact(val id: String, val name: String, val number: Int, val callType: CallType)
+data class PrivateContact(val dmrId: Int, val callsign: String, val name: String?,
+    val city: String?, val region: String?, val country: String?)
+```
+
+Discovery: each plugin module ships a Spring `@Configuration` that declares its beans
+with `@Bean`, registered as auto-configuration. The app collects them as
+`List<SourcePlugin>`, `List<TargetPlugin>` and so on. See ADR-0001.
+
+### 5.6 Fit to device
+
+`DeviceProfile` lists hard limits (max channels, zones, channels per zone, scan lists,
+channels per scan list, RX group lists, talkgroups, name length per element kind,
+contact capacity, supported features such as analog or dual-timeslot). Targets
+contribute profiles; the `device` feature lists them.
+
+The `generation` feature fits the IR to the profile before writing, in this order:
+abbreviate names (the recipe's naming rules, then truncation), split over-full zones
+(`Name 1`, `Name 2`), drop channels beyond capacity (lowest recipe order first), cap
+contacts. **Every change is a report entry.** Nothing is silently dropped.
+
+### 5.7 Generation execution
+
+See ADR-0010.
+
+- A generation runs asynchronously on a bounded executor of virtual threads
+  (`dmr.generation.max-concurrent`, default 2). Starting one returns its
+  `GenerationRun` id at once.
+- Progress events (stage, message, percentage) go to an in-memory per-run event
+  stream exposed as SSE (`/generations/{id}/events`, htmx `sse` extension). A page
+  opened later, or after a restart, reads the persisted status instead.
+- The recipe is snapshotted into the run, so a later edit doesn't change what a run
+  produced.
+- Artifacts: `${dmr.generation.artifact-dir}/<run-id>/<recipe>-<target>-<yyyyMMdd-HHmm>.zip`,
+  containing the target's files, `report.json` and `report.html`.
+- A report entry is `{severity: INFO|WARN|ERROR, stage: select|transform:<id>|fit|write,
+code, subject, detail}`, with codes such as `NAME_ABBREVIATED`, `NAME_TRUNCATED`,
+  `ZONE_SPLIT`, `CHANNEL_DROPPED`, `CONTACTS_CAPPED`, `LIVE_SOURCE_FAILED`. Report
+  counts are also stored on the `GenerationRun` row.
+- A daily `@Scheduled` job removes artifacts older than `dmr.generation.retention`
+  (default `7d`) and marks their runs `EXPIRED`.
+
+## 6. Data and persistence
+
+PostgreSQL with Flyway and Spring Data JDBC. One migration per change, never edited
+after merge. Pool and recipe details are in ADR-0008 and ADR-0009.
+
+### 6.1 Tables
+
+| Table                          | Key columns                                                                                                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `account`                      | `id`, `oidc_issuer`+`oidc_subject` (unique), `username`, `email`, `callsign`, `dmr_id`, `admin`, `last_login_at`                                                                                 |
+| `source`                       | `id`, `plugin_id`, `name`, `owner_id` (null = shared), `visibility`, `params` JSONB, `schedule` (cron, null = manual), `priority`, `enabled`                                                     |
+| `source_run`                   | `id`, `source_id`, `trigger` (SCHEDULE, MANUAL, UPLOAD), `status`, `started_at`, `finished_at`, `counts` JSONB, `warnings` JSONB, `upload_path`                                                  |
+| `repeater`                     | `id`, `owner_id`, `callsign`, `name`, `rx_hz`, `tx_hz`, `mode` (DMR, FM, MIXED), `color_code`, `rx_tone`/`tx_tone`, `lat`, `lon`, `city`, `region`, `country`, `network`, `status`, `retired_at` |
+| `repeater_provenance`          | `repeater_id`, `source_id`, `native_key` (unique with `source_id`), `last_run_id`, `fields` JSONB (that source's normalized values), `last_seen_at`                                              |
+| `talkgroup`                    | `id`, `network`, `number` (unique with `network`), `name`, `category`                                                                                                                            |
+| `talkgroup_assignment`         | `repeater_id`, `talkgroup_id`, `timeslot`, `kind` (STATIC, DYNAMIC), `source_id`                                                                                                                 |
+| `simplex_channel`              | `id`, `owner_id`, `name`, `freq_hz`, `mode`, `color_code`, `tone`, plus a provenance row like repeaters                                                                                          |
+| `recipe`                       | `id`, `owner_id`, `name`, `visibility`, `target_plugin_id`, `device_profile_id`, `spec` JSONB, `spec_version`                                                                                    |
+| `recipe_share`, `source_share` | `(item_id, account_id)` for read-only sharing (M6)                                                                                                                                               |
+| `generation_run`               | `id`, `recipe_id`, `owner_id`, `status`, `started_at`, `finished_at`, `recipe_snapshot` JSONB, `artifact_path`, `report_counts` JSONB                                                            |
+
+### 6.2 Merge and dedupe
+
+- **Within a source:** `(source_id, native_key)` identifies a record; a re-ingest
+  updates it. A record missing from a successful run is kept (last good data) and gets
+  `retired_at` after `dmr.catalog.retire-after-runs` (default 3) consecutive misses.
+- **Across sources:** two repeater records are the same repeater when they have the
+  same owner scope, the same `rx_hz` and `tx_hz`, and either the same callsign (case
+  insensitive) or locations within `dmr.catalog.match-radius-km` (default 2 km).
+- **Field values:** each field takes the value from the highest-`priority` source
+  that has one; ties go to the most recently seen. Every source's own values stay in
+  `repeater_provenance.fields`, and conflicts are recorded as run warnings and shown in
+  the pool browser.
+- **Owner scope:** private (user-imported) records merge only with that user's other
+  private records, never into shared rows. At selection time a user's private record
+  replaces a shared record that matches it.
+
+### 6.3 Other storage
+
+- **Generated artifacts**: on the `artifacts` volume, purged after the retention
+  period (§5.7). Users can regenerate at any time.
+- **Contacts**: never written to Postgres. Downloaded from RadioID into the
+  `contacts-cache` volume, kept up to `dmr.contacts.cache-ttl` (default `6h`),
+  filtered as it streams, written straight into the artifact (ADR-0003).
+- **Uploads**: on the `uploads` volume, the original file kept with its `SourceRun` for
+  re-processing, owned by the uploader. Size limit `dmr.ingest.max-upload-size`
+  (default 5 MB).
+
+### 6.4 CSV import format (M1)
+
+The `source-csv-import` plugin first accepts one documented format: UTF-8, comma
+separated, header row, columns matched by name (case insensitive, unknown columns
+ignored with a warning). An interactive column-mapping step for arbitrary CSVs comes
+later (backlog, §12.1).
+
+| Column                                     | Required  | Meaning                                                                                           |
+| ------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------- |
+| `kind`                                     | yes       | `repeater` or `simplex`                                                                           |
+| `name`                                     | yes       | display name                                                                                      |
+| `callsign`                                 | repeaters | repeater callsign                                                                                 |
+| `rx_mhz`                                   | yes       | what the radio receives, MHz with up to 6 decimals                                                |
+| `tx_mhz`                                   | repeaters | what the radio transmits; defaults to `rx_mhz`                                                    |
+| `mode`                                     | yes       | `DMR`, `FM` or `MIXED`                                                                            |
+| `color_code`                               | DMR       | 0–15                                                                                              |
+| `ctcss_tx`, `ctcss_rx`, `dcs_tx`, `dcs_rx` | no        | analog tones (`100.0`, `D023N`, `D023I`)                                                          |
+| `lat`, `lon`                               | no        | decimal degrees                                                                                   |
+| `city`, `region`, `country`                | no        | location text; `country` ISO alpha-2                                                              |
+| `network`                                  | no        | e.g. `BrandMeister`, `TGIF`, `local`                                                              |
+| `talkgroups`                               | no        | static plan, e.g. `TS1:91,3100;TS2:3172` (network from `network`)                                 |
+| `key`                                      | no        | stable native key; defaults to `callsign` + `rx_mhz` + `tx_mhz`, or `name` + `rx_mhz` for simplex |
+
+A bad row becomes a run warning with its line number and is skipped. The run fails if
+more than `dmr.plugins.source-csv-import.max-bad-row-ratio` (default 0.2) of rows are
+bad.
+
+## 7. External integrations
+
+Details and links are in `SOURCES-AND-TARGETS.md`. Rules for every integration:
+
+- A unique `User-Agent` naming the app and a contact address (configured in `*Datafill`).
+- Respect `Retry-After` and back off on 429; no retries on auth or scope errors.
+- Every fetch is a `SourceRun` with counts, timing and warnings, visible in the UI.
+- Each source's terms of use are recorded in its plugin's descriptor and honoured by
+  its storage policy. Attribution required by a source (RepeaterBook) is shown on the
+  pages that display its data and in reports.
+
+## 8. Security and multi-tenancy
+
+- Spring Security as an OIDC client of Authelia (ADR-0005). Traefik routes to the app
+  without the Authelia forward-auth middleware; the app does its own login.
+  `/actuator/health` stays anonymous.
+- In the `dev` profile and `docker/local`, a `local-login` profile replaces OIDC with
+  form login for two configured users (one operator, one admin). The app refuses to
+  start with `local-login` and `prod` together.
+- Shared pool data is readable by all users. User imports and recipes are private by
+  default, shareable read-only with other users.
+- Every repository query on user-owned data is scoped by owner in the `*Service`, and
+  tested.
+- Secrets (OIDC client secret, RepeaterBook app token) live only server-side, in
+  environment variables bound through `*Datafill`.
+
+## 9. UI (htmx)
+
+| Screen        | Key htmx interactions                                                                                                            |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard     | recent generations, source health badges (polling `hx-trigger="every 30s"`)                                                      |
+| Sources       | list, run now, run history; upload form with progress                                                                            |
+| Pool browser  | filter by area/network/mode, live search (`hx-trigger="keyup changed delay:300ms"`), provenance per record, map later            |
+| Recipe editor | selection filters, ordered transform chain (add, reorder, remove rows), target + device; preview counts update as filters change |
+| Generate      | run with live progress (SSE via htmx `sse` extension), report, download                                                          |
+| Profile       | callsign, DMR ID                                                                                                                 |
+| Admin         | plugins on/off, schedules, users                                                                                                 |
+
+Plugin parameter forms are rendered from `PluginDescriptor.parameters`.
+
+## 10. Operations
+
+- One image, `eclipse-temurin:25-jre` runtime, built from `docker/Dockerfile`.
+- Compose stacks per `docker/README.md`: `docker/dev` (Postgres only, app in the IDE),
+  `docker/local` (whole stack on a workstation), `docker/prod` (Ansible, behind
+  Traefik). No Keycloak. Authelia's OIDC client registration for the app lives in the
+  homelab's Ansible, outside this repository; the app's issuer URL, client id and
+  secret come from the environment.
+- Volumes: `postgres-data`, `artifacts`, `uploads`, `contacts-cache`. Each is added to
+  the `local` and `prod` stacks in the milestone that first needs it.
+- Actuator: per-feature and per-plugin health and info.
+- Scheduled ingests via Spring scheduling. One instance only; add ShedLock if that
+  ever changes.
+
+## 11. Testing strategy
+
+Every test runs in `./gradlew build`, except opt-in live smoke tests.
+
+- **Golden-file tests** for every target: a fixed IR in, byte-for-byte expected CSV or
+  YAML out, under `src/test/resources/golden/` of the target module. Re-validate goldens
+  by importing them into the real CPS when a CPS version changes.
+- **Recorded-response tests** for each feed and scraper (WireMock, in-process), plus an
+  opt-in live smoke test per source (`-PliveTests`).
+- **Testcontainers Postgres** for catalog merge and owner-scoping tests.
+- **Security tests** with Spring Security's `oidcLogin()` test support; no identity
+  provider needed.
+- **Streaming test** for contacts: generation of a 300k-row contact list stays within
+  a fixed heap budget.
+
+## 12. Milestones
+
+Each step (`1a`, `1b`, ...) is one branch and one pull request. Exit criteria are
+marked **[auto]** (covered by a test in `./gradlew build`) or **[manual]** (the owner
+checks by hand; the PR lists these under "Manual checks").
+
+| #   | Milestone                 | Status      |
+| --- | ------------------------- | ----------- |
+| 0   | Walking skeleton          | In progress |
+| 1   | First end-to-end codeplug | Not started |
+| 2   | Streamed contacts         | Not started |
+| 3   | Online feeds              | Not started |
+| 4   | Recipes and transforms    | Not started |
+| 5   | The owner's other radios  | Not started |
+| 6   | Multi-user polish         | Not started |
+| 7   | Scrapers and RepeaterBook | Not started |
+
+### M0 Walking skeleton
+
+Done at scaffold: repository, Docker stacks, Postgres with Flyway, health and info, the
+sample `home` feature.
+
+| Step | Delivers                                                                                                                                                                                                  | Exit criteria                                                                                                                                                                                                                                                                                                              |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0a   | Gradle multi-module: `plugin-api` and an empty `plugins/` included by `settings.gradle.kts`; `plugin` feature collecting plugins (none yet) with health and info                                          | [auto] build green; [auto] context loads with zero plugins and `/actuator/info` lists them                                                                                                                                                                                                                                 |
+| 0b   | `account` feature and `security` package: OIDC client (prod), `local-login` form login (dev/local), account provisioning on first login, group-to-role mapping, profile page; `web` layout; remove `home` | [auto] anonymous request redirected to login; [auto] OIDC user with operator group gets an account row, without it gets 403; [auto] admin group gives `ROLE_ADMIN`; [auto] `local-login` with `prod` fails startup; [manual] `docker compose` local stack: log in, health green; [manual] homelab: log in through Authelia |
+
+### M1 First end-to-end codeplug
+
+| Step | Delivers                                                                                                                                                                                    | Exit criteria                                                                                                                                        |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1a   | `plugin-api`: descriptor, parameter schema, IR, source/target interfaces, `ArtifactSink`; parameter validation in `plugin`                                                                  | [auto] unit tests for parameter parsing and validation                                                                                               |
+| 1b   | `catalog` pool tables and merge (§6), `ingest` with upload runs, `source-csv-import` plugin (§6.4), sources page with upload and run history, read-only pool browser                        | [auto] Testcontainers: re-import updates, doesn't duplicate; cross-source merge; private rows invisible to another user; [auto] CSV bad-row handling |
+| 1c   | `target-qdmr` writing qdmr 0.15.x extensible YAML; a generic qdmr device profile                                                                                                            | [auto] golden tests: digital and analog channels, zones, talkgroups, RX group lists; [manual] golden opens in qdmr 0.15.1 without errors             |
+| 1d   | minimal `recipe` (name, select by sources + country/region, target + profile) and `generation` (one channel per repeater × static TG, one zone, run async per §5.7, ZIP + report, download) | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [manual] that YAML opens in qdmr and writes to the DM-32UV                             |
+
+### M2–M7
+
+Each is broken into steps by the planning pass at its start, recorded here before
+coding.
+
+| #   | Delivers                                                                                                                                  | Exit criteria                                                                                                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2   | RadioID contact plugin with file cache (ADR-0003), filters (country, region), streaming into targets                                      | [auto] contacts in output, none in DB; [auto] heap budget test; [manual] contacts on the DM-32UV                                               |
+| 3   | BrandMeister talkgroups, RadioID repeaters, scheduled ingest, run history                                                                 | [auto] recorded-response tests; [auto] re-run merges without duplicates; [manual] pool refreshes on schedule on the homelab                    |
+| 4   | `transform-core` plugins (see `SOURCES-AND-TARGETS.md`), full recipe editor, device profiles with fit + report                            | [auto] same recipe, two device profiles, two correct outputs with reports (goldens); [manual] DM-32UV codeplug from a real recipe works on air |
+| 5   | Research the GD-168 and DB25-D CPS import formats (record in `SOURCES-AND-TARGETS.md`), then one target plugin each, with device profiles | [auto] goldens; [manual] goldens imported into each CPS and written to each radio                                                              |
+| 6   | Sharing, admin screens (plugins, schedules, users), artifact retention                                                                    | [auto] second user cannot see first user's private data; [auto] retention purge                                                                |
+| 7   | First scraper plugin; RepeaterBook live source (`CACHE_TTL`) once approved                                                                | [auto] scraper recorded tests; [auto] RepeaterBook data never in pool tables; [manual] attribution shown                                       |
+
+### 12.1 Backlog (unscheduled)
+
+- AnyTone D878UV/D578UV CPS CSV target and OpenGD77 CPS CSV target (no owned radio to
+  validate against).
+- Interactive CSV column mapping; qdmr YAML, AnyTone CSV and CHIRP CSV imports.
+- TGIF talkgroups; pool map view.
+- Local Authelia (or another OIDC provider) in `docker/dev` to exercise the real login
+  path off the homelab.
+
+### 12.2 Definition of done (every step)
+
+- `./gradlew build` green; every [auto] criterion has a test.
+- Conventions hold: new features and plugins have `@Configuration`, `*Datafill`,
+  `*Service`, controllers, `*HealthIndicator`, `*InfoContributor`; no `@Component` or
+  `@Service`; MIT header on every new file.
+- User-owned data is owner-scoped and tested.
+- New design choices have an ADR; this plan reflects what was built (status column,
+  step rows, any changed section).
+- The PR description lists the [manual] checks for the owner.
+
+### 12.3 Owner actions outside the code
+
+- Apply for RepeaterBook API access (personal, non-commercial; ADR-0004) well before
+  M7.
+- Register the app as an OIDC client in the homelab Authelia (M0, step 0b).
+- Find and install the CPS for the GD-168 and DB25-D (M5).
+
+## 13. Risks
+
+| Risk                                                                | Likelihood | Impact | Mitigation                                                                                     |
+| ------------------------------------------------------------------- | ---------- | ------ | ---------------------------------------------------------------------------------------------- |
+| Source terms restrict storage or redistribution (RepeaterBook does) | High       | High   | storage policies, attribution, apply for API access early                                      |
+| CPS import formats change between CPS versions                      | High       | Medium | target plugins versioned per CPS version; golden tests                                         |
+| GD-168 or DB25-D CPS has no usable import format                    | Medium     | Medium | research step first in M5; fall back to qdmr if it gains support, or drop the radio from scope |
+| Contacts list size stresses memory or time                          | Medium     | Medium | streaming end to end, filters applied before writing                                           |
+| Scrapers break when sites change                                    | High       | Low    | isolate per plugin, health indicator flags failures, keep last good data                       |
+| Same repeater from several sources, slightly different              | High       | Medium | merge rules of §6.2, provenance shown in UI                                                    |
+| Device limits silently corrupt a codeplug                           | Medium     | High   | fit-to-device step, every change in the report                                                 |
+
+## 14. Decisions
+
+All decisions raised in planning are settled. New ones get an ADR when settled.
+
+| #   | Question                                                          | Decision                                                                               | ADR              |
+| --- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------- |
+| D1  | htmx controllers vs the `@RestController` rule                    | `*ViewController` (`@Controller`) for HTML, `*Controller` (`@RestController`) for REST | `CONVENTIONS.md` |
+| D2  | Plugin mechanism                                                  | Gradle modules + Spring auto-configuration                                             | 0001             |
+| D3  | Does "never stored" allow a transient cache of the contacts file? | yes: shared file cache, 6 h TTL, never in the database                                 | 0003             |
+| D4  | Authentication                                                    | OIDC with Authelia as provider; form login only in dev/local                           | 0005             |
+| D5  | Audience and hosting                                              | personal: owner and a few friends, homelab, non-commercial                             | 0004             |
+| D6  | First physical radios to validate against                         | Baofeng DM-32UV (via qdmr), Radioddity GD-168, Radioddity DB25-D                       | 0006             |
+| D7  | Where the application module lives                                | root `src/`, per `STACK.md`                                                            | 0007             |
+| D8  | Pool model, units and merge rules                                 | §4.1, §6.1, §6.2                                                                       | 0008             |
+| D9  | Recipe storage                                                    | one JSONB `spec` column, validated against plugin descriptors                          | 0009             |
+| D10 | Generation execution and artifacts                                | async on virtual threads, SSE progress, ZIP on a volume, JSON + HTML report            | 0010             |
