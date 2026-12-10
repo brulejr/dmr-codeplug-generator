@@ -26,3 +26,8 @@ MHz loses precision and breaks equality on frequency, which merging depends on.
 ## Alternatives considered
 - **Last-writer-wins without provenance:** simpler, but unexplainable merges.
 - **Fuzzy frequency matching:** catches rounding, but risks merging distinct repeaters.
+
+## Amendments
+- 2026-12-10: ADR-0012 adds talkgroup ownership, per-source talkgroup plans, the
+  radio's point of view for frequencies, text tone columns, simplex provenance, upload
+  runs as complete snapshots, and source deletion. It drops the `visibility` columns.

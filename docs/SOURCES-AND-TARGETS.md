@@ -55,12 +55,18 @@ Sources: [qdmr on GitHub](https://github.com/hmatuschek/qdmr),
 [RATS DMR generator (prior art)](https://codeplugs.rats.net/dmrgenerator),
 [BridgeCom contact list import guide](https://www.bridgecomsystems.com/blogs/bridgecom-tx-rx-blog/how-to-import-the-digital-contact-list)
 
+## Selection and expansion (core, not plugins; ADR-0011)
+
+- **Area filter** (selection): radius from a point, or state/county/region list.
+- **Network filter** (selection): BrandMeister, TGIF, c-Bridge, local, analog.
+- **TG expansion** (expansion step): one channel per repeater × talkgroup × timeslot
+  from the repeater's static plan, or a user-defined TG list. M1 rules in ADR-0013.
+
 ## Transforms (middle plugins), initial set in `transform-core`
 
-- **Area filter**: radius from a point, or state/county/region list.
-- **Network filter**: BrandMeister, TGIF, c-Bridge, local, analog.
-- **TG expansion**: one channel per repeater × talkgroup × timeslot from the
-  repeater's static plan, or a user-defined TG list.
+Transforms run on the IR after expansion. They read a channel's city, network or
+location through `TransformContext.candidate(id)`.
+
 - **Zone builder**: zones by city, county, network, or a fixed user layout.
 - **Naming**: abbreviation rules and templates (e.g. `{city} {tg}`), fitted to the
   device's name length.

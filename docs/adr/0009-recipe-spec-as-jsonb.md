@@ -23,3 +23,8 @@ keyed by `spec_version`.
 ## Alternatives considered
 - **Normalized tables** (`recipe_transform`, `recipe_transform_param`): integrity, but a
   migration per parameter shape and awkward ordering updates.
+
+## Amendments
+- 2026-12-10: the spec gains an `expansion` section between `selection` and
+  `transforms` (ADR-0011): `{selection: {...}, expansion: {...}, transforms: [...]}`.
+  Area and network filters belong to `selection`, not to the transform chain.

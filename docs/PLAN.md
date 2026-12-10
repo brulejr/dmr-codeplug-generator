@@ -75,13 +75,13 @@ codeplug, in memory, §5.5).
 ```mermaid
 classDiagram
   direction LR
-  class Source { id; pluginId; storagePolicy; schedule; owner; visibility; priority }
+  class Source { id; pluginId; storagePolicy; schedule; owner; priority }
   class SourceRun { startedAt; status; counts; warnings }
   class Repeater { callsign; rxHz; txHz; colorCode; lat; lon; network; status }
   class Talkgroup { number; name; network; category }
   class TalkgroupAssignment { timeslot; static/dynamic }
   class SimplexChannel { name; freqHz; mode; tone }
-  class Recipe { name; owner; spec(selection, transforms[]); target; deviceProfile }
+  class Recipe { name; owner; spec(selection, expansion, transforms[]); target; deviceProfile }
   class GenerationRun { recipe; startedAt; status; artifact; report }
   Source "1" --> "*" SourceRun
   SourceRun "1" --> "*" Repeater : provenance
@@ -100,9 +100,9 @@ These hold everywhere: database, plugin API, IR. They are converted only at the 
 
 | Quantity        | Representation                                                                                                         |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Frequency       | `Long` hertz (`BIGINT` in SQL). Never floating point MHz                                                               |
-| CTCSS tone      | `Int` tenths of a hertz (`1000` = 100.0 Hz)                                                                            |
-| DCS code        | octal code as `Int` (`23` = D023) plus `inverted: Boolean`                                                             |
+| Frequency       | `Long` hertz (`BIGINT` in SQL). Never floating point MHz. Always from the radio's point of view: `rx` is what the radio receives (a repeater's output), `tx` what it transmits (ADR-0012) |
+| CTCSS tone      | `Int` tenths of a hertz (`1000` = 100.0 Hz); in SQL one text column per tone, `C1000` (ADR-0012)                       |
+| DCS code        | octal code as `Int` (`23` = D023) plus `inverted: Boolean`; in SQL `D023N` or `D023I`                                  |
 | Color code      | `Int` 0–15                                                                                                             |
 | Timeslot        | enum `TS1`, `TS2`                                                                                                      |
 | DMR ID          | `Int` (fits 24 bits)                                                                                                   |
@@ -124,10 +124,12 @@ flowchart LR
   end
   subgraph Generate["Generate (per recipe)"]
     P --> SEL[Select]
-    L[Live sources: CACHE_TTL / STREAM_ONLY] --> SEL
-    SEL --> T[Transform chain]
-    T --> IR[Codeplug IR]
-    IR --> FIT[Fit to device profile]
+    L[Live sources: CACHE_TTL] --> SEL
+    SEL --> CS[Candidate set]
+    CS --> EXP[Expand]
+    EXP --> IR[Codeplug IR]
+    IR --> T[Transform chain]
+    T --> FIT[Fit to device profile]
     FIT --> W[Target writer plugin]
     C[Contact stream] --> W
     W --> Z[ZIP + report]
@@ -137,6 +139,12 @@ flowchart LR
 Plugins sit at three points: **sources** (ingest), **transforms** (middle) and
 **targets** (output). Contacts are a specialised source that is only ever streamed
 straight into the target writer.
+
+Selection and expansion are core steps, not plugins (ADR-0011). **Select** filters the
+pool by the recipe's selection (sources, country and region, radius, networks, modes)
+and produces a _candidate set_: repeaters and simplex channels with their location,
+network and talkgroup plan. **Expand** turns candidates into IR channels, talkgroups
+and RX group lists (M1 rules in ADR-0013). Transforms then work on the IR.
 
 ### 5.2 Source storage policy
 
@@ -236,10 +244,24 @@ interface TargetPlugin : Plugin {
 ```
 
 `SourceContext` carries the source's parameter values, the uploaded file (for
-imports), the last successful run's time, an HTTP client already set up with the
-User-Agent and back-off rules of §7, and a `warn(...)` sink. A `SourceBatch` holds
-plain records (`SourceRepeater`, `SourceTalkgroup`, ...) each with its `nativeKey`; the
-`catalog` feature, not the plugin, does merging.
+imports), the last successful run's time, a `SourceHttp` client and a `warn(...)` sink.
+A `SourceBatch` holds plain records (`SourceRepeater`, `SourceTalkgroup`, ...) each
+with its `nativeKey`; the `catalog` feature, not the plugin, does merging.
+
+Supporting types (ADR-0014):
+
+- `SourceHttp`: a small GET interface the app implements on `java.net.http.HttpClient`,
+  applying the User-Agent, back-off, `Retry-After` and redirect rules of §7, so no
+  plugin can bypass them.
+- `ReportEntry`, `Severity` and `ReportSink`: one report format for transforms, targets
+  and the core (§5.7). `WriteReport` is a target's entries plus counts.
+- `ArtifactSink`: `fun file(name: String): OutputStream`; the core zips the files.
+- `TransformContext`: the device profile, the report sink, and `candidate(id)`, which
+  returns the candidate a channel came from (ADR-0011), so transforms can read city,
+  network or location that the IR does not carry.
+- `CandidateSet`, `CandidateRepeater`, `CandidateSimplex`: the output of selection.
+
+Plugins may use libraries declared in the version catalog; `plugin-api` may not.
 
 **Descriptor and parameter schema:**
 
@@ -311,7 +333,13 @@ data class RxGroupList(val id: String, val name: String, val talkgroupIds: List<
 data class TalkgroupContact(val id: String, val name: String, val number: Int, val callType: CallType)
 data class PrivateContact(val dmrId: Int, val callsign: String, val name: String?,
     val city: String?, val region: String?, val country: String?)
+data class Provenance(val candidateId: String, val sourceIds: List<Long>)
 ```
+
+Ids are built from data that does not change between runs (ADR-0014): channels
+`ch-<repeaterId>-<talkgroupNumber>-<timeslot>`, `ch-<repeaterId>-fm` and
+`sx-<simplexId>`; talkgroups `tg-<network>-<number>`; zones `zone-<slug>`; RX group
+lists `rgl-<short hash of their sorted talkgroup ids>`.
 
 Discovery: each plugin module ships a Spring `@Configuration` that declares its beans
 with `@Bean`, registered as auto-configuration. The app collects them as
@@ -337,15 +365,20 @@ See ADR-0010.
   (`dmr.generation.max-concurrent`, default 2). Starting one returns its
   `GenerationRun` id at once.
 - Progress events (stage, message, percentage) go to an in-memory per-run event
-  stream exposed as SSE (`/generations/{id}/events`, htmx `sse` extension). A page
-  opened later, or after a restart, reads the persisted status instead.
+  stream exposed as SSE (`/generations/{id}/events`). The page uses htmx 4's `hx-sse`
+  extension (`dist/ext/hx-sse.js`, already in the `htmx.org` WebJar) with
+  `hx-sse:connect` and `hx-sse:close="done"`. The server sends progress as unnamed
+  messages holding HTML fragments with `hx-swap-oob`, and ends with a `done` event; in
+  htmx 4 named events fire DOM events and do not swap. A page opened later, or after a
+  restart, reads the persisted status instead.
 - The recipe is snapshotted into the run, so a later edit doesn't change what a run
   produced.
 - Artifacts: `${dmr.generation.artifact-dir}/<run-id>/<recipe>-<target>-<yyyyMMdd-HHmm>.zip`,
   containing the target's files, `report.json` and `report.html`.
 - A report entry is `{severity: INFO|WARN|ERROR, stage: select|transform:<id>|fit|write,
 code, subject, detail}`, with codes such as `NAME_ABBREVIATED`, `NAME_TRUNCATED`,
-  `ZONE_SPLIT`, `CHANNEL_DROPPED`, `CONTACTS_CAPPED`, `LIVE_SOURCE_FAILED`. Report
+  `ZONE_SPLIT`, `CHANNEL_DROPPED`, `CONTACTS_CAPPED`, `LIVE_SOURCE_FAILED`,
+  `NO_TALKGROUP_PLAN`. The stage may also be `expand`. Report
   counts are also stored on the `GenerationRun` row.
 - A daily `@Scheduled` job removes artifacts older than `dmr.generation.retention`
   (default `7d`) and marks their runs `EXPIRED`.
@@ -353,29 +386,35 @@ code, subject, detail}`, with codes such as `NAME_ABBREVIATED`, `NAME_TRUNCATED`
 ## 6. Data and persistence
 
 PostgreSQL with Flyway and Spring Data JDBC. One migration per change, never edited
-after merge. Pool and recipe details are in ADR-0008 and ADR-0009.
+after merge. Pool and recipe details are in ADR-0008, ADR-0009 and ADR-0012.
+
+A null `owner_id` means shared; there is no separate visibility column. Sharing with
+named users goes through the share tables (M6).
 
 ### 6.1 Tables
 
 | Table                          | Key columns                                                                                                                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `account`                      | `id`, `oidc_issuer`+`oidc_subject` (unique), `username`, `email`, `callsign`, `dmr_id`, `admin`, `last_login_at`                                                                                 |
-| `source`                       | `id`, `plugin_id`, `name`, `owner_id` (null = shared), `visibility`, `params` JSONB, `schedule` (cron, null = manual), `priority`, `enabled`                                                     |
+| `source`                       | `id`, `plugin_id`, `name`, `owner_id` (null = shared), `params` JSONB, `schedule` (cron, null = manual), `priority`, `enabled`                                                                   |
 | `source_run`                   | `id`, `source_id`, `trigger` (SCHEDULE, MANUAL, UPLOAD), `status`, `started_at`, `finished_at`, `counts` JSONB, `warnings` JSONB, `upload_path`                                                  |
-| `repeater`                     | `id`, `owner_id`, `callsign`, `name`, `rx_hz`, `tx_hz`, `mode` (DMR, FM, MIXED), `color_code`, `rx_tone`/`tx_tone`, `lat`, `lon`, `city`, `region`, `country`, `network`, `status`, `retired_at` |
+| `repeater`                     | `id`, `owner_id`, `callsign`, `name`, `rx_hz`, `tx_hz`, `mode` (DMR, FM, MIXED), `color_code`, `rx_tone`/`tx_tone` (text, `C1000`/`D023N`/`D023I`), `lat`, `lon`, `city`, `region`, `country`, `network`, `status`, `retired_at` |
 | `repeater_provenance`          | `repeater_id`, `source_id`, `native_key` (unique with `source_id`), `last_run_id`, `fields` JSONB (that source's normalized values), `last_seen_at`                                              |
-| `talkgroup`                    | `id`, `network`, `number` (unique with `network`), `name`, `category`                                                                                                                            |
-| `talkgroup_assignment`         | `repeater_id`, `talkgroup_id`, `timeslot`, `kind` (STATIC, DYNAMIC), `source_id`                                                                                                                 |
-| `simplex_channel`              | `id`, `owner_id`, `name`, `freq_hz`, `mode`, `color_code`, `tone`, plus a provenance row like repeaters                                                                                          |
-| `recipe`                       | `id`, `owner_id`, `name`, `visibility`, `target_plugin_id`, `device_profile_id`, `spec` JSONB, `spec_version`                                                                                    |
+| `talkgroup`                    | `id`, `owner_id` (null = shared), `network`, `number` (unique per owner scope and `network`, two partial indexes), `name` (nullable; shown as `TG <number>`), `category`                        |
+| `talkgroup_assignment`         | `repeater_id`, `talkgroup_id`, `timeslot`, `source_id` (together the key), `kind` (STATIC, DYNAMIC), `last_run_id`                                                                              |
+| `simplex_channel`              | `id`, `owner_id`, `name`, `freq_hz`, `mode`, `color_code`, `rx_tone`/`tx_tone`, `retired_at`                                                                                                     |
+| `simplex_channel_provenance`   | as `repeater_provenance`, with `simplex_channel_id`                                                                                                                                              |
+| `recipe`                       | `id`, `owner_id`, `name`, `target_plugin_id`, `device_profile_id`, `spec` JSONB (`selection`, `expansion`, `transforms`), `spec_version`                                                         |
 | `recipe_share`, `source_share` | `(item_id, account_id)` for read-only sharing (M6)                                                                                                                                               |
 | `generation_run`               | `id`, `recipe_id`, `owner_id`, `status`, `started_at`, `finished_at`, `recipe_snapshot` JSONB, `artifact_path`, `report_counts` JSONB                                                            |
 
 ### 6.2 Merge and dedupe
 
 - **Within a source:** `(source_id, native_key)` identifies a record; a re-ingest
-  updates it. A record missing from a successful run is kept (last good data) and gets
-  `retired_at` after `dmr.catalog.retire-after-runs` (default 3) consecutive misses.
+  updates it. For scheduled and manual feed runs, a record missing from a successful
+  run is kept (last good data) and gets `retired_at` after
+  `dmr.catalog.retire-after-runs` (default 3) consecutive misses. An **upload** run is
+  a complete snapshot: records missing from it are retired at once (ADR-0012).
 - **Across sources:** two repeater records are the same repeater when they have the
   same owner scope, the same `rx_hz` and `tx_hz`, and either the same callsign (case
   insensitive) or locations within `dmr.catalog.match-radius-km` (default 2 km).
@@ -385,7 +424,14 @@ after merge. Pool and recipe details are in ADR-0008 and ADR-0009.
   the pool browser.
 - **Owner scope:** private (user-imported) records merge only with that user's other
   private records, never into shared rows. At selection time a user's private record
-  replaces a shared record that matches it.
+  replaces a shared record that matches it. Talkgroups follow the same rule, matched by
+  network and number.
+- **Talkgroup plans:** each source keeps its own plan per repeater; a run replaces
+  that source's plan for every repeater it touches. At selection a repeater's plan comes
+  from the highest-priority source that has one; plans are never merged across sources.
+- **Deleting a source** deletes its provenance, assignments, runs and uploads, then
+  recomputes merged rows from the provenance left. Rows with none left are deleted.
+  Only admins delete shared sources; the UI offers disabling first.
 
 ### 6.3 Other storage
 
@@ -402,7 +448,9 @@ after merge. Pool and recipe details are in ADR-0008 and ADR-0009.
 
 The `source-csv-import` plugin first accepts one documented format: UTF-8, comma
 separated, header row, columns matched by name (case insensitive, unknown columns
-ignored with a warning). An interactive column-mapping step for arbitrary CSVs comes
+ignored with a warning). A user creates named CSV sources; each upload is a new run of
+one and replaces its previous contents (§6.2). Talkgroups named in the file are private
+to the uploader. An interactive column-mapping step for arbitrary CSVs comes
 later (backlog, §12.1).
 
 | Column                                     | Required  | Meaning                                                                                           |
@@ -459,7 +507,7 @@ Details and links are in `SOURCES-AND-TARGETS.md`. Rules for every integration:
 | Sources       | list, run now, run history; upload form with progress                                                                            |
 | Pool browser  | filter by area/network/mode, live search (`hx-trigger="keyup changed delay:300ms"`), provenance per record, map later            |
 | Recipe editor | selection filters, ordered transform chain (add, reorder, remove rows), target + device; preview counts update as filters change |
-| Generate      | run with live progress (SSE via htmx `sse` extension), report, download                                                          |
+| Generate      | run with live progress (SSE via htmx 4's `hx-sse` extension, §5.7), report, download                                             |
 | Profile       | callsign, DMR ID                                                                                                                 |
 | Admin         | plugins on/off, schedules, users                                                                                                 |
 
@@ -525,10 +573,10 @@ sample `home` feature.
 
 | Step | Delivers                                                                                                                                                                                    | Exit criteria                                                                                                                                        |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1a   | `plugin-api`: descriptor, parameter schema, IR, source/target interfaces, `ArtifactSink`; parameter validation in `plugin`                                                                  | [auto] unit tests for parameter parsing and validation                                                                                               |
+| 1a   | `plugin-api`: descriptor, parameter schema, candidate set, IR, source/transform/target interfaces and supporting types (ADR-0011, ADR-0014); parameter validation in `plugin`             | [auto] unit tests for parameter parsing and validation                                                                                               |
 | 1b   | `catalog` pool tables and merge (§6), `ingest` with upload runs, `source-csv-import` plugin (§6.4), sources page with upload and run history, read-only pool browser                        | [auto] Testcontainers: re-import updates, doesn't duplicate; cross-source merge; private rows invisible to another user; [auto] CSV bad-row handling |
 | 1c   | `target-qdmr` writing qdmr 0.15.x extensible YAML; a generic qdmr device profile                                                                                                            | [auto] golden tests: digital and analog channels, zones, talkgroups, RX group lists; [manual] golden opens in qdmr 0.15.1 without errors             |
-| 1d   | minimal `recipe` (name, select by sources + country/region, target + profile) and `generation` (one channel per repeater × static TG, one zone, run async per §5.7, ZIP + report, download) | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [manual] that YAML opens in qdmr and writes to the DM-32UV                             |
+| 1d   | minimal `recipe` (name, select by sources + country/region, target + profile) and `generation` (select, expand per ADR-0013, one zone, run async per §5.7, ZIP + report, download)          | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [auto] expansion rules of ADR-0013; [auto] refuses without callsign or DMR ID; [manual] that YAML opens in qdmr and writes to the DM-32UV |
 
 ### M2–M7
 
@@ -537,7 +585,7 @@ coding.
 
 | #   | Delivers                                                                                                                                  | Exit criteria                                                                                                                                  |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2   | RadioID contact plugin with file cache (ADR-0003), filters (country, region), streaming into targets                                      | [auto] contacts in output, none in DB; [auto] heap budget test; [manual] contacts on the DM-32UV                                               |
+| 2   | Research first: qdmr's call-sign DB JSON format and DM-32UV support (ADR-0015). Then the RadioID contact plugin with file cache (ADR-0003), filters (country, region), streaming into targets; for qdmr, a call-sign DB file in the ZIP | [auto] contacts in output, none in DB; [auto] heap budget test; [manual] contacts on the DM-32UV via `dmrconf write-db`                        |
 | 3   | BrandMeister talkgroups, RadioID repeaters, scheduled ingest, run history                                                                 | [auto] recorded-response tests; [auto] re-run merges without duplicates; [manual] pool refreshes on schedule on the homelab                    |
 | 4   | `transform-core` plugins (see `SOURCES-AND-TARGETS.md`), full recipe editor, device profiles with fit + report                            | [auto] same recipe, two device profiles, two correct outputs with reports (goldens); [manual] DM-32UV codeplug from a real recipe works on air |
 | 5   | Research the GD-168 and DB25-D CPS import formats (record in `SOURCES-AND-TARGETS.md`), then one target plugin each, with device profiles | [auto] goldens; [manual] goldens imported into each CPS and written to each radio                                                              |
@@ -599,3 +647,8 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D8  | Pool model, units and merge rules                                 | §4.1, §6.1, §6.2                                                                       | 0008             |
 | D9  | Recipe storage                                                    | one JSONB `spec` column, validated against plugin descriptors                          | 0009             |
 | D10 | Generation execution and artifacts                                | async on virtual threads, SSE progress, ZIP on a volume, JSON + HTML report            | 0010             |
+| D11 | How transforms get repeater metadata; where TG expansion lives    | filtering in selection; candidate set; core expansion step; transforms IR to IR        | 0011             |
+| D12 | Pool gaps: TG ownership, plans, tones, uploads, source deletion   | owner-scoped TGs, per-source plans, text tones, uploads as snapshots, cascade delete   | 0012             |
+| D13 | First-codeplug expansion rules and defaults                       | per-record rules, high power, wide FM, RX list per repeater, refuse without profile    | 0013             |
+| D14 | Plugin API supporting types, ids, plugin libraries                | `SourceHttp`, shared report types, `ArtifactSink`, content-derived ids, own YAML writer | 0014             |
+| D15 | How contacts reach qdmr radios                                    | call-sign DB JSON file in the ZIP for `dmrconf write-db`; research at M2 start         | 0015             |
