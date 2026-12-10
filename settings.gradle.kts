@@ -21,6 +21,7 @@
  */
 
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         gradlePluginPortal()
         mavenCentral()
@@ -39,3 +40,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "dmr-codeplug-generator"
+
+// The application is the root project (ADR-0007). Each plugin is a subproject under
+// plugins/, included here as it is added: include("plugins:<id>").
+include("plugin-api")

@@ -35,7 +35,11 @@ Docker is set up for three ways of running it, each in its own folder under
 ```
 src/main/kotlin/io/brulejr/
 ├── DmrCodeplugGeneratorApplication.kt
-└── home/                 # sample feature showing the conventions; replace it
+├── home/                 # sample feature showing the conventions; replace it
+└── plugin/               # plugin registry: health, info, /api/plugins
+build-logic/              # Gradle convention plugins shared by all projects
+plugin-api/               # the plugin contract; Kotlin standard library only
+plugins/                  # one Gradle subproject per plugin (see plugins/README.md)
 src/main/jte/             # JTE templates (.kte)
 src/main/resources/db/migration/       # Flyway migrations
 docker/                   # Dockerfile, initdb, and dev/ local/ prod/ compose files
