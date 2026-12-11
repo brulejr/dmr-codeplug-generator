@@ -45,14 +45,20 @@ class IngestRepository(private val jdbc: JdbcClient, private val json: JsonMappe
         jdbc.sql("SELECT count(*) FROM source WHERE owner_id IS NOT DISTINCT FROM :owner AND lower(name) = lower(:name)")
             .param("owner", ownerId).param("name", name).query(Long::class.java).single() > 0
 
-    fun insertSource(pluginId: String, name: String, ownerId: Long?, priority: Int, now: Instant): Long =
+    fun insertSource(pluginId: String, name: String, ownerId: Long?, priority: Int, params: Map<String, String>, now: Instant): Long =
         jdbc.sql(
             """
-            INSERT INTO source (plugin_id, name, owner_id, priority, created_at) VALUES (:plugin, :name, :owner, :priority, :now)
+            INSERT INTO source (plugin_id, name, owner_id, priority, params, created_at)
+            VALUES (:plugin, :name, :owner, :priority, CAST(:params AS jsonb), :now)
             RETURNING id
             """,
         ).param("plugin", pluginId).param("name", name).param("owner", ownerId).param("priority", priority)
-            .param("now", Timestamp.from(now)).query(Long::class.java).single()
+            .param("params", json.writeValueAsString(params)).param("now", Timestamp.from(now)).query(Long::class.java).single()
+
+    fun updateParams(id: Long, params: Map<String, String>) {
+        jdbc.sql("UPDATE source SET params = CAST(:params AS jsonb) WHERE id = :id")
+            .param("params", json.writeValueAsString(params)).param("id", id).update()
+    }
 
     fun deleteSource(id: Long) {
         jdbc.sql("DELETE FROM source WHERE id = :id").param("id", id).update()

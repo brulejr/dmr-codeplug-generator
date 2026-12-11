@@ -29,14 +29,23 @@
 <form id="profile-form" method="post" action="/profile"
       hx-post="/profile" hx-target="#profile-form" hx-swap="outerHTML">
     <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
-    <label>Callsign
-        <input name="callsign" value="${form.callsign ?: ""}" maxlength="8" autocomplete="off">
-    </label>
-    @if(errors["callsign"] != null)<p class="error">Callsign ${errors["callsign"]}</p>@endif
-    <label>DMR ID
-        <input name="dmrId" value="${form.dmrId?.toString() ?: ""}" inputmode="numeric" maxlength="8">
-    </label>
-    @if(errors["dmrId"] != null)<p class="error">DMR ID ${errors["dmrId"]}</p>@endif
-    <button type="submit">Save</button>
-    @if(saved)<p class="saved">Saved.</p>@endif
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label for="callsign" class="form-label fw-semibold">Callsign</label>
+            <input id="callsign" name="callsign" value="${form.callsign ?: ""}" maxlength="8" autocomplete="off"
+                   class="form-control text-uppercase ${if (errors["callsign"] != null) "is-invalid" else ""}">
+            @if(errors["callsign"] != null)<div class="invalid-feedback">Callsign ${errors["callsign"]}</div>@endif
+        </div>
+        <div class="col-md-6">
+            <label for="dmrId" class="form-label fw-semibold">DMR ID</label>
+            <input id="dmrId" name="dmrId" value="${form.dmrId?.toString() ?: ""}" inputmode="numeric" maxlength="8"
+                   class="form-control ${if (errors["dmrId"] != null) "is-invalid" else ""}">
+            @if(errors["dmrId"] != null)<div class="invalid-feedback">DMR ID ${errors["dmrId"]}</div>@endif
+            <div class="form-text">From radioid.net: seven digits.</div>
+        </div>
+    </div>
+    <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-check-lg me-1"></i>Save</button>
 </form>
+@if(saved)
+    @template.ui.toast(message = "Profile saved")
+@endif

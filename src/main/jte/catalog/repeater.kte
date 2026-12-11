@@ -21,62 +21,87 @@
 --%>
 @import io.brulejr.catalog.RepeaterDetail
 @import io.brulejr.web.PageContext
-@import io.brulejr.web.formatTime
 @param page: PageContext
 @param repeater: RepeaterDetail
 
 !{val retiredAt = repeater.retiredAt}
-@template.layout(title = repeater.fields.label(), page = page, content = @`
-    <p><a href="/pool">Pool</a></p>
-    <h1>${repeater.fields.callsign ?: "No callsign"} · ${repeater.fields.name}@if(repeater.owned) <span class="badge">mine</span>@endif</h1>
-    @if(retiredAt != null)<p class="error">Retired ${formatTime(retiredAt)}: no source reports it any more.</p>@endif
-    <table class="fields">
-        <tr><th>Radio receives</th><td>${repeater.rxMhz} MHz</td></tr>
-        <tr><th>Radio transmits</th><td>${repeater.txMhz} MHz</td></tr>
-        <tr><th>Mode</th><td>${repeater.fields.mode}</td></tr>
-        <tr><th>Color code</th><td>${repeater.fields.colorCode?.toString() ?: ""}</td></tr>
-        <tr><th>Tones (TX / RX)</th><td>${repeater.fields.txTone ?: "none"} / ${repeater.fields.rxTone ?: "none"}</td></tr>
-        <tr><th>Place</th><td>${listOfNotNull(repeater.fields.city, repeater.fields.region, repeater.fields.country).joinToString(", ")}</td></tr>
-        <tr><th>Position</th><td>@if(repeater.fields.lat != null)${repeater.fields.lat}, ${repeater.fields.lon}@endif</td></tr>
-        <tr><th>Network</th><td>${repeater.fields.network ?: ""}</td></tr>
-        <tr><th>Status</th><td>${repeater.fields.status.lowercase().replace('_', ' ')}</td></tr>
-    </table>
+!{val f = repeater.fields}
+@template.layout(title = f.label(), active = "pool", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <div class="small mb-1"><a href="/pool" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Pool</a></div>
+            <h1>${f.callsign ?: "No callsign"} · ${f.name}@if(repeater.owned) <span class="badge text-bg-light border align-middle fs-6">mine</span>@endif</h1>
+            <p class="lead-text">${listOfNotNull(f.city, f.region, f.country).joinToString(", ").ifEmpty { "No place given" }}@if(f.network != null), ${f.network}@endif</p>
+        </div>
+    </div>
+    @if(retiredAt != null)
+        <div class="alert alert-secondary"><i class="bi bi-archive me-1"></i>Retired @template.ui.time(instant = retiredAt): no source reports it any more.</div>
+    @endif
     @if(repeater.conflicts.isNotEmpty())
-        <h2>Sources disagree</h2>
-        <ul>
-        @for(c in repeater.conflicts)
-            <li>${c.describe()}</li>
-        @endfor
-        </ul>
-        <p class="help">The higher-priority source's value is used.</p>
+        <div class="alert alert-warning">
+            <div class="fw-semibold"><i class="bi bi-exclamation-triangle me-1"></i>Sources disagree; the higher-priority source's value is used.</div>
+            <ul class="mb-0 mt-1">
+                @for(c in repeater.conflicts)
+                    <li>${c.describe()}</li>
+                @endfor
+            </ul>
+        </div>
     @endif
-    <h2>Talkgroup plans</h2>
-    @if(repeater.plans.isEmpty())
-        <p>No source gives a talkgroup plan.</p>
-    @else
-        <table>
-            <thead><tr><th>Source</th><th>Slot</th><th>Talkgroup</th><th>Network</th><th>Kind</th></tr></thead>
-            <tbody>
-            @for(e in repeater.plans)
-                <tr><td>${e.sourceName}</td><td>TS${e.timeslot}</td><td>${e.name ?: "TG " + e.number}</td><td>${e.network}</td><td>${e.kind.lowercase()}</td></tr>
-            @endfor
-            </tbody>
-        </table>
-    @endif
-    <h2>Sources</h2>
-    <table>
-        <thead><tr><th>Source</th><th>Priority</th><th>Name</th><th>Callsign</th><th>Last seen</th><th></th></tr></thead>
-        <tbody>
-        @for(p in repeater.provenance)
-            <tr class="${if (p.active) "" else "retired"}">
-                <td>${p.sourceName}</td>
-                <td>${p.priority}</td>
-                <td>${p.fields.name}</td>
-                <td>${p.fields.callsign ?: ""}</td>
-                <td>${formatTime(p.lastSeenAt)}</td>
-                <td>@if(!p.active)retired@endif</td>
-            </tr>
-        @endfor
-        </tbody>
-    </table>
+    <div class="row g-4">
+        <div class="col-xl-5">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-broadcast-pin"></i>Repeater</div>
+                <div class="card-body">
+                    <dl class="props">
+                        <dt>Radio receives</dt><dd class="freq">${repeater.rxMhz} MHz</dd>
+                        <dt>Radio transmits</dt><dd class="freq">${repeater.txMhz} MHz</dd>
+                        <dt>Mode</dt><dd>${f.mode}</dd>
+                        <dt>Color code</dt><dd>${f.colorCode?.toString() ?: "—"}</dd>
+                        <dt>Tones (TX / RX)</dt><dd>${f.txTone ?: "none"} / ${f.rxTone ?: "none"}</dd>
+                        <dt>Position</dt><dd>@if(f.lat != null)${f.lat}, ${f.lon}@else—@endif</dd>
+                        <dt>Network</dt><dd>${f.network ?: "—"}</dd>
+                        <dt>Status</dt><dd>${f.status.lowercase().replace('_', ' ')}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-7">
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-diagram-3"></i>Talkgroup plans</div>
+                @if(repeater.plans.isEmpty())
+                    @template.ui.empty(icon = "bi-diagram-3", heading = "No talkgroup plan", text = "No source gives one for this repeater.")
+                @else
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead><tr><th>Source</th><th>Slot</th><th>Talkgroup</th><th>Network</th><th>Kind</th></tr></thead>
+                            <tbody>
+                            @for(e in repeater.plans)
+                                <tr><td>${e.sourceName}</td><td>TS${e.timeslot}</td><td>${e.name ?: "TG " + e.number}</td><td>${e.network}</td><td>${e.kind.lowercase()}</td></tr>
+                            @endfor
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </div>
+            <div class="card">
+                <div class="card-header"><i class="bi bi-cloud-arrow-up"></i>Reported by</div>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead><tr><th>Source</th><th>Priority</th><th>Name</th><th>Callsign</th><th>Last seen</th></tr></thead>
+                        <tbody>
+                        @for(p in repeater.provenance)
+                            <tr class="${if (p.active) "" else "retired"}">
+                                <td>${p.sourceName}@if(!p.active)<span class="badge text-bg-secondary ms-1">retired</span>@endif</td>
+                                <td>${p.priority}</td>
+                                <td>${p.fields.name}</td>
+                                <td>${p.fields.callsign ?: "—"}</td>
+                                <td class="small text-nowrap">@template.ui.time(instant = p.lastSeenAt, relative = true)</td>
+                            </tr>
+                        @endfor
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 `)

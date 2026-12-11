@@ -28,9 +28,34 @@
 @param errors: Map<String, String>
 @param saved: Boolean
 
-@template.layout(title = "Profile", page = page, content = @`
-    <h1>Profile</h1>
-    <p>Signed in as <strong>${account.username}</strong>@if(account.email != null) (${account.email})@endif.
-        Your callsign and DMR ID go into every codeplug you generate.</p>
-    @template.account.profileForm(page = page, form = form, errors = errors, saved = saved)
+@template.layout(title = "Profile", active = "profile", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <h1>Profile</h1>
+            <p class="lead-text">Your callsign and DMR ID go into every codeplug you generate.</p>
+        </div>
+    </div>
+    <div class="row g-4">
+        <div class="col-lg-7 col-xl-6">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-person-vcard"></i>Radio identity</div>
+                <div class="card-body">
+                    @template.account.profileForm(page = page, form = form, errors = errors, saved = saved)
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5 col-xl-4">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-person"></i>Account</div>
+                <div class="card-body">
+                    <dl class="props">
+                        <dt>User name</dt><dd>${account.username}</dd>
+                        <dt>E-mail</dt><dd>${account.email ?: "—"}</dd>
+                        <dt>Role</dt><dd>${if (account.admin) "Admin" else "Operator"}</dd>
+                        <dt>Last login</dt><dd>@template.ui.time(instant = account.lastLoginAt)</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
 `)

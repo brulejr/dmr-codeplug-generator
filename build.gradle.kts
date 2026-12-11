@@ -32,6 +32,7 @@ version = "0.1.0-SNAPSHOT"
 dependencies {
     implementation(project(":plugin-api"))
     implementation(project(":plugins:source-csv-import"))
+    implementation(project(":plugins:source-cpeditor-import"))
     implementation(platform(libs.spring.boot.dependencies))
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.actuator)
@@ -46,6 +47,8 @@ dependencies {
     implementation(libs.jte.kotlin)
     implementation(libs.webjars.locator.lite)
     implementation(libs.htmx)
+    implementation(libs.bootstrap)
+    implementation(libs.bootstrap.icons)
     runtimeOnly(libs.postgresql)
     annotationProcessor(platform(libs.spring.boot.dependencies))
     annotationProcessor(libs.spring.boot.configuration.processor)

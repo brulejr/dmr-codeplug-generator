@@ -25,7 +25,10 @@ package io.brulejr.ingest
 import io.brulejr.account.Account
 import io.brulejr.account.AccountService
 import io.brulejr.account.LoginIdentity
+import io.brulejr.plugin.ParameterForm
+import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.web.PageContext
+import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.Authentication
@@ -62,15 +65,46 @@ class IngestViewController(
     fun create(
         authentication: Authentication,
         csrf: CsrfToken,
-        @ModelAttribute form: SourceForm,
+        @ModelAttribute submitted: SourceForm,
+        request: HttpServletRequest,
         @RequestHeader("HX-Request", required = false) htmx: String?,
         response: HttpServletResponse,
         model: Model,
     ): String {
+        val form = submitted.copy(params = ParameterForm.read(ingestService.settingSpecs(submitted.pluginId), request.parameterMap))
         val created = ingestService.create(viewer(authentication), form)
         created.source?.let { return redirect(htmx, response, "/sources/${it.id}") }
         sourcesModel(authentication, csrf, model, form, created.errors)
         return if (htmx == null) "ingest/sources" else "ingest/sourceForm"
+    }
+
+    /** The new-source form's settings for the kind just chosen. */
+    @GetMapping("/sources/parameter-fields")
+    fun parameterFields(@RequestParam(required = false) pluginId: String?, model: Model): String {
+        model.addAttribute("paramSpecs", ingestService.settingSpecs(pluginId))
+        model.addAttribute("paramValues", emptyMap<String, String>())
+        model.addAttribute("errors", emptyMap<String, String>())
+        return "ingest/sourceParams"
+    }
+
+    @PostMapping("/sources/{id}/params")
+    fun saveSettings(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        request: HttpServletRequest,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String {
+        val viewer = viewer(authentication)
+        val raw = ParameterForm.read(ingestService.settingSpecs(ingestService.source(viewer, id).pluginId), request.parameterMap)
+        val errors = ingestService.updateParameters(viewer, id, raw)
+        if (htmx == null && errors.isEmpty()) return redirect(null, response, "/sources/$id")
+        sourceModel(authentication, csrf, id, model, null, errors)
+        if (errors.isNotEmpty()) model.addAttribute("settingValues", raw)
+        model.addAttribute("saved", errors.isEmpty())
+        return if (htmx == null) "ingest/source" else "ingest/settings"
     }
 
     @GetMapping("/sources/{id}")
@@ -100,6 +134,8 @@ class IngestViewController(
         }
         if (htmx == null && error == null) return redirect(null, response, "/sources/$id")
         sourceModel(authentication, csrf, id, model, error)
+        // htmx gets the run history back, with the outcome as a toast.
+        model.addAttribute("announce", htmx != null)
         return if (htmx == null) "ingest/source" else "ingest/runs"
     }
 
@@ -123,15 +159,32 @@ class IngestViewController(
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("sources", ingestService.sources(viewer))
         model.addAttribute("plugins", plugins)
-        model.addAttribute("form", if (form.pluginId == null && plugins.size == 1) form.copy(pluginId = plugins.single().id) else form)
+        val chosen = if (form.pluginId == null) form.copy(pluginId = plugins.firstOrNull()?.id) else form
+        model.addAttribute("form", chosen)
         model.addAttribute("errors", errors)
+        model.addAttribute("paramSpecs", ingestService.settingSpecs(chosen.pluginId))
     }
 
-    private fun sourceModel(authentication: Authentication, csrf: CsrfToken, id: Long, model: Model, error: String?) {
+    private fun sourceModel(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        id: Long,
+        model: Model,
+        error: String?,
+        settingErrors: Map<String, String> = emptyMap(),
+    ) {
         val viewer = viewer(authentication)
         val source = ingestService.source(viewer, id)
+        val upload = ingestService.uploadSpec(source.pluginId)
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("source", source)
+        model.addAttribute("pluginName", ingestService.pluginName(source))
+        model.addAttribute("settingSpecs", ingestService.settingSpecs(source.pluginId))
+        model.addAttribute("settingValues", source.params)
+        model.addAttribute("settingErrors", settingErrors)
+        model.addAttribute("uploadLabel", upload?.label ?: "File")
+        model.addAttribute("uploadAccept", (upload?.type as? ParameterType.Upload)?.accept?.joinToString(",").orEmpty())
+        model.addAttribute("uploadHelp", upload?.help ?: "A file")
         model.addAttribute("canChange", ingestService.canChange(viewer, source))
         model.addAttribute("runs", ingestService.runs(viewer, id))
         model.addAttribute("maxUploadMb", ingestService.datafill().maxUploadSize.toMegabytes())
@@ -142,7 +195,7 @@ class IngestViewController(
     private fun redirect(htmx: String?, response: HttpServletResponse, to: String): String {
         if (htmx == null) return "redirect:$to"
         response.setHeader("HX-Redirect", to)
-        return "ingest/empty"
+        return "ui/nothing"
     }
 
     private fun viewer(authentication: Authentication): Account = accountService.currentAccount(LoginIdentity.of(authentication))

@@ -1,0 +1,124 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.dashboard.DashboardOverview
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param overview: DashboardOverview
+
+!{val pool = overview.pool}
+@template.layout(title = "Dashboard", active = "dashboard", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <h1>Hello, ${page.username}</h1>
+            <p class="lead-text">What your pool holds, where it comes from, and what to see to next.</p>
+        </div>
+        <div class="actions">
+            <a href="/sources" class="btn btn-primary"><i class="bi bi-cloud-arrow-up me-1"></i>Import</a>
+        </div>
+    </div>
+
+    @if(!overview.profileComplete)
+        <div class="alert alert-warning d-flex align-items-center gap-2">
+            <i class="bi bi-person-exclamation fs-5"></i>
+            <div class="flex-grow-1">Your profile has no callsign or DMR ID yet. Every codeplug needs both.</div>
+            <a href="/profile" class="btn btn-sm btn-warning">Open profile</a>
+        </div>
+    @endif
+    @if(overview.missingPlugins.isNotEmpty())
+        <div class="alert alert-danger d-flex align-items-center gap-2">
+            <i class="bi bi-plug fs-5"></i>
+            <div>Required plugins are not loaded: ${overview.missingPlugins.joinToString(", ")}.</div>
+        </div>
+    @endif
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3"><div class="card kpi">
+            <div class="kpi-label"><span class="kpi-icon"><i class="bi bi-broadcast-pin"></i></span>Repeaters</div>
+            <div class="kpi-value">${pool.repeaters}</div>
+            <div class="kpi-sub"><a href="/pool" class="text-reset">in your pool</a></div></div></div>
+        <div class="col-6 col-xl-3"><div class="card kpi">
+            <div class="kpi-label"><span class="kpi-icon ${if (pool.withoutCallsign > 0) "warn" else "ok"}"><i class="bi bi-tag"></i></span>Without callsign</div>
+            <div class="kpi-value">${pool.withoutCallsign}</div>
+            <div class="kpi-sub">repeaters to curate</div></div></div>
+        <div class="col-6 col-xl-3"><div class="card kpi">
+            <div class="kpi-label"><span class="kpi-icon"><i class="bi bi-arrow-left-right"></i></span>Simplex</div>
+            <div class="kpi-value">${pool.simplex}</div>
+            <div class="kpi-sub">${pool.retired} retired repeaters</div></div></div>
+        <div class="col-6 col-xl-3"><div class="card kpi">
+            <div class="kpi-label"><span class="kpi-icon ${if (overview.failedSources > 0) "bad" else "ok"}"><i class="bi bi-cloud-arrow-up"></i></span>Sources</div>
+            <div class="kpi-value">${overview.sources.size}</div>
+            <div class="kpi-sub ${if (overview.failedSources > 0) "text-danger" else ""}">${overview.failedSources} with a failed last run</div></div></div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-xl-7">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-cloud-arrow-up"></i>Sources
+                    <a href="/sources" class="ms-auto small fw-normal">All sources</a></div>
+                <ul class="list-group list-group-flush activity">
+                    @for(listing in overview.sources)
+                        !{val lastRun = listing.lastRun}
+                        <li class="list-group-item">
+                            <span class="min-w-0 flex-grow-1">
+                                <a href="/sources/${listing.source.id}" class="fw-medium text-decoration-none">${listing.source.name}</a>
+                                <span class="small text-body-secondary d-block text-truncate">${listing.pluginName}</span>
+                            </span>
+                            @if(lastRun == null)
+                                <span class="small text-body-secondary">never run</span>
+                            @else
+                                @template.ui.runStatus(status = lastRun.status)
+                                <span class="small text-body-secondary text-nowrap">@template.ui.time(instant = lastRun.startedAt, relative = true)</span>
+                            @endif
+                        </li>
+                    @endfor
+                    @if(overview.sources.isEmpty())
+                        <li class="list-group-item">
+                            @template.ui.empty(icon = "bi-cloud-arrow-up", heading = "No sources yet", text = "Create a source and upload a file to fill your pool.")
+                        </li>
+                    @endif
+                </ul>
+            </div>
+        </div>
+        <div class="col-xl-5">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-plug"></i>Plugins</div>
+                <ul class="list-group list-group-flush plugin-list">
+                    @for(plugin in overview.plugins)
+                        <li class="list-group-item">
+                            <i class="bi plugin-icon bi-puzzle"></i>
+                            <span class="min-w-0 flex-grow-1">
+                                <span class="fw-medium">${plugin.name}</span>
+                                <span class="small text-body-secondary d-block text-truncate">${plugin.description}</span>
+                            </span>
+                            <span class="badge badge-soft bg-body-tertiary text-body-secondary border-secondary-subtle">${plugin.kind.name.lowercase().replace('_', ' ')}</span>
+                        </li>
+                    @endfor
+                    @if(overview.plugins.isEmpty())
+                        <li class="list-group-item">
+                            @template.ui.empty(icon = "bi-plug", heading = "No plugins", text = "No plugin is loaded.")
+                        </li>
+                    @endif
+                </ul>
+            </div>
+        </div>
+    </div>
+`)

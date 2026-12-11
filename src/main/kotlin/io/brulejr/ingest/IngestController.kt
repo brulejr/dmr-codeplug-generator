@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -61,6 +62,15 @@ class IngestController(
 
     @GetMapping("/{id}")
     fun source(authentication: Authentication, @PathVariable id: Long): Source = ingestService.source(viewer(authentication), id)
+
+    /** Replaces a source's settings; 400 with the errors by `params.<key>` when a value is wrong. */
+    @PutMapping("/{id}/params")
+    fun updateParams(authentication: Authentication, @PathVariable id: Long, @RequestBody params: Map<String, String>): ResponseEntity<Any> {
+        val viewer = viewer(authentication)
+        val errors = ingestService.updateParameters(viewer, id, params)
+        return if (errors.isEmpty()) ResponseEntity.ok(ingestService.source(viewer, id))
+        else ResponseEntity.badRequest().body(mapOf("errors" to errors))
+    }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

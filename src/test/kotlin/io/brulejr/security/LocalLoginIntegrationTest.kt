@@ -60,10 +60,22 @@ class LocalLoginIntegrationTest(
     }
 
     @Test
-    fun `the login form is served`() {
+    fun `the login form is the console's own page`() {
         mockMvc.get("/login").andExpect {
             status { isOk() }
             content { string(org.hamcrest.Matchers.containsString("name=\"username\"")) }
+            content { string(org.hamcrest.Matchers.containsString("/assets/console.css")) }
+        }
+        mockMvc.get("/login") { param("error", "") }.andExpect {
+            content { string(org.hamcrest.Matchers.containsString("Wrong user name or password")) }
+        }
+    }
+
+    @Test
+    fun `an htmx request without a session is sent to the login page as a whole`() {
+        mockMvc.get("/pool/results") { header("HX-Request", "true") }.andExpect {
+            status { isUnauthorized() }
+            header { string("HX-Redirect", "/login") }
         }
     }
 

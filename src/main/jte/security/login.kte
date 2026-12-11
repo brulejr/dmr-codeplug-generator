@@ -1,0 +1,57 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@param csrfParameter: String
+@param csrfToken: String
+@param failed: Boolean
+@param signedOut: Boolean
+
+@template.layout(title = "Sign in", content = @`
+    <div class="card">
+        <div class="card-body p-4">
+            <div class="d-flex align-items-center gap-2 mb-4">
+                <span class="console-logo"><i class="bi bi-broadcast"></i></span>
+                <span>
+                    <span class="d-block fw-semibold lh-sm">DMR Codeplugs</span>
+                    <span class="d-block small text-body-secondary">Local login</span>
+                </span>
+            </div>
+            @if(signedOut)
+                <div class="alert alert-success py-2 small"><i class="bi bi-check-circle me-1"></i>You have been signed out.</div>
+            @endif
+            @if(failed)
+                <div class="alert alert-danger py-2 small"><i class="bi bi-exclamation-circle me-1"></i>Wrong user name or password.</div>
+            @endif
+            <form method="post" action="/login">
+                <input type="hidden" name="${csrfParameter}" value="${csrfToken}">
+                <div class="mb-3">
+                    <label for="username" class="form-label fw-semibold">User name</label>
+                    <input id="username" name="username" class="form-control" autocomplete="username" autofocus required>
+                </div>
+                <div class="mb-4">
+                    <label for="password" class="form-label fw-semibold">Password</label>
+                    <input id="password" name="password" type="password" class="form-control" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100"><i class="bi bi-box-arrow-in-right me-1"></i>Sign in</button>
+            </form>
+        </div>
+    </div>
+`)

@@ -190,9 +190,10 @@ prefix goes away with it in M0).
 | `recipe`        | user recipes: selection, transform chain, target + device       | `dmr.recipe`     |
 | `device`        | device profiles (limits, capabilities) contributed by targets   | `dmr.device`     |
 | `generation`    | pipeline orchestration, fit-to-device, artifacts, reports       | `dmr.generation` |
+| `dashboard`     | the start page: a view over the pool, sources and plugins (view only, ADR-0020) | none |
 
 Cross-cutting packages (not features): `security` (login modes, ADR-0017), `web`
-(page context for the layout, error pages, start page), `observability`.
+(page context for the layout, error pages), `observability`.
 
 Every plugin also follows the conventions: it is its own feature package with its own
 `@Configuration`, `*Datafill`, `*HealthIndicator` (e.g. "feed reachable, last run OK")
@@ -522,6 +523,12 @@ Details and links are in `SOURCES-AND-TARGETS.md`. Rules for every integration:
 
 ## 9. UI (htmx)
 
+The pages use the console frame of the owner's homelab apps (`iot-pipeline`,
+`group-notify-manager`): Bootstrap 5.3, Bootstrap Icons, a dark sidebar, a top bar with a
+light/dark toggle and a user menu, toasts for notices and errors, a confirm dialog for
+`hx-confirm`, and times in the browser's zone. Step 1c ported it to JTE and htmx 4
+(ADR-0020); new pages use its classes rather than CSS of their own.
+
 | Screen        | Key htmx interactions                                                                                                            |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Dashboard     | recent generations, source health badges (polling `hx-trigger="every 30s"`)                                                      |
@@ -596,8 +603,8 @@ sample `home` feature.
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1a (done) | `plugin-api`: descriptor, parameter schema, candidate set, IR, source/transform/target interfaces and supporting types (ADR-0011, ADR-0014, ADR-0018); parameter validation in `plugin`; `GET /api/plugins/{id}` | [auto] unit tests for parameter parsing and validation                                                                                               |
 | 1b (done) | `catalog` pool tables and merge (§6), `ingest` with upload runs, `source-csv-import` plugin (§6.4), sources page with upload and run history, read-only pool browser (ADR-0019)                        | [auto] Testcontainers: re-import updates, doesn't duplicate; cross-source merge; private rows invisible to another user; [auto] CSV bad-row handling |
-| 1c   | console UI in the style of the owner's homelab apps (`iot-pipeline`, `group-notify-manager`): Bootstrap 5.3 and Bootstrap Icons WebJars; dark sidebar, sticky top bar, light/dark toggle, user menu, toasts, confirm dialogs, local times; dashboard at `/`; sources, pool, profile, error and local login pages restyled; their behaviour ported to htmx 4 | [auto] every page renders for an operator, the dashboard included; [auto] htmx error responses are not swapped into the page; [manual] the look matches the homelab apps in light and dark |
-| 1d   | `source-cpeditor-import` plugin: reads CPEditor's own files for Radioddity radios, the JSON codeplug and the CSV channel export, grouping per-talkgroup channels into repeaters with talkgroup plans and naming talkgroups from the contacts; source parameter forms rendered from the plugin's descriptor (§9), e.g. the talkgroups' network (default BrandMeister) | [auto] the JSON and CSV forms of one codeplug import to the same pool rows; [auto] parameter forms validate; [manual] the owner's DB25-D codeplug imports |
+| 1c (done) | console UI in the style of the owner's homelab apps (`iot-pipeline`, `group-notify-manager`): Bootstrap 5.3 and Bootstrap Icons WebJars; dark sidebar, sticky top bar, light/dark toggle, user menu, toasts, confirm dialogs, local times; dashboard at `/`; sources, pool, profile, error and local login pages restyled; their behaviour ported to htmx 4 | [auto] every page renders for an operator, the dashboard included; [auto] htmx error responses are not swapped into the page; [manual] the look matches the homelab apps in light and dark |
+| 1d (done) | `source-cpeditor-import` plugin: reads CPEditor's own files for Radioddity radios, the JSON codeplug and the CSV channel export (detected by content), grouping per-talkgroup channels into repeaters by frequency pair and zone place, with talkgroup plans and talkgroups named from the contacts; parameters `network` (default BrandMeister) and `skipZones`; source parameter forms rendered from the plugin's descriptor (§9), a Settings card on the source page and `PUT /api/sources/{id}/params` (ADR-0021) | [auto] the JSON and CSV forms of one codeplug import to the same pool rows; [auto] parameter forms validate; [manual] the owner's DB25-D codeplug imports |
 | 1e   | pool editing (workflow step 2; design in an ADR at the start of the step): edit a repeater's or simplex channel's fields in the browser (callsign, name, place, tones, network), kept as the user's own edit layer over the merged values; edited and source values shown side by side, undo per field; add a record by hand; hide a record from one's own pool | [auto] an edit survives a re-import of its source; [auto] edits are private to their user, also on shared rows; [auto] undo restores the merged value; [manual] add callsigns to imported repeaters in the browser |
 | 1f   | `target-qdmr` writing qdmr 0.15.x extensible YAML; a generic qdmr device profile                                                                                                            | [auto] golden tests: digital and analog channels, zones, talkgroups, RX group lists; [manual] golden opens in qdmr 0.15.1 without errors             |
 | 1g   | minimal `recipe` (name, select by sources + country/region, target + profile) and `generation` (select, expand per ADR-0013, one zone, run async per §5.7, ZIP + report, download)          | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [auto] expansion rules of ADR-0013; [auto] refuses without callsign or DMR ID; [manual] that YAML opens in qdmr and writes to the DM-32UV |
@@ -684,3 +691,5 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D17 | How login modes, accounts and local login are built            | property-selected modes, startup guard, lazy OIDC discovery, 403 for non-operators   | 0017             |
 | D18 | Parameter value rules; plugin API details left open in §5.5      | text values, all errors at once, unknown keys refused, self-checking IR, `TargetContext` | 0018             |
 | D19 | How the pool merges and how upload runs work                     | `JdbcClient` SQL, synchronous uploads, retirement per source record, higher priority wins | 0019             |
+| D20 | How the homelab console UI is ported to JTE and htmx 4           | same WebJars, copied frame CSS/JS, `noSwap` 4xx/5xx, CSRF header, view-only dashboard | 0020             |
+| D21 | How CPEditor codeplugs are read, and how source settings are edited | one plugin for JSON and CSV; repeaters by frequency pair and place; majority value with a warning; `skipZones`; forms rendered from parameter specs | 0021             |

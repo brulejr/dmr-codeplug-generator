@@ -25,20 +25,11 @@ package io.brulejr.web
 import org.springframework.boot.webmvc.autoconfigure.error.ErrorViewResolver
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.web.servlet.config.annotation.ViewControllerRegistry
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
-/** Cross-cutting web setup: error pages, and the start page until there is a dashboard. */
+/** Cross-cutting web setup: error pages. The start page is the dashboard's. */
 @Configuration(proxyBeanMethods = false)
 class WebConfiguration {
 
     @Bean
     fun errorViewResolver(): ErrorViewResolver = JteErrorViewResolver()
-
-    @Bean
-    fun startPage(): WebMvcConfigurer = object : WebMvcConfigurer {
-        override fun addViewControllers(registry: ViewControllerRegistry) {
-            registry.addRedirectViewController("/", "/profile")
-        }
-    }
 }

@@ -28,6 +28,7 @@ import io.brulejr.catalog.CatalogService
 import io.brulejr.plugin.ParameterResult
 import io.brulejr.plugin.PluginService
 import io.brulejr.pluginapi.PluginDescriptor
+import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.pluginapi.source.SourcePlugin
 import io.brulejr.pluginapi.source.StoragePolicy
@@ -60,12 +61,15 @@ class IngestService(
     fun sources(viewer: Account): List<SourceListing> {
         val sources = repository.visibleSources(viewer.id!!)
         val lastRuns = repository.lastRuns(sources.map { it.id })
-        return sources.map { SourceListing(it, pluginService.descriptor(it.pluginId)?.name ?: it.pluginId, lastRuns[it.id]) }
+        return sources.map { SourceListing(it, pluginName(it), lastRuns[it.id]) }
     }
 
     /** @throws NoSuchElementException if the viewer cannot see it */
     fun source(viewer: Account, id: Long): Source =
         repository.visibleSource(viewer.id!!, id) ?: throw NoSuchElementException("no source $id")
+
+    /** The display name of a source's plugin, or its id when the plugin is not loaded. */
+    fun pluginName(source: Source): String = pluginService.descriptor(source.pluginId)?.name ?: source.pluginId
 
     fun runs(viewer: Account, id: Long): List<SourceRun> = repository.runs(source(viewer, id).id, datafill.runHistory)
 
@@ -84,13 +88,47 @@ class IngestService(
             name.length > 100 -> errors["name"] = "must be at most 100 characters"
             repository.nameTaken(viewer.id, name) -> errors["name"] = "is already used by another of your sources"
         }
-        if (uploadPlugins().none { it.id == form.pluginId }) errors["pluginId"] = "is not a source you can upload to"
+        val pluginKnown = uploadPlugins().any { it.id == form.pluginId }
+        if (!pluginKnown) errors["pluginId"] = "is not a source you can upload to"
         val priority = form.priority ?: 0
         if (priority !in PRIORITIES) errors["priority"] = "must be from ${PRIORITIES.first} to ${PRIORITIES.last}"
+        val params = settings(form.params)
+        if (pluginKnown) errors += parameterErrors(form.pluginId!!, params)
         if (errors.isNotEmpty()) return SourceCreation(null, errors)
-        val id = repository.insertSource(form.pluginId!!, name, viewer.id, priority, Instant.now(clock))
+        val id = repository.insertSource(form.pluginId!!, name, viewer.id, priority, params, Instant.now(clock))
         return SourceCreation(source(viewer, id), emptyMap())
     }
+
+    /** The file parameter of a source's plugin: what each run uploads. */
+    fun uploadSpec(pluginId: String): ParameterSpec? =
+        pluginService.descriptor(pluginId)?.parameters?.firstOrNull { it.type is ParameterType.Upload }
+
+    /** The parameters a source of [pluginId] is set up with: all but the file each run uploads. */
+    fun settingSpecs(pluginId: String?): List<ParameterSpec> =
+        pluginId?.let { pluginService.descriptor(it) }?.parameters.orEmpty().filterNot { it.type is ParameterType.Upload }
+
+    /**
+     * Changes a source's settings. Returns the errors by `params.<key>`; empty when they were
+     * saved, and then the next run uses them.
+     */
+    fun updateParameters(viewer: Account, id: Long, raw: Map<String, String>): Map<String, String> {
+        val source = source(viewer, id)
+        if (!canChange(viewer, source)) throw AccessDeniedException("source $id is not yours to change")
+        val params = settings(raw)
+        val errors = parameterErrors(source.pluginId, params)
+        if (errors.isEmpty()) repository.updateParams(id, params)
+        return errors
+    }
+
+    /** What is stored: the values given, trimmed, without the empty ones (which mean "the default"). */
+    private fun settings(raw: Map<String, String>): Map<String, String> =
+        raw.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }.toSortedMap()
+
+    private fun parameterErrors(pluginId: String, params: Map<String, String>): Map<String, String> =
+        when (val result = pluginService.parseParameters(pluginId, params)) {
+            is ParameterResult.Valid -> emptyMap()
+            is ParameterResult.Invalid -> result.errors.associate { "params.${it.key}" to it.message }
+        }
 
     /** Deletes the source, its records, runs and stored uploads, and re-merges the rows it touched (ADR-0012). */
     fun delete(viewer: Account, id: Long) {

@@ -57,10 +57,10 @@ class DmrCodeplugGeneratorApplicationTests(@Autowired private val mockMvc: MockM
     }
 
     @Test
-    fun `the start page leads to the profile`() {
+    fun `the start page is the dashboard`() {
         mockMvc.get("/") { with(TestLogins.operator()) }.andExpect {
-            status { is3xxRedirection() }
-            redirectedUrl("/profile")
+            status { isOk() }
+            content { string(org.hamcrest.Matchers.containsString("Dashboard · DMR Codeplugs")) }
         }
     }
 

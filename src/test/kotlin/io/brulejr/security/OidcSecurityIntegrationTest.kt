@@ -84,7 +84,7 @@ class OidcSecurityIntegrationTest(
             param("dmrId", "3123456")
         }.andExpect {
             status { isOk() }
-            content { string(org.hamcrest.Matchers.containsString("Saved.")) }
+            content { string(org.hamcrest.Matchers.containsString("Profile saved")) }
         }
         val account = accountRepository.findByOidcIssuerAndOidcSubject(TestLogins.ISSUER, "profile-saver").shouldNotBeNull()
         account.callsign shouldBe "N0CALL"
