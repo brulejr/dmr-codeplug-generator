@@ -22,3 +22,7 @@ toolchain, test setup, license header) goes in a convention plugin under
 ## Alternatives considered
 - **Move the app to `app/`:** a cleaner symmetric layout, but it changes paths the
   scaffold, Docker build and `STACK.md` rely on, for no functional gain.
+
+## Amendments
+- 2026-12-10: the shared build logic is an included `build-logic/` build with the
+  convention plugins `dmr.kotlin-conventions` and `dmr.spring-conventions` (ADR-0016).

@@ -20,30 +20,17 @@
  * SOFTWARE.
  */
 
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
-    alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.spring)
+    // Kotlin, toolchain, test setup and the Spring compiler plugin (build-logic/).
+    id("dmr.spring-conventions")
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.jte)
 }
 
-group = "io.brulejr"
 version = "0.1.0-SNAPSHOT"
 
-java {
-    toolchain { languageVersion = JavaLanguageVersion.of(libs.versions.java.get()) }
-}
-
-kotlin {
-    compilerOptions {
-        freeCompilerArgs.addAll("-Xjsr305=strict", "-Xannotation-default-target=param-property")
-        jvmTarget = JvmTarget.fromTarget(libs.versions.java.get())
-    }
-}
-
 dependencies {
+    implementation(project(":plugin-api"))
     implementation(platform(libs.spring.boot.dependencies))
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.actuator)
@@ -67,20 +54,12 @@ dependencies {
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit)
-    testImplementation(libs.kotest.assertions)
-    testImplementation(libs.mockk)
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 // Precompile JTE templates into the jar; dev mode in application-dev.yml reloads them from source.
 jte {
     generate()
     binaryStaticContent = true
-}
-
-tasks.withType<Test> {
-    useJUnitPlatform()
-    jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
 
 // Only the executable Boot jar is needed, under a fixed name for docker/Dockerfile.

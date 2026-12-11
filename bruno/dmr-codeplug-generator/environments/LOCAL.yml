@@ -1,0 +1,4 @@
+name: LOCAL
+variables:
+  - name: dmr_codeplug_generator_url
+    value: http://localhost:8080

@@ -40,6 +40,11 @@ info:
   app:
     name: DMR Codeplug Generator
 
+dmr:
+  plugin:
+    # Plugin ids that must be loaded; health is DOWN while one is missing.
+    required: []
+
 app:
   home:
     title: DMR Codeplug Generator

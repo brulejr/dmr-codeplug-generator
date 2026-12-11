@@ -195,7 +195,8 @@ scaffold already has it; `plugin-api` and the plugins are subprojects (ADR-0007)
 ```
 dmr-codeplug-generator/
 ├── src/                     # Spring Boot application, feature packages above
-├── plugin-api/              # interfaces + IR + descriptors; no Spring Web dependency
+├── build-logic/             # convention plugins: dmr.kotlin-conventions, dmr.spring-conventions
+├── plugin-api/              # interfaces + IR + descriptors; Kotlin stdlib only (checked)
 └── plugins/
     ├── source-csv-import/
     ├── source-radioid/      # contacts (STREAM_ONLY) + repeaters
@@ -566,7 +567,7 @@ sample `home` feature.
 
 | Step | Delivers                                                                                                                                                                                                  | Exit criteria                                                                                                                                                                                                                                                                                                              |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0a   | Gradle multi-module: `plugin-api` and an empty `plugins/` included by `settings.gradle.kts`; `plugin` feature collecting plugins (none yet) with health and info                                          | [auto] build green; [auto] context loads with zero plugins and `/actuator/info` lists them                                                                                                                                                                                                                                 |
+| 0a (done) | Gradle multi-module: `build-logic` conventions, `plugin-api` and an empty `plugins/` included by `settings.gradle.kts`; `plugin` feature collecting plugins (none yet) with health, info, `dmr.plugin.required` and `/api/plugins` (ADR-0016); Bruno collection | [auto] build green; [auto] context loads with zero plugins and `/actuator/info` lists them                                                                                                                                                                                                                                 |
 | 0b   | `account` feature and `security` package: OIDC client (prod), `local-login` form login (dev/local), account provisioning on first login, group-to-role mapping, profile page; `web` layout; remove `home` | [auto] anonymous request redirected to login; [auto] OIDC user with operator group gets an account row, without it gets 403; [auto] admin group gives `ROLE_ADMIN`; [auto] `local-login` with `prod` fails startup; [manual] `docker compose` local stack: log in, health green; [manual] homelab: log in through Authelia |
 
 ### M1 First end-to-end codeplug
@@ -611,6 +612,9 @@ coding.
 - New design choices have an ADR; this plan reflects what was built (status column,
   step rows, any changed section).
 - The PR description lists the [manual] checks for the owner.
+- Every REST and actuator endpoint added or changed in the step has a request in the
+  Bruno collection (`bruno/dmr-codeplug-generator/`), in Bruno's YAML format, using
+  the environment variable `dmr_codeplug_generator_url`.
 
 ### 12.3 Owner actions outside the code
 
@@ -652,3 +656,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D13 | First-codeplug expansion rules and defaults                       | per-record rules, high power, wide FM, RX list per repeater, refuse without profile    | 0013             |
 | D14 | Plugin API supporting types, ids, plugin libraries                | `SourceHttp`, shared report types, `ArtifactSink`, content-derived ids, own YAML writer | 0014             |
 | D15 | How contacts reach qdmr radios                                    | call-sign DB JSON file in the ZIP for `dmrconf write-db`; research at M2 start         | 0015             |
+| D16 | Plugin registry behaviour; where shared build logic lives         | duplicate ids fail startup, required plugins drive health; included `build-logic/` build | 0016             |

@@ -21,6 +21,13 @@ docker compose up -d            # PostgreSQL, from docker/dev
 
 Live template reload in development: run with `SPRING_PROFILES_ACTIVE=dev`.
 
+### Trying the API
+
+A [Bruno](https://www.usebruno.com/) collection lives in
+[`bruno/dmr-codeplug-generator/`](bruno/dmr-codeplug-generator). Open that folder in
+Bruno and pick the `LOCAL` environment (`http://localhost:8080`). It has a request for
+every REST and actuator endpoint; each step that adds or changes one updates it.
+
 Docker is set up for three ways of running it, each in its own folder under
 [`docker/`](docker/README.md):
 
@@ -35,11 +42,16 @@ Docker is set up for three ways of running it, each in its own folder under
 ```
 src/main/kotlin/io/brulejr/
 ├── DmrCodeplugGeneratorApplication.kt
-└── home/                 # sample feature showing the conventions; replace it
+├── home/                 # sample feature showing the conventions; replace it
+└── plugin/               # plugin registry: health, info, /api/plugins
+build-logic/              # Gradle convention plugins shared by all projects
+plugin-api/               # the plugin contract; Kotlin standard library only
+plugins/                  # one Gradle subproject per plugin (see plugins/README.md)
 src/main/jte/             # JTE templates (.kte)
 src/main/resources/db/migration/       # Flyway migrations
 docker/                   # Dockerfile, initdb, and dev/ local/ prod/ compose files
 scripts/bootstrap.sh      # writes .env (gitignored) with the database settings
+bruno/                    # Bruno collection for the REST and actuator endpoints
 docs/                     # PLAN.md, ADRs, research notes
 .claude/                  # CLAUDE.md + CONVENTIONS.md for Claude Code
 ```
