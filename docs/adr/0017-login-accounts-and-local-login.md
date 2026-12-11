@@ -1,6 +1,6 @@
 # ADR-0017: How login, accounts and local login are built (step 0b)
 
-- Status: proposed
+- Status: accepted (2026-12-11)
 - Date: 2026-12-11
 
 ## Context

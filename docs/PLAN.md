@@ -3,7 +3,7 @@
 |            |                                                              |
 | ---------- | ------------------------------------------------------------ |
 | Project    | `dmr-codeplug-generator`                                     |
-| Stage      | M0 done (2026-12-11)    |
+| Stage      | M0 nearly done (2026-12-11) |
 | Created    | 2026-12-06                                                   |
 | Stack      | Kotlin · Spring Boot 4 · htmx · Docker (see `docs/STACK.md`) |
 | Repository | this repository (graduated 2026-12-07) |
@@ -555,7 +555,7 @@ checks by hand; the PR lists these under "Manual checks").
 
 | #   | Milestone                 | Status      |
 | --- | ------------------------- | ----------- |
-| 0   | Walking skeleton          | Done        |
+| 0   | Walking skeleton          | In progress (homelab login check pending) |
 | 1   | First end-to-end codeplug | Not started |
 | 2   | Streamed contacts         | Not started |
 | 3   | Online feeds              | Not started |
@@ -572,7 +572,7 @@ sample `home` feature.
 | Step | Delivers                                                                                                                                                                                                  | Exit criteria                                                                                                                                                                                                                                                                                                              |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0a (done) | Gradle multi-module: `build-logic` conventions, `plugin-api` and an empty `plugins/` included by `settings.gradle.kts`; `plugin` feature collecting plugins (none yet) with health, info, `dmr.plugin.required` and `/api/plugins` (ADR-0016); Bruno collection | [auto] build green; [auto] context loads with zero plugins and `/actuator/info` lists them                                                                                                                                                                                                                                 |
-| 0b (done) | `account` feature and `security` package: OIDC client (prod), `local-login` form login (dev/local), account provisioning on first login, group-to-role mapping, profile page; `web` layout; remove `home` (ADR-0017) | [auto] anonymous request redirected to login; [auto] OIDC user with operator group gets an account row, without it gets 403; [auto] admin group gives `ROLE_ADMIN`; [auto] `local-login` with `prod` fails startup; [manual] `docker compose` local stack: log in, health green; [manual] homelab: log in through Authelia |
+| 0b (done; [manual] homelab check pending) | `account` feature and `security` package: OIDC client (prod), `local-login` form login (dev/local), account provisioning on first login, group-to-role mapping, profile page; `web` layout; remove `home` (ADR-0017) | [auto] anonymous request redirected to login; [auto] OIDC user with operator group gets an account row, without it gets 403; [auto] admin group gives `ROLE_ADMIN`; [auto] `local-login` with `prod` fails startup; [manual] `docker compose` local stack: log in, health green; [manual] homelab: log in through Authelia |
 
 ### M1 First end-to-end codeplug
 
