@@ -32,8 +32,12 @@ services:
       SPRING_PROFILES_ACTIVE: local-login
       LOCAL_OPERATOR_PASSWORD: ${LOCAL_OPERATOR_PASSWORD:?run scripts/bootstrap.sh first}
       LOCAL_ADMIN_PASSWORD: ${LOCAL_ADMIN_PASSWORD:?run scripts/bootstrap.sh first}
+      # Uploaded source files, kept with their runs (PLAN.md §6.3).
+      DMR_INGEST_UPLOAD_DIR: /data/uploads
     ports:
       - "127.0.0.1:${APP_PORT:-6480}:6480"
+    volumes:
+      - uploads:/data/uploads
     restart: unless-stopped
 
   postgres:
@@ -57,3 +61,4 @@ services:
 
 volumes:
   postgres-data:
+  uploads:

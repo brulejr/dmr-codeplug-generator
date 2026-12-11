@@ -1,0 +1,50 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.ingest.SourceForm
+@import io.brulejr.pluginapi.PluginDescriptor
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param plugins: List<PluginDescriptor>
+@param form: SourceForm
+@param errors: Map<String, String>
+
+<form id="source-form" method="post" action="/sources" hx-post="/sources" hx-target="#source-form" hx-swap="outerHTML">
+    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+    <label>Name
+        <input name="name" value="${form.name ?: ""}" maxlength="100" required>
+    </label>
+    @if(errors["name"] != null)<p class="error">Name ${errors["name"]}</p>@endif
+    <label>Kind
+        <select name="pluginId">
+            @for(plugin in plugins)
+                <option value="${plugin.id}" selected="${plugin.id == form.pluginId}">${plugin.name}</option>
+            @endfor
+        </select>
+    </label>
+    @if(errors["pluginId"] != null)<p class="error">Kind ${errors["pluginId"]}</p>@endif
+    <label>Priority
+        <input name="priority" type="number" min="-100" max="100" value="${form.priority?.toString() ?: "0"}">
+    </label>
+    <p class="help">When sources disagree about a repeater, the higher priority wins.</p>
+    @if(errors["priority"] != null)<p class="error">Priority ${errors["priority"]}</p>@endif
+    <button type="submit">Create</button>
+</form>

@@ -1,0 +1,61 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.ingest.Source
+@import io.brulejr.ingest.SourceRun
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param source: Source
+@param canChange: Boolean
+@param runs: List<SourceRun>
+@param maxUploadMb: Long
+@param error: String?
+
+@template.layout(title = source.name, page = page, content = @`
+    <p><a href="/sources">Sources</a></p>
+    <h1>${source.name}@if(source.shared) <span class="badge">shared</span>@endif</h1>
+    <p>Priority ${source.priority}.</p>
+    @if(canChange)
+        <h2>Upload</h2>
+        <p>Each upload replaces this source's previous contents: repeaters missing from the new file are retired.
+            UTF-8 CSV with a header row, up to ${maxUploadMb} MB. Columns:
+            <code>kind</code>, <code>name</code>, <code>callsign</code>, <code>rx_mhz</code>, <code>tx_mhz</code>,
+            <code>mode</code>, <code>color_code</code>, <code>ctcss_tx</code>, <code>ctcss_rx</code>, <code>dcs_tx</code>,
+            <code>dcs_rx</code>, <code>lat</code>, <code>lon</code>, <code>city</code>, <code>region</code>,
+            <code>country</code>, <code>network</code>, <code>talkgroups</code>, <code>key</code>.</p>
+        <form method="post" action="/sources/${source.id}/uploads" enctype="multipart/form-data"
+              hx-post="/sources/${source.id}/uploads" hx-target="#runs" hx-swap="outerHTML">
+            <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+            <input type="file" name="file" accept=".csv,text/csv" required>
+            <button type="submit">Import</button>
+        </form>
+    @endif
+    <h2>Runs</h2>
+    @template.ingest.runs(runs = runs, error = error)
+    @if(canChange)
+        <h2>Delete</h2>
+        <form method="post" action="/sources/${source.id}/delete" hx-post="/sources/${source.id}/delete"
+              hx-confirm="Delete ${source.name}, its runs and everything only it reports?">
+            <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+            <button type="submit">Delete source</button>
+        </form>
+    @endif
+`)

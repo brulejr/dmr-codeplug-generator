@@ -32,11 +32,12 @@ import io.brulejr.pluginapi.radio.Tone
  * radio's: `rxHz` is the repeater's output (ADR-0012). The `catalog` feature merges it.
  *
  * @property nativeKey identifies the record within its source, across runs
+ * @property callsign null when the source does not know it; users can add it in the pool
  * @property country ISO 3166-1 alpha-2, upper case
  */
 data class SourceRepeater(
     val nativeKey: String,
-    val callsign: String,
+    val callsign: String?,
     val name: String,
     val rxHz: Long,
     val txHz: Long,
@@ -52,11 +53,12 @@ data class SourceRepeater(
     val status: RepeaterStatus = RepeaterStatus.UNKNOWN,
 ) {
     init {
-        require(nativeKey.isNotBlank()) { "repeater $callsign needs a native key" }
-        require(callsign.isNotBlank() && name.isNotBlank()) { "repeater '$nativeKey' needs a callsign and a name" }
-        require(rxHz > 0 && txHz > 0) { "repeater $callsign needs positive frequencies" }
-        require(mode == RepeaterMode.FM || colorCode in DmrLimits.COLOR_CODES) { "DMR repeater $callsign needs a color code 0 to 15" }
-        require(country == null || COUNTRY.matches(country)) { "repeater $callsign: country '$country' is not an ISO alpha-2 code" }
+        require(nativeKey.isNotBlank()) { "repeater $name needs a native key" }
+        require(name.isNotBlank()) { "repeater '$nativeKey' needs a name" }
+        require(callsign == null || callsign.isNotBlank()) { "repeater '$nativeKey': a callsign, if given, cannot be blank" }
+        require(rxHz > 0 && txHz > 0) { "repeater $name needs positive frequencies" }
+        require(mode == RepeaterMode.FM || colorCode in DmrLimits.COLOR_CODES) { "DMR repeater $name needs a color code 0 to 15" }
+        require(country == null || COUNTRY.matches(country)) { "repeater $name: country '$country' is not an ISO alpha-2 code" }
     }
 
     private companion object {

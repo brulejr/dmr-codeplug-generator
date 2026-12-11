@@ -31,6 +31,7 @@ version = "0.1.0-SNAPSHOT"
 
 dependencies {
     implementation(project(":plugin-api"))
+    implementation(project(":plugins:source-csv-import"))
     implementation(platform(libs.spring.boot.dependencies))
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.actuator)

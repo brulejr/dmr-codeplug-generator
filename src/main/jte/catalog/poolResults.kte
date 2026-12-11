@@ -1,0 +1,79 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.catalog.PoolFilter
+@import io.brulejr.catalog.PoolPage
+@import io.brulejr.catalog.RepeaterSummary
+@import io.brulejr.catalog.SimplexSummary
+@param filter: PoolFilter
+@param repeaters: PoolPage<RepeaterSummary>
+@param simplex: PoolPage<SimplexSummary>
+
+<div id="results">
+    <h2>Repeaters</h2>
+    @if(repeaters.rows.isEmpty())
+        <p>None match.</p>
+    @else
+        <table>
+            <thead><tr><th>Callsign</th><th>Name</th><th>RX MHz</th><th>TX MHz</th><th>Mode</th><th>CC</th><th>Place</th><th>Network</th><th>Sources</th></tr></thead>
+            <tbody>
+            @for(r in repeaters.rows)
+                <tr class="${if (r.retired) "retired" else ""}">
+                    <td><a href="/pool/repeaters/${r.id}">${r.callsign ?: "(none)"}</a>@if(r.owned) <span class="badge">mine</span>@endif</td>
+                    <td>${r.name}</td>
+                    <td>${r.rxMhz}</td>
+                    <td>${r.txMhz}</td>
+                    <td>${r.mode}</td>
+                    <td>${r.colorCode?.toString() ?: ""}</td>
+                    <td>${listOfNotNull(r.city, r.region, r.country).joinToString(", ")}</td>
+                    <td>${r.network ?: ""}</td>
+                    <td>@if(r.retired)retired@else${r.sources}@endif</td>
+                </tr>
+            @endfor
+            </tbody>
+        </table>
+        @if(repeaters.truncated)<p class="help">Showing the first ${repeaters.rows.size}; narrow the search to see the rest.</p>@endif
+    @endif
+    @if(filter.country == null && filter.network == null)
+        <h2>Simplex channels</h2>
+        @if(simplex.rows.isEmpty())
+            <p>None match.</p>
+        @else
+            <table>
+                <thead><tr><th>Name</th><th>MHz</th><th>Mode</th><th>CC</th><th>TX tone</th><th>RX tone</th><th>Sources</th></tr></thead>
+                <tbody>
+                @for(s in simplex.rows)
+                    <tr class="${if (s.retired) "retired" else ""}">
+                        <td>${s.name}@if(s.owned) <span class="badge">mine</span>@endif</td>
+                        <td>${s.mhz}</td>
+                        <td>${s.mode}</td>
+                        <td>${s.colorCode?.toString() ?: ""}</td>
+                        <td>${s.txTone ?: ""}</td>
+                        <td>${s.rxTone ?: ""}</td>
+                        <td>@if(s.retired)retired@else${s.sources}@endif</td>
+                    </tr>
+                @endfor
+                </tbody>
+            </table>
+            @if(simplex.truncated)<p class="help">Showing the first ${simplex.rows.size}.</p>@endif
+        @endif
+    @endif
+</div>

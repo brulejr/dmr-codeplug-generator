@@ -38,7 +38,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import tools.jackson.databind.json.JsonMapper
 
-/** Step 0a: the application starts with no plugins and reports that. */
+/** Steps 0a and 1b: the application reports the plugins it loaded, now the CSV import. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration::class)
@@ -48,11 +48,11 @@ class PluginIntegrationTest(
 ) {
 
     @Test
-    fun `info lists the loaded plugins, none yet`() {
+    fun `info lists the loaded plugins`() {
         mockMvc.get("/actuator/info") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
-            jsonPath("$.plugins") { isArray() }
-            jsonPath("$.plugins.length()") { value(0) }
+            jsonPath("$.plugins.length()") { value(1) }
+            jsonPath("$.plugins[0].id") { value("source-csv-import") }
         }
     }
 
@@ -61,6 +61,7 @@ class PluginIntegrationTest(
         mockMvc.get("/actuator/health") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
             jsonPath("$.components.plugin.status") { value("UP") }
+            jsonPath("$.components.plugin.details.counts.SOURCE") { value(1) }
             jsonPath("$.components.plugin.details.counts.TARGET") { value(0) }
         }
     }
@@ -69,7 +70,16 @@ class PluginIntegrationTest(
     fun `REST endpoint lists the plugins`() {
         mockMvc.get("/api/plugins") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
-            jsonPath("$.length()") { value(0) }
+            jsonPath("$.length()") { value(1) }
+        }
+    }
+
+    @Test
+    fun `REST endpoint describes one plugin`() {
+        mockMvc.get("/api/plugins/source-csv-import") { with(TestLogins.operator()) }.andExpect {
+            status { isOk() }
+            jsonPath("$.kind") { value("SOURCE") }
+            jsonPath("$.parameters[0].type.kind") { value("upload") }
         }
     }
 

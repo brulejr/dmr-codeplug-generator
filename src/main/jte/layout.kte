@@ -38,6 +38,8 @@
     <nav>
         <a href="/" class="brand">DMR Codeplug Generator</a>
         @if(page != null)
+            <a href="/pool">Pool</a>
+            <a href="/sources">Sources</a>
             <a href="/profile">Profile</a>
             <span class="spacer"></span>
             <span>${page.username}@if(page.admin) (admin)@endif</span>

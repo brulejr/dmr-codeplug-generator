@@ -3,7 +3,7 @@
 |            |                                                              |
 | ---------- | ------------------------------------------------------------ |
 | Project    | `dmr-codeplug-generator`                                     |
-| Stage      | M0 nearly done (2026-12-11) |
+| Stage      | M1 in progress; M0 waits on the homelab login check (2026-12-11) |
 | Created    | 2026-12-06                                                   |
 | Stack      | Kotlin · Spring Boot 4 · htmx · Docker (see `docs/STACK.md`) |
 | Repository | this repository (graduated 2026-12-07) |
@@ -27,6 +27,17 @@ Goals:
    storing it.
 5. **Extend** through plugins on the ingest, transform and output sides, so new
    sources and radios are added without touching the core.
+
+The workflow (owner, 2026-12-11):
+
+1. **Import** from one or more sources, as often as needed.
+2. **Curate** the pool by hand: add missing callsigns, fix names and places, add or
+   hide records. Edits are the user's own and survive re-imports.
+3. **Assemble and check** for a device: a recipe selects and maps pool data, and the
+   fit to the device's limits is reported before anything is written.
+4. **Export** the device's files.
+
+Steps 1 and 2 repeat to build up the pool; steps 3 and 4 run per device.
 
 ## 2. Users and roles
 
@@ -403,9 +414,9 @@ named users goes through the share tables (M6).
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `account`                      | `id`, `oidc_issuer`+`oidc_subject` (unique), `username`, `email`, `callsign`, `dmr_id`, `admin`, `last_login_at`                                                                                 |
 | `source`                       | `id`, `plugin_id`, `name`, `owner_id` (null = shared), `params` JSONB, `schedule` (cron, null = manual), `priority`, `enabled`                                                                   |
-| `source_run`                   | `id`, `source_id`, `trigger` (SCHEDULE, MANUAL, UPLOAD), `status`, `started_at`, `finished_at`, `counts` JSONB, `warnings` JSONB, `upload_path`                                                  |
+| `source_run`                   | `id`, `source_id`, `trigger` (SCHEDULE, MANUAL, UPLOAD), `status`, `started_by`, `started_at`, `finished_at`, `counts` JSONB, `warnings` JSONB, `error`, `upload_name`, `upload_path`      |
 | `repeater`                     | `id`, `owner_id`, `callsign`, `name`, `rx_hz`, `tx_hz`, `mode` (DMR, FM, MIXED), `color_code`, `rx_tone`/`tx_tone` (text, `C1000`/`D023N`/`D023I`), `lat`, `lon`, `city`, `region`, `country`, `network`, `status`, `retired_at` |
-| `repeater_provenance`          | `repeater_id`, `source_id`, `native_key` (unique with `source_id`), `last_run_id`, `fields` JSONB (that source's normalized values), `last_seen_at`                                              |
+| `repeater_provenance`          | `repeater_id`, `source_id`, `native_key` (unique with `source_id`), `last_run_id`, `fields` JSONB (that source's normalized values), `last_seen_at`, `missed_runs`, `retired_at` (ADR-0019)          |
 | `talkgroup`                    | `id`, `owner_id` (null = shared), `network`, `number` (unique per owner scope and `network`, two partial indexes), `name` (nullable; shown as `TG <number>`), `category`                        |
 | `talkgroup_assignment`         | `repeater_id`, `talkgroup_id`, `timeslot`, `source_id` (together the key), `kind` (STATIC, DYNAMIC), `last_run_id`                                                                              |
 | `simplex_channel`              | `id`, `owner_id`, `name`, `freq_hz`, `mode`, `color_code`, `rx_tone`/`tx_tone`, `retired_at`                                                                                                     |
@@ -463,7 +474,7 @@ later (backlog, §12.1).
 | ------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------- |
 | `kind`                                     | yes       | `repeater` or `simplex`                                                                           |
 | `name`                                     | yes       | display name                                                                                      |
-| `callsign`                                 | repeaters | repeater callsign                                                                                 |
+| `callsign`                                 | no        | repeater callsign; may be left blank and added in the pool later (ADR-0019)                      |
 | `rx_mhz`                                   | yes       | what the radio receives, MHz with up to 6 decimals                                                |
 | `tx_mhz`                                   | repeaters | what the radio transmits; defaults to `rx_mhz`                                                    |
 | `mode`                                     | yes       | `DMR`, `FM` or `MIXED`                                                                            |
@@ -473,7 +484,7 @@ later (backlog, §12.1).
 | `city`, `region`, `country`                | no        | location text; `country` ISO alpha-2                                                              |
 | `network`                                  | no        | e.g. `BrandMeister`, `TGIF`, `local`                                                              |
 | `talkgroups`                               | no        | static plan, e.g. `TS1:91,3100;TS2:3172` (network from `network`)                                 |
-| `key`                                      | no        | stable native key; defaults to `callsign` + `rx_mhz` + `tx_mhz`, or `name` + `rx_mhz` for simplex |
+| `key`                                      | no        | stable native key; defaults to `callsign` (else `name`) + `rx_mhz` + `tx_mhz`, or `name` + `rx_mhz` for simplex |
 
 A bad row becomes a run warning with its line number and is skipped. The run fails if
 more than `dmr.plugins.source-csv-import.max-bad-row-ratio` (default 0.2) of rows are
@@ -515,7 +526,7 @@ Details and links are in `SOURCES-AND-TARGETS.md`. Rules for every integration:
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Dashboard     | recent generations, source health badges (polling `hx-trigger="every 30s"`)                                                      |
 | Sources       | list, run now, run history; upload form with progress                                                                            |
-| Pool browser  | filter by area/network/mode, live search (`hx-trigger="keyup changed delay:300ms"`), provenance per record, map later            |
+| Pool browser  | filter by area/network/mode, live search (`hx-trigger="keyup changed delay:300ms"`), provenance per record, edit fields and undo per field, add and hide records (step 1e), map later |
 | Recipe editor | selection filters, ordered transform chain (add, reorder, remove rows), target + device; preview counts update as filters change |
 | Generate      | run with live progress (SSE via htmx 4's `hx-sse` extension, §5.7), report, download                                             |
 | Profile       | callsign, DMR ID                                                                                                                 |
@@ -584,9 +595,12 @@ sample `home` feature.
 | Step | Delivers                                                                                                                                                                                    | Exit criteria                                                                                                                                        |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1a (done) | `plugin-api`: descriptor, parameter schema, candidate set, IR, source/transform/target interfaces and supporting types (ADR-0011, ADR-0014, ADR-0018); parameter validation in `plugin`; `GET /api/plugins/{id}` | [auto] unit tests for parameter parsing and validation                                                                                               |
-| 1b   | `catalog` pool tables and merge (§6), `ingest` with upload runs, `source-csv-import` plugin (§6.4), sources page with upload and run history, read-only pool browser                        | [auto] Testcontainers: re-import updates, doesn't duplicate; cross-source merge; private rows invisible to another user; [auto] CSV bad-row handling |
-| 1c   | `target-qdmr` writing qdmr 0.15.x extensible YAML; a generic qdmr device profile                                                                                                            | [auto] golden tests: digital and analog channels, zones, talkgroups, RX group lists; [manual] golden opens in qdmr 0.15.1 without errors             |
-| 1d   | minimal `recipe` (name, select by sources + country/region, target + profile) and `generation` (select, expand per ADR-0013, one zone, run async per §5.7, ZIP + report, download)          | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [auto] expansion rules of ADR-0013; [auto] refuses without callsign or DMR ID; [manual] that YAML opens in qdmr and writes to the DM-32UV |
+| 1b (done) | `catalog` pool tables and merge (§6), `ingest` with upload runs, `source-csv-import` plugin (§6.4), sources page with upload and run history, read-only pool browser (ADR-0019)                        | [auto] Testcontainers: re-import updates, doesn't duplicate; cross-source merge; private rows invisible to another user; [auto] CSV bad-row handling |
+| 1c   | console UI in the style of the owner's homelab apps (`iot-pipeline`, `group-notify-manager`): Bootstrap 5.3 and Bootstrap Icons WebJars; dark sidebar, sticky top bar, light/dark toggle, user menu, toasts, confirm dialogs, local times; dashboard at `/`; sources, pool, profile, error and local login pages restyled; their behaviour ported to htmx 4 | [auto] every page renders for an operator, the dashboard included; [auto] htmx error responses are not swapped into the page; [manual] the look matches the homelab apps in light and dark |
+| 1d   | `source-cpeditor-import` plugin: reads CPEditor's own files for Radioddity radios, the JSON codeplug and the CSV channel export, grouping per-talkgroup channels into repeaters with talkgroup plans and naming talkgroups from the contacts; source parameter forms rendered from the plugin's descriptor (§9), e.g. the talkgroups' network (default BrandMeister) | [auto] the JSON and CSV forms of one codeplug import to the same pool rows; [auto] parameter forms validate; [manual] the owner's DB25-D codeplug imports |
+| 1e   | pool editing (workflow step 2; design in an ADR at the start of the step): edit a repeater's or simplex channel's fields in the browser (callsign, name, place, tones, network), kept as the user's own edit layer over the merged values; edited and source values shown side by side, undo per field; add a record by hand; hide a record from one's own pool | [auto] an edit survives a re-import of its source; [auto] edits are private to their user, also on shared rows; [auto] undo restores the merged value; [manual] add callsigns to imported repeaters in the browser |
+| 1f   | `target-qdmr` writing qdmr 0.15.x extensible YAML; a generic qdmr device profile                                                                                                            | [auto] golden tests: digital and analog channels, zones, talkgroups, RX group lists; [manual] golden opens in qdmr 0.15.1 without errors             |
+| 1g   | minimal `recipe` (name, select by sources + country/region, target + profile) and `generation` (select, expand per ADR-0013, one zone, run async per §5.7, ZIP + report, download)          | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [auto] expansion rules of ADR-0013; [auto] refuses without callsign or DMR ID; [manual] that YAML opens in qdmr and writes to the DM-32UV |
 
 ### M2–M7
 
@@ -606,7 +620,8 @@ coding.
 
 - AnyTone D878UV/D578UV CPS CSV target and OpenGD77 CPS CSV target (no owned radio to
   validate against).
-- Interactive CSV column mapping; qdmr YAML, AnyTone CSV and CHIRP CSV imports.
+- Interactive CSV column mapping; qdmr YAML, AnyTone CSV and CHIRP CSV imports (as
+  source plugins reading each native format, like the CPEditor import of step 1d).
 - TGIF talkgroups; pool map view.
 - Local Authelia (or another OIDC provider) in `docker/dev` to exercise the real login
   path off the homelab.
@@ -668,3 +683,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D16 | Plugin registry behaviour; where shared build logic lives         | duplicate ids fail startup, required plugins drive health; included `build-logic/` build | 0016             |
 | D17 | How login modes, accounts and local login are built            | property-selected modes, startup guard, lazy OIDC discovery, 403 for non-operators   | 0017             |
 | D18 | Parameter value rules; plugin API details left open in §5.5      | text values, all errors at once, unknown keys refused, self-checking IR, `TargetContext` | 0018             |
+| D19 | How the pool merges and how upload runs work                     | `JdbcClient` SQL, synchronous uploads, retirement per source record, higher priority wins | 0019             |

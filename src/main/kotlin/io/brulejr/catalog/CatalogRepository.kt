@@ -1,0 +1,426 @@
+/*
+ * Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package io.brulejr.catalog
+
+import io.brulejr.pluginapi.radio.GeoPoint
+import org.springframework.jdbc.core.simple.JdbcClient
+import tools.jackson.databind.json.JsonMapper
+import java.sql.ResultSet
+import java.sql.Timestamp
+import java.time.Instant
+
+/**
+ * SQL for the pool (PLAN.md §6.1). Plain SQL rather than Spring Data repositories: merging is
+ * set-based and keeps each source's values as JSONB (ADR-0019). Callers hold the transaction.
+ */
+class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapper) {
+
+    /** Serializes merges for the rest of the transaction, so two runs never match the same new repeater twice. */
+    fun lockMerges() {
+        jdbc.sql("SELECT pg_advisory_xact_lock(:key)").param("key", MERGE_LOCK).query().singleRow()
+    }
+
+    // --- repeaters -----------------------------------------------------------------------
+
+    /** This source's records: native key to repeater id. */
+    fun repeaterKeys(sourceId: Long): Map<String, Long> =
+        jdbc.sql("SELECT native_key, repeater_id FROM repeater_provenance WHERE source_id = :source")
+            .param("source", sourceId)
+            .query { rs, _ -> rs.getString("native_key") to rs.getLong("repeater_id") }
+            .list().toMap()
+
+    /** Repeaters in the owner scope on these frequencies, not yet claimed by this run of the source. */
+    fun repeaterCandidates(origin: BatchOrigin, rxHz: Long, txHz: Long): List<MatchCandidate> =
+        jdbc.sql(
+            """
+            SELECT r.id, r.callsign, r.lat, r.lon, r.retired_at FROM repeater r
+            WHERE r.owner_id IS NOT DISTINCT FROM :owner AND r.rx_hz = :rx AND r.tx_hz = :tx
+              AND NOT EXISTS (SELECT 1 FROM repeater_provenance p
+                              WHERE p.repeater_id = r.id AND p.source_id = :source AND p.last_run_id = :run)
+            ORDER BY (r.retired_at IS NULL) DESC, r.id
+            """,
+        )
+            .param("owner", origin.ownerId).param("rx", rxHz).param("tx", txHz)
+            .param("source", origin.sourceId).param("run", origin.runId)
+            .query { rs, _ ->
+                MatchCandidate(rs.getLong("id"), rs.getString("callsign"), location(rs), rs.getTimestamp("retired_at") != null)
+            }
+            .list()
+
+    fun insertRepeater(ownerId: Long?, f: RepeaterFields, now: Instant): Long =
+        jdbc.sql(
+            """
+            INSERT INTO repeater (owner_id, callsign, name, rx_hz, tx_hz, mode, color_code, rx_tone, tx_tone,
+                                  lat, lon, city, region, country, network, status, updated_at)
+            VALUES (:owner, :callsign, :name, :rx, :tx, :mode, :cc, :rxTone, :txTone,
+                    :lat, :lon, :city, :region, :country, :network, :status, :now)
+            RETURNING id
+            """,
+        ).param("owner", ownerId).repeaterParams(f).param("now", Timestamp.from(now))
+            .query(Long::class.java).single()
+
+    fun updateRepeater(id: Long, f: RepeaterFields, retiredAt: Instant?, now: Instant) {
+        jdbc.sql(
+            """
+            UPDATE repeater SET callsign = :callsign, name = :name, rx_hz = :rx, tx_hz = :tx, mode = :mode,
+                color_code = :cc, rx_tone = :rxTone, tx_tone = :txTone, lat = :lat, lon = :lon, city = :city,
+                region = :region, country = :country, network = :network, status = :status,
+                retired_at = :retired, updated_at = :now
+            WHERE id = :id
+            """,
+        ).param("id", id).repeaterParams(f).param("retired", retiredAt?.let { Timestamp.from(it) })
+            .param("now", Timestamp.from(now)).update()
+    }
+
+    fun deleteRepeater(id: Long) {
+        jdbc.sql("DELETE FROM repeater WHERE id = :id").param("id", id).update()
+    }
+
+    /** Records or refreshes this source's record of a repeater, active again if it was retired. */
+    fun upsertRepeaterProvenance(origin: BatchOrigin, key: String, repeaterId: Long, f: RepeaterFields, now: Instant) {
+        jdbc.sql(
+            """
+            INSERT INTO repeater_provenance (source_id, native_key, repeater_id, last_run_id, fields, last_seen_at)
+            VALUES (:source, :key, :repeater, :run, CAST(:fields AS jsonb), :now)
+            ON CONFLICT (source_id, native_key) DO UPDATE SET repeater_id = EXCLUDED.repeater_id,
+                last_run_id = EXCLUDED.last_run_id, fields = EXCLUDED.fields, last_seen_at = EXCLUDED.last_seen_at,
+                missed_runs = 0, retired_at = NULL
+            """,
+        ).param("source", origin.sourceId).param("key", key).param("repeater", repeaterId).param("run", origin.runId)
+            .param("fields", json.writeValueAsString(f)).param("now", Timestamp.from(now)).update()
+    }
+
+    /** Every source's record of a repeater, with the source's name and priority. */
+    fun repeaterProvenance(repeaterId: Long): List<Provenance<RepeaterFields>> =
+        jdbc.sql(
+            """
+            SELECT p.*, s.name AS source_name, s.priority FROM repeater_provenance p JOIN source s ON s.id = p.source_id
+            WHERE p.repeater_id = :id ORDER BY s.priority DESC, p.last_seen_at DESC
+            """,
+        ).param("id", repeaterId)
+            .query { rs, _ -> provenance(rs, json.readValue(rs.getString("fields"), RepeaterFields::class.java)) }
+            .list()
+
+    // --- simplex -------------------------------------------------------------------------
+
+    fun simplexKeys(sourceId: Long): Map<String, Long> =
+        jdbc.sql("SELECT native_key, simplex_channel_id FROM simplex_channel_provenance WHERE source_id = :source")
+            .param("source", sourceId)
+            .query { rs, _ -> rs.getString("native_key") to rs.getLong("simplex_channel_id") }
+            .list().toMap()
+
+    /** A channel in the owner scope with this frequency, mode and name (any case), not claimed by this run. */
+    fun simplexMatch(origin: BatchOrigin, f: SimplexFields): Long? =
+        jdbc.sql(
+            """
+            SELECT c.id FROM simplex_channel c
+            WHERE c.owner_id IS NOT DISTINCT FROM :owner AND c.freq_hz = :freq AND c.mode = :mode
+              AND lower(c.name) = lower(:name)
+              AND NOT EXISTS (SELECT 1 FROM simplex_channel_provenance p
+                              WHERE p.simplex_channel_id = c.id AND p.source_id = :source AND p.last_run_id = :run)
+            ORDER BY (c.retired_at IS NULL) DESC, c.id LIMIT 1
+            """,
+        ).param("owner", origin.ownerId).param("freq", f.freqHz).param("mode", f.mode).param("name", f.name)
+            .param("source", origin.sourceId).param("run", origin.runId)
+            .query(Long::class.java).optional().orElse(null)
+
+    fun insertSimplex(ownerId: Long?, f: SimplexFields, now: Instant): Long =
+        jdbc.sql(
+            """
+            INSERT INTO simplex_channel (owner_id, name, freq_hz, mode, color_code, rx_tone, tx_tone, updated_at)
+            VALUES (:owner, :name, :freq, :mode, :cc, :rxTone, :txTone, :now) RETURNING id
+            """,
+        ).param("owner", ownerId).simplexParams(f).param("now", Timestamp.from(now)).query(Long::class.java).single()
+
+    fun updateSimplex(id: Long, f: SimplexFields, retiredAt: Instant?, now: Instant) {
+        jdbc.sql(
+            """
+            UPDATE simplex_channel SET name = :name, freq_hz = :freq, mode = :mode, color_code = :cc,
+                rx_tone = :rxTone, tx_tone = :txTone, retired_at = :retired, updated_at = :now
+            WHERE id = :id
+            """,
+        ).param("id", id).simplexParams(f).param("retired", retiredAt?.let { Timestamp.from(it) })
+            .param("now", Timestamp.from(now)).update()
+    }
+
+    fun deleteSimplex(id: Long) {
+        jdbc.sql("DELETE FROM simplex_channel WHERE id = :id").param("id", id).update()
+    }
+
+    fun upsertSimplexProvenance(origin: BatchOrigin, key: String, channelId: Long, f: SimplexFields, now: Instant) {
+        jdbc.sql(
+            """
+            INSERT INTO simplex_channel_provenance (source_id, native_key, simplex_channel_id, last_run_id, fields, last_seen_at)
+            VALUES (:source, :key, :channel, :run, CAST(:fields AS jsonb), :now)
+            ON CONFLICT (source_id, native_key) DO UPDATE SET simplex_channel_id = EXCLUDED.simplex_channel_id,
+                last_run_id = EXCLUDED.last_run_id, fields = EXCLUDED.fields, last_seen_at = EXCLUDED.last_seen_at,
+                missed_runs = 0, retired_at = NULL
+            """,
+        ).param("source", origin.sourceId).param("key", key).param("channel", channelId).param("run", origin.runId)
+            .param("fields", json.writeValueAsString(f)).param("now", Timestamp.from(now)).update()
+    }
+
+    fun simplexProvenance(channelId: Long): List<Provenance<SimplexFields>> =
+        jdbc.sql(
+            """
+            SELECT p.*, s.name AS source_name, s.priority FROM simplex_channel_provenance p JOIN source s ON s.id = p.source_id
+            WHERE p.simplex_channel_id = :id ORDER BY s.priority DESC, p.last_seen_at DESC
+            """,
+        ).param("id", channelId)
+            .query { rs, _ -> provenance(rs, json.readValue(rs.getString("fields"), SimplexFields::class.java)) }
+            .list()
+
+    // --- both: records this run did not report ------------------------------------------
+
+    /**
+     * Records of the source that this run did not report: retired now for a snapshot; for a
+     * feed, counted as missed and retired once missed [retireAfter] runs in a row. Returns the
+     * repeater and simplex ids whose records were retired.
+     */
+    fun retireMissing(origin: BatchOrigin, retireAfter: Int, now: Instant): PoolRows {
+        fun retire(table: String, idColumn: String): Set<Long> =
+            jdbc.sql(
+                """
+                UPDATE $table SET missed_runs = missed_runs + 1,
+                    retired_at = CASE WHEN :snapshot OR missed_runs + 1 >= :after THEN CAST(:now AS timestamptz) END
+                WHERE source_id = :source AND last_run_id <> :run AND retired_at IS NULL
+                RETURNING $idColumn, retired_at
+                """,
+            ).param("snapshot", origin.snapshot).param("after", retireAfter).param("now", Timestamp.from(now))
+                .param("source", origin.sourceId).param("run", origin.runId)
+                .query { rs, _ -> rs.getLong(idColumn) to (rs.getTimestamp("retired_at") != null) }
+                .list().filter { it.second }.map { it.first }.toSet()
+        return PoolRows(retire("repeater_provenance", "repeater_id"), retire("simplex_channel_provenance", "simplex_channel_id"))
+    }
+
+    /** Every pool row the source has a record of. */
+    fun rowsOf(sourceId: Long): PoolRows = PoolRows(
+        jdbc.sql("SELECT repeater_id FROM repeater_provenance WHERE source_id = :s").param("s", sourceId)
+            .query(Long::class.java).list().filterNotNull().toSet(),
+        jdbc.sql("SELECT simplex_channel_id FROM simplex_channel_provenance WHERE source_id = :s").param("s", sourceId)
+            .query(Long::class.java).list().filterNotNull().toSet(),
+    )
+
+    // --- talkgroups ----------------------------------------------------------------------
+
+    /** The talkgroup's id in the owner scope, created if new; a name or category given replaces the stored one. */
+    fun upsertTalkgroup(ownerId: Long?, network: String, number: Int, name: String?, category: String?): Long {
+        val conflict = if (ownerId == null) "((lower(network)), number) WHERE owner_id IS NULL"
+        else "(owner_id, (lower(network)), number) WHERE owner_id IS NOT NULL"
+        return jdbc.sql(
+            """
+            INSERT INTO talkgroup (owner_id, network, number, name, category) VALUES (:owner, :network, :number, :name, :category)
+            ON CONFLICT $conflict DO UPDATE SET name = COALESCE(EXCLUDED.name, talkgroup.name),
+                category = COALESCE(EXCLUDED.category, talkgroup.category)
+            RETURNING id
+            """,
+        ).param("owner", ownerId).param("network", network).param("number", number).param("name", name)
+            .param("category", category).query(Long::class.java).single()
+    }
+
+    /** Replaces the source's plan for a repeater: (talkgroup id, timeslot 1 or 2, kind) entries. */
+    fun replacePlan(origin: BatchOrigin, repeaterId: Long, entries: List<Triple<Long, Int, String>>) {
+        deletePlans(origin.sourceId, setOf(repeaterId))
+        entries.distinct().forEach { (talkgroupId, timeslot, kind) ->
+            jdbc.sql(
+                """
+                INSERT INTO talkgroup_assignment (repeater_id, talkgroup_id, timeslot, source_id, kind, last_run_id)
+                VALUES (:repeater, :tg, :slot, :source, :kind, :run) ON CONFLICT DO NOTHING
+                """,
+            ).param("repeater", repeaterId).param("tg", talkgroupId).param("slot", timeslot)
+                .param("source", origin.sourceId).param("kind", kind).param("run", origin.runId).update()
+        }
+    }
+
+    fun deletePlans(sourceId: Long, repeaterIds: Set<Long>) {
+        if (repeaterIds.isEmpty()) return
+        jdbc.sql("DELETE FROM talkgroup_assignment WHERE source_id = :source AND repeater_id IN (:ids)")
+            .param("source", sourceId).param("ids", repeaterIds).update()
+    }
+
+    fun plans(repeaterId: Long): List<PlanEntry> =
+        jdbc.sql(
+            """
+            SELECT s.name AS source_name, s.priority, a.timeslot, t.network, t.number, t.name, a.kind
+            FROM talkgroup_assignment a JOIN talkgroup t ON t.id = a.talkgroup_id JOIN source s ON s.id = a.source_id
+            WHERE a.repeater_id = :id ORDER BY s.priority DESC, s.name, a.timeslot, t.number
+            """,
+        ).param("id", repeaterId)
+            .query { rs, _ ->
+                PlanEntry(
+                    rs.getString("source_name"), rs.getInt("priority"), rs.getInt("timeslot"), rs.getString("network"),
+                    rs.getInt("number"), rs.getString("name"), rs.getString("kind"),
+                )
+            }
+            .list()
+
+    // --- reading the pool, scoped to a viewer -------------------------------------------
+
+    fun repeaters(viewerId: Long, filter: PoolFilter, limit: Int): PoolPage<RepeaterSummary> {
+        val where = mutableListOf("(r.owner_id IS NULL OR r.owner_id = :viewer)")
+        val params = mutableMapOf<String, Any>("viewer" to viewerId, "limit" to limit + 1)
+        filter.q?.let {
+            where += "(r.callsign ILIKE :like OR r.name ILIKE :like OR r.city ILIKE :like OR r.region ILIKE :like)"
+            params["like"] = like(it)
+        }
+        filter.mode?.let { where += "r.mode = :mode"; params["mode"] = it }
+        filter.country?.let { where += "r.country = :country"; params["country"] = it }
+        filter.network?.let { where += "lower(r.network) = lower(:network)"; params["network"] = it }
+        if (!filter.includeRetired) where += "r.retired_at IS NULL"
+        val rows = jdbc.sql(
+            """
+            SELECT r.*, (SELECT count(*) FROM repeater_provenance p WHERE p.repeater_id = r.id AND p.retired_at IS NULL) AS sources
+            FROM repeater r WHERE ${where.joinToString(" AND ")}
+            ORDER BY r.country NULLS LAST, r.region NULLS LAST, r.city NULLS LAST, r.callsign, r.rx_hz, r.id
+            LIMIT :limit
+            """,
+        ).params(params).query { rs, _ ->
+            RepeaterSummary(
+                id = rs.getLong("id"),
+                callsign = rs.getString("callsign"),
+                name = rs.getString("name"),
+                rxHz = rs.getLong("rx_hz"),
+                txHz = rs.getLong("tx_hz"),
+                mode = rs.getString("mode"),
+                colorCode = rs.getObject("color_code")?.let { (it as Number).toInt() },
+                city = rs.getString("city"),
+                region = rs.getString("region"),
+                country = rs.getString("country"),
+                network = rs.getString("network"),
+                owned = rs.getObject("owner_id") != null,
+                retired = rs.getTimestamp("retired_at") != null,
+                sources = rs.getInt("sources"),
+            )
+        }.list()
+        return PoolPage(rows.take(limit), rows.size > limit)
+    }
+
+    fun repeater(viewerId: Long, id: Long): RepeaterDetail? =
+        jdbc.sql("SELECT * FROM repeater WHERE id = :id AND (owner_id IS NULL OR owner_id = :viewer)")
+            .param("id", id).param("viewer", viewerId)
+            .query { rs, _ ->
+                RepeaterDetail(
+                    id = rs.getLong("id"),
+                    owned = rs.getObject("owner_id") != null,
+                    fields = RepeaterFields(
+                        callsign = rs.getString("callsign"),
+                        name = rs.getString("name"),
+                        rxHz = rs.getLong("rx_hz"),
+                        txHz = rs.getLong("tx_hz"),
+                        mode = rs.getString("mode"),
+                        colorCode = rs.getObject("color_code")?.let { (it as Number).toInt() },
+                        rxTone = rs.getString("rx_tone"),
+                        txTone = rs.getString("tx_tone"),
+                        lat = rs.getObject("lat") as Double?,
+                        lon = rs.getObject("lon") as Double?,
+                        city = rs.getString("city"),
+                        region = rs.getString("region"),
+                        country = rs.getString("country"),
+                        network = rs.getString("network"),
+                        status = rs.getString("status"),
+                    ),
+                    retiredAt = rs.getTimestamp("retired_at")?.toInstant(),
+                    updatedAt = rs.getTimestamp("updated_at").toInstant(),
+                    provenance = emptyList(),
+                    plans = emptyList(),
+                    conflicts = emptyList(),
+                )
+            }
+            .optional().orElse(null)
+
+    fun simplex(viewerId: Long, filter: PoolFilter, limit: Int): PoolPage<SimplexSummary> {
+        val where = mutableListOf("(c.owner_id IS NULL OR c.owner_id = :viewer)")
+        val params = mutableMapOf<String, Any>("viewer" to viewerId, "limit" to limit + 1)
+        filter.q?.let { where += "c.name ILIKE :like"; params["like"] = like(it) }
+        filter.mode?.let { where += "c.mode = :mode"; params["mode"] = it }
+        if (!filter.includeRetired) where += "c.retired_at IS NULL"
+        val rows = jdbc.sql(
+            """
+            SELECT c.*, (SELECT count(*) FROM simplex_channel_provenance p
+                         WHERE p.simplex_channel_id = c.id AND p.retired_at IS NULL) AS sources
+            FROM simplex_channel c WHERE ${where.joinToString(" AND ")}
+            ORDER BY c.freq_hz, c.name, c.id LIMIT :limit
+            """,
+        ).params(params).query { rs, _ ->
+            SimplexSummary(
+                id = rs.getLong("id"),
+                name = rs.getString("name"),
+                freqHz = rs.getLong("freq_hz"),
+                mode = rs.getString("mode"),
+                colorCode = rs.getObject("color_code")?.let { (it as Number).toInt() },
+                rxTone = rs.getString("rx_tone"),
+                txTone = rs.getString("tx_tone"),
+                owned = rs.getObject("owner_id") != null,
+                retired = rs.getTimestamp("retired_at") != null,
+                sources = rs.getInt("sources"),
+            )
+        }.list()
+        return PoolPage(rows.take(limit), rows.size > limit)
+    }
+
+    /** Active rows in the whole pool, by table, for health and info. */
+    fun counts(): Map<String, Long> =
+        jdbc.sql(
+            """
+            SELECT (SELECT count(*) FROM repeater WHERE retired_at IS NULL) AS repeaters,
+                   (SELECT count(*) FROM simplex_channel WHERE retired_at IS NULL) AS simplex,
+                   (SELECT count(*) FROM talkgroup) AS talkgroups
+            """,
+        ).query { rs, _ ->
+            mapOf("repeaters" to rs.getLong("repeaters"), "simplex" to rs.getLong("simplex"), "talkgroups" to rs.getLong("talkgroups"))
+        }.single()
+
+    private fun JdbcClient.StatementSpec.repeaterParams(f: RepeaterFields) =
+        param("callsign", f.callsign).param("name", f.name).param("rx", f.rxHz).param("tx", f.txHz)
+            .param("mode", f.mode).param("cc", f.colorCode).param("rxTone", f.rxTone).param("txTone", f.txTone)
+            .param("lat", f.lat).param("lon", f.lon).param("city", f.city).param("region", f.region)
+            .param("country", f.country).param("network", f.network).param("status", f.status)
+
+    private fun JdbcClient.StatementSpec.simplexParams(f: SimplexFields) =
+        param("name", f.name).param("freq", f.freqHz).param("mode", f.mode).param("cc", f.colorCode)
+            .param("rxTone", f.rxTone).param("txTone", f.txTone)
+
+    private fun <T> provenance(rs: ResultSet, fields: T) = Provenance(
+        sourceId = rs.getLong("source_id"),
+        sourceName = rs.getString("source_name"),
+        priority = rs.getInt("priority"),
+        nativeKey = rs.getString("native_key"),
+        lastSeenAt = rs.getTimestamp("last_seen_at").toInstant(),
+        retiredAt = rs.getTimestamp("retired_at")?.toInstant(),
+        fields = fields,
+    )
+
+    private fun location(rs: ResultSet): GeoPoint? {
+        val lat = rs.getObject("lat") as Double? ?: return null
+        val lon = rs.getObject("lon") as Double? ?: return null
+        return GeoPoint(lat, lon)
+    }
+
+    /** A case-insensitive substring pattern, with LIKE's wildcards in the text taken literally. */
+    private fun like(text: String) = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+    private companion object {
+        /** Any fixed number; it only has to be the same for every merge. */
+        const val MERGE_LOCK = 1_480_001L
+    }
+}

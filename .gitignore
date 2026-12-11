@@ -12,3 +12,5 @@ out/
 .DS_Store
 .env
 jte-classes/
+# Uploaded source files from bootRun (dmr.ingest.upload-dir).
+data/
