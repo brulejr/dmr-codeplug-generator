@@ -1,0 +1,177 @@
+/*
+ * Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package io.brulejr.catalog
+
+import io.brulejr.pluginapi.source.SourceBatch
+import java.time.Clock
+import java.time.Instant
+
+/**
+ * The pool (PLAN.md §6.2, ADR-0008, ADR-0012, ADR-0019): merges each source's batch into
+ * shared or private rows, keeps every source's own values, and answers queries scoped to the
+ * viewer. The write methods expect the caller's transaction.
+ */
+class CatalogService(
+    private val repository: CatalogRepository,
+    private val datafill: CatalogDatafill,
+    private val clock: Clock,
+) {
+
+    /** Merges one run's batch into the pool. */
+    fun merge(batch: SourceBatch, origin: BatchOrigin): MergeResult {
+        val now = Instant.now(clock)
+        repository.lockMerges()
+        val warnings = mutableListOf<String>()
+
+        // Repeaters: this source's record if it has one, else a matching repeater, else a new one.
+        // Known records go first, so a new record cannot take a repeater one of them claims.
+        val repeaterKeys = repository.repeaterKeys(origin.sourceId)
+        var repeatersNew = 0
+        val repeaterIds = batch.repeaters.sortedBy { it.nativeKey !in repeaterKeys }.associate { r ->
+            val fields = RepeaterFields.of(r)
+            val id = repeaterKeys[r.nativeKey] ?: (matchRepeater(origin, fields) ?: repository.insertRepeater(origin.ownerId, fields, now))
+            if (r.nativeKey !in repeaterKeys) repeatersNew++
+            repository.upsertRepeaterProvenance(origin, r.nativeKey, id, fields, now)
+            r.nativeKey to id
+        }
+
+        val simplexKeys = repository.simplexKeys(origin.sourceId)
+        var simplexNew = 0
+        val simplexIds = batch.simplex.sortedBy { it.nativeKey !in simplexKeys }.map { s ->
+            val fields = SimplexFields.of(s)
+            val id = simplexKeys[s.nativeKey] ?: (repository.simplexMatch(origin, fields) ?: repository.insertSimplex(origin.ownerId, fields, now))
+            if (s.nativeKey !in simplexKeys) simplexNew++
+            repository.upsertSimplexProvenance(origin, s.nativeKey, id, fields, now)
+            id
+        }.toSet()
+
+        // Records this run lacks, before the plans: a retired record's plan goes with it.
+        val retired = repository.retireMissing(origin, datafill.retireAfterRuns, now)
+        repository.deletePlans(origin.sourceId, retired.repeaterIds)
+
+        // Talkgroups, then this source's plan for every repeater it reported (empty plans included).
+        val named = batch.talkgroups.associateBy { it.network.lowercase() to it.number }
+        val talkgroupIds = mutableMapOf<Pair<String, Int>, Long>()
+        fun talkgroupId(network: String, number: Int) = talkgroupIds.getOrPut(network.lowercase() to number) {
+            val tg = named[network.lowercase() to number]
+            repository.upsertTalkgroup(origin.ownerId, tg?.network ?: network, number, tg?.name, tg?.category)
+        }
+        batch.talkgroups.forEach { talkgroupId(it.network, it.number) }
+        val plans = batch.assignments.groupBy { it.repeaterNativeKey }
+        repeaterIds.forEach { (key, repeaterId) ->
+            val entries = plans[key].orEmpty().map { a ->
+                Triple(talkgroupId(a.network, a.talkgroupNumber), a.timeslot.ordinal + 1, a.kind.name)
+            }
+            repository.replacePlan(origin, repeaterId, entries)
+        }
+
+        (repeaterIds.values.toSet() + retired.repeaterIds).forEach { id ->
+            val conflicts = recomputeRepeater(id, now)
+            if (id in repeaterIds.values) {
+                val label = repository.repeaterProvenance(id).firstOrNull()?.fields?.let { "${it.callsign} ${formatMhz(it.rxHz)}" }
+                conflicts.forEach { warnings += "$label: ${it.describe()}" }
+            }
+        }
+        (simplexIds + retired.simplexIds).forEach { recomputeSimplex(it, now) }
+
+        val counts = linkedMapOf(
+            "repeaters" to batch.repeaters.size,
+            "repeatersNew" to repeatersNew,
+            "repeatersRetired" to retired.repeaterIds.size,
+            "simplex" to batch.simplex.size,
+            "simplexNew" to simplexNew,
+            "simplexRetired" to retired.simplexIds.size,
+            "talkgroups" to talkgroupIds.size,
+            "assignments" to batch.assignments.size,
+        )
+        return MergeResult(counts, warnings.distinct())
+    }
+
+    /** The pool rows a source has records of; recompute them with [recompute] once the source is gone. */
+    fun rowsOf(sourceId: Long): PoolRows {
+        repository.lockMerges()
+        return repository.rowsOf(sourceId)
+    }
+
+    /** Re-merges rows from the records left; a row with none left is deleted (ADR-0012). */
+    fun recompute(rows: PoolRows) {
+        val now = Instant.now(clock)
+        rows.repeaterIds.forEach { recomputeRepeater(it, now) }
+        rows.simplexIds.forEach { recomputeSimplex(it, now) }
+    }
+
+    fun repeaters(viewerId: Long, filter: PoolFilter): PoolPage<RepeaterSummary> =
+        repository.repeaters(viewerId, filter.normalized(), datafill.pageSize)
+
+    fun simplex(viewerId: Long, filter: PoolFilter): PoolPage<SimplexSummary> =
+        repository.simplex(viewerId, filter.normalized(), datafill.pageSize)
+
+    /** A repeater the viewer may see, with its records, plans and conflicts; null otherwise. */
+    fun repeater(viewerId: Long, id: Long): RepeaterDetail? {
+        val row = repository.repeater(viewerId, id) ?: return null
+        val provenance = repository.repeaterProvenance(id)
+        return row.copy(
+            provenance = provenance,
+            plans = repository.plans(id),
+            conflicts = conflicts(provenance, RepeaterFields.COMPARED),
+        )
+    }
+
+    fun counts(): Map<String, Long> = repository.counts()
+
+    fun datafill(): CatalogDatafill = datafill
+
+    /**
+     * Same owner scope and frequencies (in the query), and the same callsign in any case or
+     * positions within the match radius. Active repeaters are preferred.
+     */
+    private fun matchRepeater(origin: BatchOrigin, f: RepeaterFields): Long? {
+        val here = f.location()
+        return repository.repeaterCandidates(origin, f.rxHz, f.txHz).firstOrNull { c ->
+            c.callsign.equals(f.callsign, ignoreCase = true) ||
+                (here != null && c.location != null && here.distanceKmTo(c.location) <= datafill.matchRadiusKm)
+        }?.id
+    }
+
+    private fun recomputeRepeater(id: Long, now: Instant): List<FieldConflict> {
+        val records = repository.repeaterProvenance(id)
+        if (records.isEmpty()) {
+            repository.deleteRepeater(id)
+            return emptyList()
+        }
+        val ordered = precedence(records)
+        val retiredAt = if (records.none { it.active }) records.mapNotNull { it.retiredAt }.max() else null
+        repository.updateRepeater(id, RepeaterFields.merge(ordered.map { it.fields }), retiredAt, now)
+        return conflicts(records, RepeaterFields.COMPARED)
+    }
+
+    private fun recomputeSimplex(id: Long, now: Instant) {
+        val records = repository.simplexProvenance(id)
+        if (records.isEmpty()) {
+            repository.deleteSimplex(id)
+            return
+        }
+        val retiredAt = if (records.none { it.active }) records.mapNotNull { it.retiredAt }.max() else null
+        repository.updateSimplex(id, SimplexFields.merge(precedence(records).map { it.fields }), retiredAt, now)
+    }
+}

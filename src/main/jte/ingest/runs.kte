@@ -1,0 +1,66 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.ingest.SourceRun
+@import io.brulejr.web.formatTime
+@param runs: List<SourceRun>
+@param error: String?
+
+<div id="runs">
+    @if(error != null)<p class="error">${error}</p>@endif
+    @if(runs.isEmpty())
+        <p>No runs yet.</p>
+    @else
+        <table>
+            <thead><tr><th>Started</th><th>File</th><th>Result</th><th>Warnings</th></tr></thead>
+            <tbody>
+            @for(run in runs)
+                <tr>
+                    <td>${formatTime(run.startedAt)}</td>
+                    <td>${run.uploadName ?: run.trigger.name.lowercase()}</td>
+                    <td>
+                        <span class="status-${run.status.name.lowercase()}">${run.status.name.lowercase()}</span>
+                        @if(run.error != null)<br><span class="error">${run.error}</span>@endif
+                        @if(run.counts.isNotEmpty())
+                            <br>${run.counts["repeaters"] ?: 0} repeaters (${run.counts["repeatersNew"] ?: 0} new,
+                            ${run.counts["repeatersRetired"] ?: 0} retired), ${run.counts["simplex"] ?: 0} simplex
+                            (${run.counts["simplexNew"] ?: 0} new, ${run.counts["simplexRetired"] ?: 0} retired),
+                            ${run.counts["talkgroups"] ?: 0} talkgroups
+                        @endif
+                    </td>
+                    <td>
+                        @if(run.warnings.isNotEmpty())
+                            <details>
+                                <summary>${run.warnings.size}</summary>
+                                <ul>
+                                @for(w in run.warnings)
+                                    <li>@if(w.line != null)Line ${w.line}: @endif${w.message}</li>
+                                @endfor
+                                </ul>
+                            </details>
+                        @endif
+                    </td>
+                </tr>
+            @endfor
+            </tbody>
+        </table>
+    @endif
+</div>

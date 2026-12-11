@@ -1,0 +1,7 @@
+kind,name,callsign,rx_mhz,tx_mhz,mode,color_code,ctcss_tx,ctcss_rx,dcs_tx,lat,lon,city,region,country,network,talkgroups,key
+repeater,Sample Hill,N0CALL,442.1125,447.1125,DMR,1,,,,42.3601,-71.0589,Sampleton,ZZ,US,BrandMeister,TS1:91;TS2:3100,
+repeater,Sample Valley,N1CALL,146.940,146.340,FM,,100.0,100.0,,42.3700,-71.1000,Sampleton,ZZ,US,,,
+repeater,Sample Lake,N2CALL,443.4500,448.4500,MIXED,3,,,D023N,42.4000,-71.2000,Testville,ZZ,US,TGIF,TS2:31665,
+repeater,Sample Broken,N3CALL,442.2000,447.2000,DMR,,,,,,,Testville,ZZ,US,,,
+simplex,Sample FM Calling,,146.520,,FM,,,,,,,,,,,,
+simplex,Sample DMR Simplex,,441.000,,DMR,1,,,,,,,,,,,

@@ -1,0 +1,18 @@
+info:
+  name: List Runs
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{dmr_codeplug_generator_url}}/api/sources/{{source_id}}/runs"
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

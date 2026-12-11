@@ -1,7 +1,7 @@
 # Plugins
 
-One Gradle subproject per plugin (ADR-0001, PLAN.md §5.4). None exist yet; the first
-arrive in M1.
+One Gradle subproject per plugin (ADR-0001, PLAN.md §5.4). The first is
+`source-csv-import` (PLAN.md §6.4), a small example of the layout below.
 
 To add one, `plugins/<id>/`:
 

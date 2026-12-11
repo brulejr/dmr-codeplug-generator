@@ -30,3 +30,15 @@ label { display: block; margin: .6rem 0 .2rem; }
 label input { display: block; margin-top: .2rem; padding: .3rem; }
 .error { color: #b00020; margin: .2rem 0; }
 .saved { color: #1b5e20; }
+table { border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; }
+th, td { text-align: left; padding: .25rem .5rem; border-bottom: 1px solid #ddd; vertical-align: top; }
+table.fields { width: auto; }
+tr.retired { color: #777; }
+.badge { font-size: .75rem; padding: 0 .35rem; border: 1px solid #999; border-radius: .3rem; color: #555; }
+.help { color: #555; font-size: .9rem; }
+.status-succeeded { color: #1b5e20; }
+.status-failed { color: #b00020; }
+.status-running { color: #8a6d00; }
+form.filters { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; }
+form.filters label { margin: 0; }
+label.check input { display: inline; }

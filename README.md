@@ -31,7 +31,10 @@ A [Bruno](https://www.usebruno.com/) collection lives in
 Bruno and pick the `LOCAL` environment (`http://localhost:6480`). Requests log in with
 HTTP Basic as `operator`, using the password `scripts/bootstrap.sh` copies into the
 collection's own `.env`. It has a request for
-every REST and actuator endpoint; each step that adds or changes one updates it.
+every REST and actuator endpoint; each step that adds or changes one updates it. File
+uploads are the exception: import a CSV through the source's page, or with
+`curl -u operator:<password> -F file=@docs/samples/sample-repeaters.csv
+http://localhost:6480/api/sources/<id>/uploads`.
 
 Docker is set up for three ways of running it, each in its own folder under
 [`docker/`](docker/README.md):
@@ -48,7 +51,9 @@ Docker is set up for three ways of running it, each in its own folder under
 src/main/kotlin/io/brulejr/
 ├── DmrCodeplugGeneratorApplication.kt
 ├── account/              # accounts, roles from Authelia groups, profile page
-├── plugin/               # plugin registry: health, info, /api/plugins
+├── catalog/              # the pool: merging source records, the pool browser
+├── ingest/               # sources, upload runs and their history
+├── plugin/               # plugin registry, parameter checks: health, info, /api/plugins
 ├── security/             # login: OIDC (Authelia) or local form login
 └── web/                  # layout support, error pages, start page
 build-logic/              # Gradle convention plugins shared by all projects
@@ -59,7 +64,7 @@ src/main/resources/db/migration/       # Flyway migrations
 docker/                   # Dockerfile, initdb, and dev/ local/ prod/ compose files
 scripts/bootstrap.sh      # writes .env (gitignored) with the database settings
 bruno/                    # Bruno collection for the REST and actuator endpoints
-docs/                     # PLAN.md, ADRs, research notes
+docs/                     # PLAN.md, ADRs, research notes, samples/ (made-up test files)
 .claude/                  # CLAUDE.md + CONVENTIONS.md for Claude Code
 ```
 

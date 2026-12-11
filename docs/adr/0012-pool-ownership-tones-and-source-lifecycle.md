@@ -54,3 +54,8 @@ Reviewing `PLAN.md` §6 before step 1b found gaps in ADR-0008's pool model:
 - **Union of talkgroup plans across sources:** produces plans no repeater has.
 - **Keep the missed-runs rule for uploads:** a row removed from a file would linger
   for three more uploads.
+
+## Amendments
+- 2026-12-11: the pool is written with plain SQL (`JdbcClient`), so tones are mapped to
+  their text codes there instead of by a Spring Data converter; retirement is tracked per
+  source record (ADR-0019).

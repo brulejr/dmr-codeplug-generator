@@ -16,6 +16,11 @@ spring:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:dmr_codeplug_generator}
     username: ${POSTGRES_APP_USERNAME}
     password: ${POSTGRES_APP_PASSWORD}
+  servlet:
+    multipart:
+      # At least dmr.ingest.max-upload-size; the request also carries the form fields.
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 server:
   # 6480 everywhere (development, containers, Traefik's backend): 8080 is too crowded.
@@ -60,3 +65,13 @@ dmr:
   plugin:
     # Plugin ids that must be loaded; health is DOWN while one is missing.
     required: []
+  ingest:
+    # Uploaded files, kept with their runs; the uploads volume in containers.
+    upload-dir: data/uploads
+    max-upload-size: 5MB
+  catalog:
+    # Feed records missing from this many successful runs in a row are retired; an upload
+    # retires what it lacks at once.
+    retire-after-runs: 3
+    # Same frequencies, different callsigns: one repeater if this close.
+    match-radius-km: 2.0

@@ -1,0 +1,82 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.catalog.RepeaterDetail
+@import io.brulejr.web.PageContext
+@import io.brulejr.web.formatTime
+@param page: PageContext
+@param repeater: RepeaterDetail
+
+!{val retiredAt = repeater.retiredAt}
+@template.layout(title = repeater.fields.callsign, page = page, content = @`
+    <p><a href="/pool">Pool</a></p>
+    <h1>${repeater.fields.callsign} · ${repeater.fields.name}@if(repeater.owned) <span class="badge">mine</span>@endif</h1>
+    @if(retiredAt != null)<p class="error">Retired ${formatTime(retiredAt)}: no source reports it any more.</p>@endif
+    <table class="fields">
+        <tr><th>Radio receives</th><td>${repeater.rxMhz} MHz</td></tr>
+        <tr><th>Radio transmits</th><td>${repeater.txMhz} MHz</td></tr>
+        <tr><th>Mode</th><td>${repeater.fields.mode}</td></tr>
+        <tr><th>Color code</th><td>${repeater.fields.colorCode?.toString() ?: ""}</td></tr>
+        <tr><th>Tones (TX / RX)</th><td>${repeater.fields.txTone ?: "none"} / ${repeater.fields.rxTone ?: "none"}</td></tr>
+        <tr><th>Place</th><td>${listOfNotNull(repeater.fields.city, repeater.fields.region, repeater.fields.country).joinToString(", ")}</td></tr>
+        <tr><th>Position</th><td>@if(repeater.fields.lat != null)${repeater.fields.lat}, ${repeater.fields.lon}@endif</td></tr>
+        <tr><th>Network</th><td>${repeater.fields.network ?: ""}</td></tr>
+        <tr><th>Status</th><td>${repeater.fields.status.lowercase().replace('_', ' ')}</td></tr>
+    </table>
+    @if(repeater.conflicts.isNotEmpty())
+        <h2>Sources disagree</h2>
+        <ul>
+        @for(c in repeater.conflicts)
+            <li>${c.describe()}</li>
+        @endfor
+        </ul>
+        <p class="help">The higher-priority source's value is used.</p>
+    @endif
+    <h2>Talkgroup plans</h2>
+    @if(repeater.plans.isEmpty())
+        <p>No source gives a talkgroup plan.</p>
+    @else
+        <table>
+            <thead><tr><th>Source</th><th>Slot</th><th>Talkgroup</th><th>Network</th><th>Kind</th></tr></thead>
+            <tbody>
+            @for(e in repeater.plans)
+                <tr><td>${e.sourceName}</td><td>TS${e.timeslot}</td><td>${e.name ?: "TG " + e.number}</td><td>${e.network}</td><td>${e.kind.lowercase()}</td></tr>
+            @endfor
+            </tbody>
+        </table>
+    @endif
+    <h2>Sources</h2>
+    <table>
+        <thead><tr><th>Source</th><th>Priority</th><th>Name</th><th>Callsign</th><th>Last seen</th><th></th></tr></thead>
+        <tbody>
+        @for(p in repeater.provenance)
+            <tr class="${if (p.active) "" else "retired"}">
+                <td>${p.sourceName}</td>
+                <td>${p.priority}</td>
+                <td>${p.fields.name}</td>
+                <td>${p.fields.callsign}</td>
+                <td>${formatTime(p.lastSeenAt)}</td>
+                <td>@if(!p.active)retired@endif</td>
+            </tr>
+        @endfor
+        </tbody>
+    </table>
+`)

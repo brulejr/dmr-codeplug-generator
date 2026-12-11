@@ -3,7 +3,7 @@
 |            |                                                              |
 | ---------- | ------------------------------------------------------------ |
 | Project    | `dmr-codeplug-generator`                                     |
-| Stage      | M0 nearly done (2026-12-11) |
+| Stage      | M1 in progress; M0 waits on the homelab login check (2026-12-11) |
 | Created    | 2026-12-06                                                   |
 | Stack      | Kotlin · Spring Boot 4 · htmx · Docker (see `docs/STACK.md`) |
 | Repository | this repository (graduated 2026-12-07) |
@@ -403,9 +403,9 @@ named users goes through the share tables (M6).
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `account`                      | `id`, `oidc_issuer`+`oidc_subject` (unique), `username`, `email`, `callsign`, `dmr_id`, `admin`, `last_login_at`                                                                                 |
 | `source`                       | `id`, `plugin_id`, `name`, `owner_id` (null = shared), `params` JSONB, `schedule` (cron, null = manual), `priority`, `enabled`                                                                   |
-| `source_run`                   | `id`, `source_id`, `trigger` (SCHEDULE, MANUAL, UPLOAD), `status`, `started_at`, `finished_at`, `counts` JSONB, `warnings` JSONB, `upload_path`                                                  |
+| `source_run`                   | `id`, `source_id`, `trigger` (SCHEDULE, MANUAL, UPLOAD), `status`, `started_by`, `started_at`, `finished_at`, `counts` JSONB, `warnings` JSONB, `error`, `upload_name`, `upload_path`      |
 | `repeater`                     | `id`, `owner_id`, `callsign`, `name`, `rx_hz`, `tx_hz`, `mode` (DMR, FM, MIXED), `color_code`, `rx_tone`/`tx_tone` (text, `C1000`/`D023N`/`D023I`), `lat`, `lon`, `city`, `region`, `country`, `network`, `status`, `retired_at` |
-| `repeater_provenance`          | `repeater_id`, `source_id`, `native_key` (unique with `source_id`), `last_run_id`, `fields` JSONB (that source's normalized values), `last_seen_at`                                              |
+| `repeater_provenance`          | `repeater_id`, `source_id`, `native_key` (unique with `source_id`), `last_run_id`, `fields` JSONB (that source's normalized values), `last_seen_at`, `missed_runs`, `retired_at` (ADR-0019)          |
 | `talkgroup`                    | `id`, `owner_id` (null = shared), `network`, `number` (unique per owner scope and `network`, two partial indexes), `name` (nullable; shown as `TG <number>`), `category`                        |
 | `talkgroup_assignment`         | `repeater_id`, `talkgroup_id`, `timeslot`, `source_id` (together the key), `kind` (STATIC, DYNAMIC), `last_run_id`                                                                              |
 | `simplex_channel`              | `id`, `owner_id`, `name`, `freq_hz`, `mode`, `color_code`, `rx_tone`/`tx_tone`, `retired_at`                                                                                                     |
@@ -584,7 +584,7 @@ sample `home` feature.
 | Step | Delivers                                                                                                                                                                                    | Exit criteria                                                                                                                                        |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1a (done) | `plugin-api`: descriptor, parameter schema, candidate set, IR, source/transform/target interfaces and supporting types (ADR-0011, ADR-0014, ADR-0018); parameter validation in `plugin`; `GET /api/plugins/{id}` | [auto] unit tests for parameter parsing and validation                                                                                               |
-| 1b   | `catalog` pool tables and merge (§6), `ingest` with upload runs, `source-csv-import` plugin (§6.4), sources page with upload and run history, read-only pool browser                        | [auto] Testcontainers: re-import updates, doesn't duplicate; cross-source merge; private rows invisible to another user; [auto] CSV bad-row handling |
+| 1b (done) | `catalog` pool tables and merge (§6), `ingest` with upload runs, `source-csv-import` plugin (§6.4), sources page with upload and run history, read-only pool browser (ADR-0019)                        | [auto] Testcontainers: re-import updates, doesn't duplicate; cross-source merge; private rows invisible to another user; [auto] CSV bad-row handling |
 | 1c   | `target-qdmr` writing qdmr 0.15.x extensible YAML; a generic qdmr device profile                                                                                                            | [auto] golden tests: digital and analog channels, zones, talkgroups, RX group lists; [manual] golden opens in qdmr 0.15.1 without errors             |
 | 1d   | minimal `recipe` (name, select by sources + country/region, target + profile) and `generation` (select, expand per ADR-0013, one zone, run async per §5.7, ZIP + report, download)          | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [auto] expansion rules of ADR-0013; [auto] refuses without callsign or DMR ID; [manual] that YAML opens in qdmr and writes to the DM-32UV |
 
@@ -668,3 +668,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D16 | Plugin registry behaviour; where shared build logic lives         | duplicate ids fail startup, required plugins drive health; included `build-logic/` build | 0016             |
 | D17 | How login modes, accounts and local login are built            | property-selected modes, startup guard, lazy OIDC discovery, 403 for non-operators   | 0017             |
 | D18 | Parameter value rules; plugin API details left open in §5.5      | text values, all errors at once, unknown keys refused, self-checking IR, `TargetContext` | 0018             |
+| D19 | How the pool merges and how upload runs work                     | `JdbcClient` SQL, synchronous uploads, retirement per source record, higher priority wins | 0019             |

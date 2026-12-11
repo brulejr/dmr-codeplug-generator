@@ -35,6 +35,7 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.provisioning.InMemoryUserDetailsManager
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.util.matcher.RequestMatcher
 
 /**
  * Development and docker/local login (profile `local-login`): form login with the users in
@@ -72,6 +73,10 @@ class LocalLoginSecurityConfiguration {
                 authenticationSuccessHandler = LocalLoginSuccessHandler(accountService)
             }
             httpBasic { }
+            // API tools such as Bruno send HTTP Basic credentials with each request and have no
+            // CSRF token. Browsers never send this header on their own here (the API answers 401
+            // without a Basic challenge), so skipping CSRF for it opens nothing to other sites.
+            csrf { ignoringRequestMatchers(API_WITH_CREDENTIALS) }
             exceptionHandling { loginEntryPoints("/login") }
             // Spring's default success URL, /login?logout, which the generated login page
             // serves as "signed out". Setting it explicitly would stop that page from serving it,
@@ -80,4 +85,8 @@ class LocalLoginSecurityConfiguration {
         }
         return http.build()
     }
+}
+
+private val API_WITH_CREDENTIALS = RequestMatcher {
+    it.requestURI.removePrefix(it.contextPath).startsWith("/api/") && it.getHeader("Authorization") != null
 }

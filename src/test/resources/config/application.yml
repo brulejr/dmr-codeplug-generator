@@ -6,3 +6,5 @@ dmr:
       issuer-uri: https://auth.example.test
       client-id: dmr-codeplug-generator
       client-secret: test-secret
+  ingest:
+    upload-dir: build/test-uploads

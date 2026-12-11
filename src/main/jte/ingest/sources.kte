@@ -1,0 +1,56 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.ingest.SourceForm
+@import io.brulejr.ingest.SourceListing
+@import io.brulejr.pluginapi.PluginDescriptor
+@import io.brulejr.web.PageContext
+@import io.brulejr.web.formatTime
+@param page: PageContext
+@param sources: List<SourceListing>
+@param plugins: List<PluginDescriptor>
+@param form: SourceForm
+@param errors: Map<String, String>
+
+@template.layout(title = "Sources", page = page, content = @`
+    <h1>Sources</h1>
+    <p>Where the repeaters and simplex channels in the pool come from. Your own sources are private to you.</p>
+    @if(sources.isEmpty())
+        <p>No sources yet.</p>
+    @else
+        <table>
+            <thead><tr><th>Name</th><th>Kind</th><th>Priority</th><th>Last run</th></tr></thead>
+            <tbody>
+            @for(listing in sources)
+                !{val lastRun = listing.lastRun}
+                <tr>
+                    <td><a href="/sources/${listing.source.id}">${listing.source.name}</a>@if(listing.source.shared) <span class="badge">shared</span>@endif</td>
+                    <td>${listing.pluginName}</td>
+                    <td>${listing.source.priority}</td>
+                    <td>@if(lastRun == null)never@else<span class="status-${lastRun.status.name.lowercase()}">${lastRun.status.name.lowercase()}</span>, ${formatTime(lastRun.startedAt)}@endif</td>
+                </tr>
+            @endfor
+            </tbody>
+        </table>
+    @endif
+    <h2>New source</h2>
+    @template.ingest.sourceForm(page = page, plugins = plugins, form = form, errors = errors)
+`)

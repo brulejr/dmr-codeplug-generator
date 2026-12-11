@@ -32,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpSession
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic
@@ -64,6 +65,28 @@ class LocalLoginIntegrationTest(
             status { isOk() }
             content { string(org.hamcrest.Matchers.containsString("name=\"username\"")) }
         }
+    }
+
+    @Test
+    fun `an API tool posting with HTTP Basic needs no CSRF token, a session post does`() {
+        mockMvc.post("/api/sources") {
+            with(httpBasic("operator", "operator-password"))
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name": "Bruno", "pluginId": "source-csv-import"}"""
+        }.andExpect { status { isCreated() } }
+
+        val session = MockHttpSession()
+        mockMvc.post("/login") {
+            this.session = session
+            with(csrf())
+            param("username", "operator")
+            param("password", "operator-password")
+        }
+        mockMvc.post("/api/sources") {
+            this.session = session
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name": "No token", "pluginId": "source-csv-import"}"""
+        }.andExpect { status { isForbidden() } }
     }
 
     @Test
