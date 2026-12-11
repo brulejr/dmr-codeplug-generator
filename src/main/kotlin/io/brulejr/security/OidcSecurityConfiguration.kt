@@ -55,7 +55,8 @@ class OidcSecurityConfiguration {
                 userInfoEndpoint { oidcUserService = accountOidcUserService }
                 authenticationFailureHandler = OidcLoginFailureHandler()
             }
-            exceptionHandling { loginEntryPoints(OidcClientRegistrationRepository.LOGIN_URL) }
+            exceptionHandling { consoleExceptionRules(OidcClientRegistrationRepository.LOGIN_URL) }
+            requestCache { requestCache = consoleRequestCache() }
             logout {
                 // Ends the Authelia session too, where Authelia offers an end-session endpoint.
                 logoutSuccessHandler = OidcClientInitiatedLogoutSuccessHandler(clientRegistrationRepository)

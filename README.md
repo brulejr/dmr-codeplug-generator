@@ -52,15 +52,17 @@ src/main/kotlin/io/brulejr/
 ├── DmrCodeplugGeneratorApplication.kt
 ├── account/              # accounts, roles from Authelia groups, profile page
 ├── catalog/              # the pool: merging source records, the pool browser
+├── dashboard/            # the start page
 ├── ingest/               # sources, upload runs and their history
 ├── plugin/               # plugin registry, parameter checks: health, info, /api/plugins
 ├── security/             # login: OIDC (Authelia) or local form login
-└── web/                  # layout support, error pages, start page
+└── web/                  # layout support, error pages
 build-logic/              # Gradle convention plugins shared by all projects
 plugin-api/               # the plugin contract; Kotlin standard library only
 plugins/                  # one Gradle subproject per plugin (see plugins/README.md)
 src/main/jte/             # JTE templates (.kte)
 src/main/resources/db/migration/       # Flyway migrations
+src/main/resources/static/assets/   # console.css, console.js, favicon (the homelab console frame, ADR-0020)
 docker/                   # Dockerfile, initdb, and dev/ local/ prod/ compose files
 scripts/bootstrap.sh      # writes .env (gitignored) with the database settings
 bruno/                    # Bruno collection for the REST and actuator endpoints

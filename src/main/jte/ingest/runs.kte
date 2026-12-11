@@ -19,48 +19,62 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
+@import io.brulejr.ingest.RunStatus
 @import io.brulejr.ingest.SourceRun
-@import io.brulejr.web.formatTime
 @param runs: List<SourceRun>
 @param error: String?
+@param announce: Boolean = false
 
 <div id="runs">
-    @if(error != null)<p class="error">${error}</p>@endif
+    @if(error != null && !announce)
+        <div class="alert alert-danger m-3 mb-0"><i class="bi bi-exclamation-circle me-1"></i>${error}</div>
+    @endif
     @if(runs.isEmpty())
-        <p>No runs yet.</p>
+        @template.ui.empty(icon = "bi-clock-history", heading = "No runs yet", text = "Each upload is a run, with what it imported and any warnings.")
     @else
-        <table>
-            <thead><tr><th>Started</th><th>File</th><th>Result</th><th>Warnings</th></tr></thead>
-            <tbody>
-            @for(run in runs)
-                <tr>
-                    <td>${formatTime(run.startedAt)}</td>
-                    <td>${run.uploadName ?: run.trigger.name.lowercase()}</td>
-                    <td>
-                        <span class="status-${run.status.name.lowercase()}">${run.status.name.lowercase()}</span>
-                        @if(run.error != null)<br><span class="error">${run.error}</span>@endif
-                        @if(run.counts.isNotEmpty())
-                            <br>${run.counts["repeaters"] ?: 0} repeaters (${run.counts["repeatersNew"] ?: 0} new,
-                            ${run.counts["repeatersRetired"] ?: 0} retired), ${run.counts["simplex"] ?: 0} simplex
-                            (${run.counts["simplexNew"] ?: 0} new, ${run.counts["simplexRetired"] ?: 0} retired),
-                            ${run.counts["talkgroups"] ?: 0} talkgroups
-                        @endif
-                    </td>
-                    <td>
-                        @if(run.warnings.isNotEmpty())
-                            <details>
-                                <summary>${run.warnings.size}</summary>
-                                <ul>
-                                @for(w in run.warnings)
-                                    <li>@if(w.line != null)Line ${w.line}: @endif${w.message}</li>
-                                @endfor
-                                </ul>
-                            </details>
-                        @endif
-                    </td>
-                </tr>
-            @endfor
-            </tbody>
-        </table>
+        <div class="table-responsive">
+            <table class="table">
+                <thead><tr><th>Started</th><th>File</th><th>Result</th></tr></thead>
+                <tbody>
+                @for(run in runs)
+                    <tr>
+                        <td class="small text-nowrap">@template.ui.time(instant = run.startedAt)</td>
+                        <td class="text-break">${run.uploadName ?: run.trigger.name.lowercase()}</td>
+                        <td>
+                            @template.ui.runStatus(status = run.status)
+                            @if(run.error != null)<div class="small text-danger mt-1">${run.error}</div>@endif
+                            @if(run.counts.isNotEmpty())
+                                <div class="small text-body-secondary mt-1">
+                                    ${run.counts["repeaters"] ?: 0} repeaters (${run.counts["repeatersNew"] ?: 0} new,
+                                    ${run.counts["repeatersRetired"] ?: 0} retired), ${run.counts["simplex"] ?: 0} simplex
+                                    (${run.counts["simplexNew"] ?: 0} new, ${run.counts["simplexRetired"] ?: 0} retired),
+                                    ${run.counts["talkgroups"] ?: 0} talkgroups</div>
+                            @endif
+                            @if(run.warnings.isNotEmpty())
+                                <details class="small mt-1">
+                                    <summary class="text-warning-emphasis">${run.warnings.size} warning${if (run.warnings.size == 1) "" else "s"}</summary>
+                                    <ul class="warning-list">
+                                    @for(w in run.warnings)
+                                        <li>@if(w.line != null)Line ${w.line}: @endif${w.message}</li>
+                                    @endfor
+                                    </ul>
+                                </details>
+                            @endif
+                        </td>
+                    </tr>
+                @endfor
+                </tbody>
+            </table>
+        </div>
     @endif
 </div>
+@if(announce)
+    !{val latest = runs.firstOrNull()}
+    @if(error != null)
+        @template.ui.toast(message = error, level = "warning")
+    @elseif(latest != null && latest.status == RunStatus.SUCCEEDED)
+        @template.ui.toast(message = "Imported ${latest.counts["repeaters"] ?: 0} repeaters and ${latest.counts["simplex"] ?: 0} simplex channels")
+    @elseif(latest != null && latest.status == RunStatus.FAILED)
+        @template.ui.toast(message = "The import failed: ${latest.error ?: "see the run"}", level = "danger")
+    @endif
+@endif

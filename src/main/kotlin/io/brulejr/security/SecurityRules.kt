@@ -28,6 +28,8 @@ import org.springframework.security.config.annotation.web.AuthorizeHttpRequestsD
 import org.springframework.security.config.annotation.web.ExceptionHandlingDsl
 import org.springframework.security.web.authentication.HttpStatusEntryPoint
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache
+import org.springframework.security.web.savedrequest.RequestCache
 import org.springframework.security.web.util.matcher.AnyRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
 
@@ -37,20 +39,38 @@ import org.springframework.security.web.util.matcher.RequestMatcher
 fun AuthorizeHttpRequestsDsl.applicationRules() {
     authorize("/actuator/health", permitAll)
     authorize("/actuator/health/**", permitAll)
-    authorize("/css/**", permitAll)
+    authorize("/assets/**", permitAll)
     authorize("/webjars/**", permitAll)
     authorize("/error", permitAll)
     authorize(anyRequest, hasRole(AccountService.OPERATOR))
 }
 
 /**
- * API paths (under `/api/`) answer 401; everything else redirects to the login. Set as
- * default entry points rather than one custom entry point: a custom one would switch off
- * the login page Spring Security generates for form login.
+ * Without a session, API paths (under `/api/`) answer 401, htmx requests answer 401 with
+ * `HX-Redirect` to the login, and everything else redirects to the login. A 403 for a missing
+ * or stale CSRF token is marked so the console can say why.
  */
-fun ExceptionHandlingDsl.loginEntryPoints(loginUrl: String) {
+fun ExceptionHandlingDsl.consoleExceptionRules(loginUrl: String) {
     defaultAuthenticationEntryPointFor(HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), API_PATHS)
+    defaultAuthenticationEntryPointFor(HtmxLoginEntryPoint(loginUrl), HTMX_REQUESTS)
     defaultAuthenticationEntryPointFor(LoginUrlAuthenticationEntryPoint(loginUrl), AnyRequestMatcher.INSTANCE)
+    accessDeniedHandler = CsrfAwareAccessDeniedHandler()
 }
 
+/**
+ * Remembers the page a signed-out user asked for, to go on to it after the login: plain page
+ * loads only. An htmx request asks for a fragment, which is no page to land on.
+ */
+fun consoleRequestCache(): RequestCache =
+    HttpSessionRequestCache().apply {
+        setRequestMatcher(
+            RequestMatcher {
+                it.method == "GET" && !HTMX_REQUESTS.matches(it) && !API_PATHS.matches(it) &&
+                    !it.requestURI.removePrefix(it.contextPath).startsWith("/assets/")
+            },
+        )
+    }
+
 private val API_PATHS = RequestMatcher { it.requestURI.removePrefix(it.contextPath).startsWith("/api/") }
+
+private val HTMX_REQUESTS = RequestMatcher { it.getHeader("HX-Request") != null }

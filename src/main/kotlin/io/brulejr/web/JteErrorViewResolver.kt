@@ -25,11 +25,22 @@ package io.brulejr.web
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.boot.webmvc.autoconfigure.error.ErrorViewResolver
 import org.springframework.http.HttpStatus
+import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.security.web.csrf.CsrfToken
 import org.springframework.web.servlet.ModelAndView
 
-/** Renders error pages for browsers with the `error` template; API clients still get JSON. */
+/**
+ * Renders error pages for browsers with the `error` template, inside the console frame for
+ * operators and on its own for anyone else; API clients still get JSON.
+ */
 class JteErrorViewResolver : ErrorViewResolver {
 
-    override fun resolveErrorView(request: HttpServletRequest, status: HttpStatus, model: Map<String, Any>): ModelAndView =
-        ModelAndView("error", mapOf("status" to status.value(), "reason" to status.reasonPhrase), status)
+    override fun resolveErrorView(request: HttpServletRequest, status: HttpStatus, model: Map<String, Any>): ModelAndView {
+        val page = PageContext.forOperator(
+            SecurityContextHolder.getContext().authentication,
+            request.getAttribute(CsrfToken::class.java.name) as? CsrfToken,
+        )
+        val values = mutableMapOf<String, Any?>("status" to status.value(), "reason" to status.reasonPhrase, "page" to page)
+        return ModelAndView("error", values, status)
+    }
 }

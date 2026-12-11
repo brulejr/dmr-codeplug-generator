@@ -69,6 +69,8 @@ class LocalLoginSecurityConfiguration {
         http {
             authorizeHttpRequests { applicationRules() }
             formLogin {
+                // The console's own page (LoginViewController); it also serves ?error and ?logout.
+                loginPage = "/login"
                 permitAll()
                 authenticationSuccessHandler = LocalLoginSuccessHandler(accountService)
             }
@@ -77,10 +79,10 @@ class LocalLoginSecurityConfiguration {
             // CSRF token. Browsers never send this header on their own here (the API answers 401
             // without a Basic challenge), so skipping CSRF for it opens nothing to other sites.
             csrf { ignoringRequestMatchers(API_WITH_CREDENTIALS) }
-            exceptionHandling { loginEntryPoints("/login") }
-            // Spring's default success URL, /login?logout, which the generated login page
-            // serves as "signed out". Setting it explicitly would stop that page from serving it,
-            // and the request would be saved and replayed after the next login (a 404).
+            exceptionHandling { consoleExceptionRules("/login") }
+            requestCache { requestCache = consoleRequestCache() }
+            // Spring's default success URL, /login?logout, which the login page shows as
+            // "signed out"; permitted, so it is never saved and replayed after the next login.
             logout { permitAll() }
         }
         return http.build()

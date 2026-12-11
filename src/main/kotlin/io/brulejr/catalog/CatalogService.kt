@@ -139,6 +139,9 @@ class CatalogService(
 
     fun counts(): Map<String, Long> = repository.counts()
 
+    /** What one user's pool holds, for the dashboard. */
+    fun counts(viewerId: Long): PoolCounts = repository.counts(viewerId)
+
     fun datafill(): CatalogDatafill = datafill
 
     /**

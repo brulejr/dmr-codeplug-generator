@@ -378,6 +378,22 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
         return PoolPage(rows.take(limit), rows.size > limit)
     }
 
+    /** What [viewerId] can see in the pool: shared rows and their own. */
+    fun counts(viewerId: Long): PoolCounts =
+        jdbc.sql(
+            """
+            SELECT count(*) FILTER (WHERE r.retired_at IS NULL) AS repeaters,
+                   count(*) FILTER (WHERE r.retired_at IS NULL AND r.callsign IS NULL) AS without_callsign,
+                   count(*) FILTER (WHERE r.retired_at IS NOT NULL) AS retired,
+                   (SELECT count(*) FROM simplex_channel c
+                     WHERE c.retired_at IS NULL AND (c.owner_id IS NULL OR c.owner_id = :viewer)) AS simplex
+            FROM repeater r
+            WHERE r.owner_id IS NULL OR r.owner_id = :viewer
+            """,
+        ).param("viewer", viewerId).query { rs, _ ->
+            PoolCounts(rs.getLong("repeaters"), rs.getLong("without_callsign"), rs.getLong("retired"), rs.getLong("simplex"))
+        }.single()
+
     /** Active rows in the whole pool, by table, for health and info. */
     fun counts(): Map<String, Long> =
         jdbc.sql(

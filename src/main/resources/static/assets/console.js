@@ -1,0 +1,193 @@
+/*
+ * Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+/* The console's behaviour: theme, local times, notices, dialogs and the CSRF header. Ported
+   from the homelab consoles (iot-pipeline, group-notify-manager) to htmx 4's events
+   (ADR-0020). Everything else is htmx attributes in the pages. */
+(function () {
+  'use strict';
+
+  // ---- theme ----
+
+  document.addEventListener('click', function (event) {
+    if (!event.target.closest('[data-theme-toggle]')) return;
+    var next = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-bs-theme', next);
+    try { localStorage.setItem('console-theme', next); } catch (e) { /* private window */ }
+  });
+
+  // ---- CSRF: every htmx request carries the token from the page's head ----
+
+  document.addEventListener('htmx:config:request', function (event) {
+    var header = document.querySelector('meta[name="csrf-header"]');
+    var token = document.querySelector('meta[name="csrf-token"]');
+    if (header && token) event.detail.ctx.request.headers[header.content] = token.content;
+  });
+
+  // ---- times, shown in the browser's own zone ----
+
+  var relativeFormat = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+
+  function relative(date) {
+    var seconds = (date.getTime() - Date.now()) / 1000;
+    var abs = Math.abs(seconds);
+    if (abs < 45) return relativeFormat.format(Math.round(seconds), 'second');
+    if (abs < 2700) return relativeFormat.format(Math.round(seconds / 60), 'minute');
+    if (abs < 64800) return relativeFormat.format(Math.round(seconds / 3600), 'hour');
+    return relativeFormat.format(Math.round(seconds / 86400), 'day');
+  }
+
+  function formatTimes(root) {
+    if (!root.querySelectorAll) return;
+    root.querySelectorAll('time[datetime]').forEach(function (el) {
+      var date = new Date(el.getAttribute('datetime'));
+      if (isNaN(date.getTime())) return;
+      el.title = date.toLocaleString();
+      if (el.dataset.format === 'relative') {
+        el.textContent = relative(date);
+        el.classList.toggle('just-now', Date.now() - date.getTime() < 15000);
+      } else {
+        el.textContent = date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+      }
+    });
+  }
+
+  setInterval(function () {
+    document.querySelectorAll('time[data-format="relative"]').forEach(function (el) {
+      var date = new Date(el.getAttribute('datetime'));
+      if (isNaN(date.getTime())) return;
+      el.textContent = relative(date);
+      el.classList.toggle('just-now', Date.now() - date.getTime() < 15000);
+    });
+  }, 15000);
+
+  // ---- notices ----
+
+  function showToast(el) {
+    if (el.dataset.shown) return;
+    el.dataset.shown = 'true';
+    el.addEventListener('hidden.bs.toast', function () { el.remove(); });
+    var long = el.classList.contains('text-bg-danger') || el.classList.contains('text-bg-warning');
+    bootstrap.Toast.getOrCreateInstance(el, { delay: long ? 9000 : 4000 }).show();
+  }
+
+  window.consoleToast = function (message, level) {
+    var container = document.getElementById('toasts');
+    if (!container) return;
+    var toast = document.createElement('div');
+    toast.className = 'toast align-items-center border-0 text-bg-' + (level || 'danger');
+    toast.setAttribute('role', 'status');
+    var row = document.createElement('div');
+    row.className = 'd-flex';
+    var body = document.createElement('div');
+    body.className = 'toast-body';
+    body.textContent = message;
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'btn-close btn-close-white me-2 m-auto';
+    close.setAttribute('data-bs-dismiss', 'toast');
+    close.setAttribute('aria-label', 'Close');
+    row.append(body, close);
+    toast.append(row);
+    container.append(toast);
+    showToast(toast);
+  };
+
+  new MutationObserver(function (mutations) {
+    mutations.forEach(function (mutation) {
+      mutation.addedNodes.forEach(function (node) {
+        if (node.nodeType !== 1) return;
+        if (node.classList.contains('toast')) showToast(node);
+        node.querySelectorAll('.toast').forEach(showToast);
+      });
+    });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+
+  // An error response is never swapped in (noSwap in the htmx-config meta); it is a notice.
+  document.addEventListener('htmx:response:error', function (event) {
+    var response = event.detail.ctx.response;
+    if (response.headers.get('HX-Redirect')) return; // signed out: htmx goes to the login
+    var status = response.status;
+    var stale = status === 403 && response.headers.get('X-Dmr-Denied') === 'csrf';
+    window.consoleToast(
+      stale ? 'This page is out of date. Reload it and try again.'
+        : status === 403 ? 'You may not do that.'
+        : status === 404 ? 'It no longer exists, or is not yours to see.'
+        : status === 413 ? 'That file is too large.'
+        : 'The server could not do that (' + status + ').');
+  });
+  document.addEventListener('htmx:error', function () {
+    window.consoleToast('The application is not answering. Is it running?');
+  });
+
+  // ---- dialogs ----
+
+  // A dialog left open would otherwise survive a page change behind the new page.
+  document.addEventListener('htmx:before:swap', function (event) {
+    if (event.detail.ctx.target !== document.body) return;
+    document.querySelectorAll('.modal.show').forEach(function (m) { bootstrap.Modal.getOrCreateInstance(m).hide(); });
+    document.querySelectorAll('.modal-backdrop').forEach(function (b) { b.remove(); });
+    document.body.classList.remove('modal-open');
+    document.body.style.removeProperty('overflow');
+    document.body.style.removeProperty('padding-right');
+  });
+
+  // hx-confirm asks in a dialog rather than the browser's own prompt.
+  document.addEventListener('htmx:confirm', function (event) {
+    var question = event.detail.ctx.confirm;
+    if (!question) return;
+    event.preventDefault();
+    var dialog = document.getElementById('confirm');
+    dialog.querySelector('.confirm-question').textContent = question;
+    var ok = dialog.querySelector('[data-confirm-ok]');
+    ok.textContent = event.target.getAttribute('data-confirm-label') || 'Confirm';
+    var modal = bootstrap.Modal.getOrCreateInstance(dialog);
+    var answered = false;
+    var confirmed = function () {
+      answered = true;
+      modal.hide();
+      event.detail.issueRequest();
+    };
+    ok.addEventListener('click', confirmed, { once: true });
+    dialog.addEventListener('hidden.bs.modal', function () {
+      ok.removeEventListener('click', confirmed);
+      if (!answered) event.detail.dropRequest();
+    }, { once: true });
+    modal.show();
+  });
+
+  // ---- the page, and every piece of content htmx adds later ----
+
+  function prepare(root) {
+    formatTimes(root);
+    if (root.querySelectorAll) {
+      root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
+        bootstrap.Tooltip.getOrCreateInstance(el);
+      });
+    }
+  }
+
+  // htmx 4 may process the first page before this deferred script runs, so onLoad alone
+  // would miss it: prepare the page here too.
+  prepare(document);
+  htmx.onLoad(prepare);
+})();
