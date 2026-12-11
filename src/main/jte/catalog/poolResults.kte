@@ -37,7 +37,7 @@
         @else
             <div class="table-responsive">
                 <table class="table table-hover table-striped">
-                    <thead><tr><th>Name</th><th>Callsign</th><th>RX MHz</th><th>TX MHz</th><th>Mode</th><th>CC</th><th>TGs</th><th>Place</th><th>Network</th><th>Sources</th></tr></thead>
+                    <thead><tr><th>Name</th><th>Callsign</th><th>Mode</th><th>RX MHz</th><th>TX MHz</th><th>CC</th><th>TGs</th><th>Place</th><th>Network</th><th>Sources</th></tr></thead>
                     <tbody>
                     @for(r in repeaters.rows)
                         <tr class="${if (r.retired) "retired" else ""}" data-href="/pool/repeaters/${r.id}">
@@ -49,9 +49,9 @@
                                 @if(r.hidden)<span class="badge text-bg-secondary ms-1">hidden</span>@endif
                             </td>
                             <td class="text-nowrap">@if(r.missingCallsign)@template.ui.missing()@else${r.callsign}@endif</td>
+                            <td>${r.mode}</td>
                             <td class="freq">${r.rxMhz}</td>
                             <td class="freq">${r.txMhz}</td>
-                            <td>${r.mode}</td>
                             <td>@if(r.missingColorCode)@template.ui.missing(critical = true)@else${r.colorCode?.toString() ?: ""}@endif</td>
                             <td>@if(r.missingPlan)@template.ui.missing(critical = true)@elseif(r.digital)${r.talkgroups}@endif</td>
                             <td>@if(r.missingPlace)@template.ui.missing()@else${listOfNotNull(r.city, r.region, r.country).joinToString(", ")}@endif</td>
