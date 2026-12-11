@@ -80,14 +80,14 @@ class OidcSecurityIntegrationTest(
             with(TestLogins.operator(subject = "profile-saver"))
             with(csrf())
             header("HX-Request", "true")
-            param("callsign", "kc1zdj")
+            param("callsign", "n0call")
             param("dmrId", "3123456")
         }.andExpect {
             status { isOk() }
             content { string(org.hamcrest.Matchers.containsString("Saved.")) }
         }
         val account = accountRepository.findByOidcIssuerAndOidcSubject(TestLogins.ISSUER, "profile-saver").shouldNotBeNull()
-        account.callsign shouldBe "KC1ZDJ"
+        account.callsign shouldBe "N0CALL"
         account.dmrId shouldBe 3123456
     }
 
@@ -113,7 +113,7 @@ class OidcSecurityIntegrationTest(
         mockMvc.post("/profile") {
             with(TestLogins.operator())
             with(csrf())
-            param("callsign", "W1AW")
+            param("callsign", "N0CALL")
             param("dmrId", "")
         }.andExpect {
             status { is3xxRedirection() }
@@ -125,7 +125,7 @@ class OidcSecurityIntegrationTest(
     fun `a form post without a CSRF token is refused`() {
         mockMvc.post("/profile") {
             with(TestLogins.operator())
-            param("callsign", "W1AW")
+            param("callsign", "N0CALL")
         }.andExpect { status { isForbidden() } }
     }
 

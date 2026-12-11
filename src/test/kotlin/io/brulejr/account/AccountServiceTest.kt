@@ -61,7 +61,7 @@ class AccountServiceTest {
         every { repository.save(capture(saved)) } answers { saved.captured }
         val account = Account(1, "iss", "sub", "jdoe", null, "OLD1", 1, false, now, now)
 
-        service.updateProfile(account, ProfileForm(" kc1zdj ", 3123456)).callsign shouldBe "KC1ZDJ"
+        service.updateProfile(account, ProfileForm(" n0call ", 3123456)).callsign shouldBe "N0CALL"
         service.updateProfile(account, ProfileForm("  ", null)).callsign shouldBe null
         saved.captured.dmrId shouldBe null
     }

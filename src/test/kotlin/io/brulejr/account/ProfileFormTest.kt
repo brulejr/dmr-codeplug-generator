@@ -35,13 +35,13 @@ class ProfileFormTest {
     private fun invalid(form: ProfileForm) = validator.validate(form).map { it.propertyPath.toString() }
 
     @ParameterizedTest
-    @ValueSource(strings = ["", "KC1ZDJ", "w1aw", "VE3XYZ", "2E0ABC", "K1A"])
+    @ValueSource(strings = ["", "N0CALL", "n0call", "VA0ZZZ", "2E0ZZZ", "K0Z"])
     fun `accepts callsigns`(callsign: String) {
         invalid(ProfileForm(callsign = callsign)).shouldBeEmpty()
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["NODIGIT", "K1", "KC1ZDJ/P", "TOOLONG123", "kc 1zdj"])
+    @ValueSource(strings = ["NOCALL", "K1", "N0CALL/P", "TOOLONG123", "n0 call"])
     fun `rejects other callsigns`(callsign: String) {
         invalid(ProfileForm(callsign = callsign)) shouldContainExactly listOf("callsign")
     }
