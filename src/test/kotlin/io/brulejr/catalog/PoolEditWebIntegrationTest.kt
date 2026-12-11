@@ -219,6 +219,9 @@ class PoolEditWebIntegrationTest(
             param("f.name", "Calling")
         }.andExpect { status { is3xxRedirection() } }.andReturn().response.redirectedUrl!!
         mockMvc.get(simplex) { with(alice) }.andReturn().response.contentAsString shouldContain "id=\"simplex-edit\""
+        // Both pool tables carry the legend for missing data.
+        mockMvc.get("/pool") { with(alice) }.andReturn().response.contentAsString
+            .split("needed for a codeplug").size shouldBe 3
 
         val hide = mockMvc.post("$simplex/hide") {
             with(alice)

@@ -99,9 +99,10 @@
                         </tbody>
                     </table>
                 </div>
-                @if(simplex.truncated)
-                    <div class="card-footer small text-body-secondary">Showing the first ${simplex.rows.size}.</div>
-                @endif
+                <div class="card-footer small text-body-secondary">
+                    @template.ui.missing(critical = true) needed for a codeplug
+                    @if(simplex.truncated) · Showing the first ${simplex.rows.size}; narrow the search to see the rest.@endif
+                </div>
             @endif
         </div>
     @endif
