@@ -5,7 +5,7 @@ PostgreSQL for an application running in the IDE.
 ```bash
 ./scripts/bootstrap.sh     # once: passwords into .env, COMPOSE_FILE pointing here
 docker compose up -d       # from the repository root
-./gradlew bootRun          # the application, on http://localhost:8080
+./gradlew bootRun          # the application, on http://localhost:6480
 ```
 
 | Service | Host port | |

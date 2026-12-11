@@ -15,17 +15,22 @@ architecture decisions live in [`docs/`](docs/PLAN.md).
 ```bash
 ./scripts/bootstrap.sh          # once: database settings and passwords into .env
 docker compose up -d            # PostgreSQL, from docker/dev
-./gradlew bootRun               # the application, on http://localhost:8080
+./gradlew bootRun               # the application, on http://localhost:6480 (dev profile)
 ./gradlew test                  # unit + Testcontainers integration tests
 ```
 
-Live template reload in development: run with `SPRING_PROFILES_ACTIVE=dev`.
+`bootRun` uses the `dev` profile unless `SPRING_PROFILES_ACTIVE` says otherwise: live
+template reload, and form login as `operator` or `admin` with the passwords
+`LOCAL_OPERATOR_PASSWORD` and `LOCAL_ADMIN_PASSWORD` from `.env`. Production logs in
+through Authelia over OIDC (see [`docker/prod/README.md`](docker/prod/README.md)).
 
 ### Trying the API
 
 A [Bruno](https://www.usebruno.com/) collection lives in
 [`bruno/dmr-codeplug-generator/`](bruno/dmr-codeplug-generator). Open that folder in
-Bruno and pick the `LOCAL` environment (`http://localhost:8080`). It has a request for
+Bruno and pick the `LOCAL` environment (`http://localhost:6480`). Requests log in with
+HTTP Basic as `operator`, using the password `scripts/bootstrap.sh` copies into the
+collection's own `.env`. It has a request for
 every REST and actuator endpoint; each step that adds or changes one updates it.
 
 Docker is set up for three ways of running it, each in its own folder under
@@ -42,8 +47,10 @@ Docker is set up for three ways of running it, each in its own folder under
 ```
 src/main/kotlin/io/brulejr/
 ├── DmrCodeplugGeneratorApplication.kt
-├── home/                 # sample feature showing the conventions; replace it
-└── plugin/               # plugin registry: health, info, /api/plugins
+├── account/              # accounts, roles from Authelia groups, profile page
+├── plugin/               # plugin registry: health, info, /api/plugins
+├── security/             # login: OIDC (Authelia) or local form login
+└── web/                  # layout support, error pages, start page
 build-logic/              # Gradle convention plugins shared by all projects
 plugin-api/               # the plugin contract; Kotlin standard library only
 plugins/                  # one Gradle subproject per plugin (see plugins/README.md)

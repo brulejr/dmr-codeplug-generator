@@ -3,7 +3,7 @@
 |            |                                                              |
 | ---------- | ------------------------------------------------------------ |
 | Project    | `dmr-codeplug-generator`                                     |
-| Stage      | Scaffolded (2026-12-07) |
+| Stage      | M0 nearly done (2026-12-11) |
 | Created    | 2026-12-06                                                   |
 | Stack      | Kotlin · Spring Boot 4 · htmx · Docker (see `docs/STACK.md`) |
 | Repository | this repository (graduated 2026-12-07) |
@@ -180,8 +180,8 @@ prefix goes away with it in M0).
 | `device`        | device profiles (limits, capabilities) contributed by targets   | `dmr.device`     |
 | `generation`    | pipeline orchestration, fit-to-device, artifacts, reports       | `dmr.generation` |
 
-Cross-cutting packages (not features): `security`, `web` (layout, htmx helpers,
-error pages), `observability`.
+Cross-cutting packages (not features): `security` (login modes, ADR-0017), `web`
+(page context for the layout, error pages, start page), `observability`.
 
 Every plugin also follows the conventions: it is its own feature package with its own
 `@Configuration`, `*Datafill`, `*HealthIndicator` (e.g. "feed reachable, last run OK")
@@ -491,8 +491,12 @@ Details and links are in `SOURCES-AND-TARGETS.md`. Rules for every integration:
   without the Authelia forward-auth middleware; the app does its own login.
   `/actuator/health` stays anonymous.
 - In the `dev` profile and `docker/local`, a `local-login` profile replaces OIDC with
-  form login for two configured users (one operator, one admin). The app refuses to
-  start with `local-login` and `prod` together.
+  form login for two configured users (one operator, one admin), plus HTTP Basic on
+  `/api/**` for API tools such as Bruno. The app refuses to start with `local-login`
+  and `prod` together (ADR-0017).
+- Unauthenticated `/api/**` requests get 401; pages redirect to the login. Users
+  outside the operator group get 403 and no account. `/actuator/health` shows only its
+  status anonymously; details and `/actuator/info` need the operator role.
 - Shared pool data is readable by all users. User imports and recipes are private by
   default, shareable read-only with other users.
 - Every repository query on user-owned data is scoped by owner in the `*Service`, and
@@ -551,7 +555,7 @@ checks by hand; the PR lists these under "Manual checks").
 
 | #   | Milestone                 | Status      |
 | --- | ------------------------- | ----------- |
-| 0   | Walking skeleton          | In progress |
+| 0   | Walking skeleton          | In progress (homelab login check pending) |
 | 1   | First end-to-end codeplug | Not started |
 | 2   | Streamed contacts         | Not started |
 | 3   | Online feeds              | Not started |
@@ -568,7 +572,7 @@ sample `home` feature.
 | Step | Delivers                                                                                                                                                                                                  | Exit criteria                                                                                                                                                                                                                                                                                                              |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0a (done) | Gradle multi-module: `build-logic` conventions, `plugin-api` and an empty `plugins/` included by `settings.gradle.kts`; `plugin` feature collecting plugins (none yet) with health, info, `dmr.plugin.required` and `/api/plugins` (ADR-0016); Bruno collection | [auto] build green; [auto] context loads with zero plugins and `/actuator/info` lists them                                                                                                                                                                                                                                 |
-| 0b   | `account` feature and `security` package: OIDC client (prod), `local-login` form login (dev/local), account provisioning on first login, group-to-role mapping, profile page; `web` layout; remove `home` | [auto] anonymous request redirected to login; [auto] OIDC user with operator group gets an account row, without it gets 403; [auto] admin group gives `ROLE_ADMIN`; [auto] `local-login` with `prod` fails startup; [manual] `docker compose` local stack: log in, health green; [manual] homelab: log in through Authelia |
+| 0b (done; [manual] homelab check pending) | `account` feature and `security` package: OIDC client (prod), `local-login` form login (dev/local), account provisioning on first login, group-to-role mapping, profile page; `web` layout; remove `home` (ADR-0017) | [auto] anonymous request redirected to login; [auto] OIDC user with operator group gets an account row, without it gets 403; [auto] admin group gives `ROLE_ADMIN`; [auto] `local-login` with `prod` fails startup; [manual] `docker compose` local stack: log in, health green; [manual] homelab: log in through Authelia |
 
 ### M1 First end-to-end codeplug
 
@@ -657,3 +661,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D14 | Plugin API supporting types, ids, plugin libraries                | `SourceHttp`, shared report types, `ArtifactSink`, content-derived ids, own YAML writer | 0014             |
 | D15 | How contacts reach qdmr radios                                    | call-sign DB JSON file in the ZIP for `dmrconf write-db`; research at M2 start         | 0015             |
 | D16 | Plugin registry behaviour; where shared build logic lives         | duplicate ids fail startup, required plugins drive health; included `build-logic/` build | 0016             |
+| D17 | How login modes, accounts and local login are built            | property-selected modes, startup guard, lazy OIDC discovery, 403 for non-operators   | 0017             |

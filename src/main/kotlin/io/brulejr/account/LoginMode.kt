@@ -20,18 +20,10 @@
  * SOFTWARE.
  */
 
-package io.brulejr.home
+package io.brulejr.account
 
-import jakarta.validation.constraints.NotBlank
-import org.springframework.boot.context.properties.ConfigurationProperties
-import org.springframework.validation.annotation.Validated
-
-/**
- * Externalized configuration for the home feature, bound from `app.home.*`.
- */
-@Validated
-@ConfigurationProperties(prefix = "app.home")
-data class HomeDatafill(
-    @field:NotBlank val title: String,
-    @field:NotBlank val greeting: String,
-)
+/** How users log in (ADR-0005): OIDC through Authelia, or local form users in development. */
+enum class LoginMode {
+    OIDC,
+    LOCAL,
+}

@@ -20,19 +20,24 @@
  * SOFTWARE.
  */
 
-package io.brulejr.home
+package io.brulejr.account
 
-import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RestController
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.Pattern
 
-/**
- * REST endpoints for the home feature.
- */
-@RestController
-@RequestMapping("/api/home")
-class HomeController(private val homeService: HomeService) {
-
-    @GetMapping("/greeting")
-    fun greeting(): Greeting = homeService.greeting()
+/** The operator profile as edited on the profile page; blank means "not set". */
+data class ProfileForm(
+    @field:Pattern(
+        regexp = "^$|^(?=.*[0-9])[A-Za-z0-9]{3,8}$",
+        message = "must be 3 to 8 letters and digits, with at least one digit",
+    )
+    val callsign: String? = null,
+    @field:Min(value = 1, message = "must be between 1 and 16777215")
+    @field:Max(value = 16_777_215, message = "must be between 1 and 16777215")
+    val dmrId: Int? = null,
+) {
+    companion object {
+        fun of(account: Account) = ProfileForm(account.callsign, account.dmrId)
+    }
 }

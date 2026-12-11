@@ -23,6 +23,7 @@
 package io.brulejr.plugin
 
 import io.brulejr.TestcontainersConfiguration
+import io.brulejr.security.TestLogins
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -39,7 +40,7 @@ class PluginIntegrationTest(@Autowired private val mockMvc: MockMvc) {
 
     @Test
     fun `info lists the loaded plugins, none yet`() {
-        mockMvc.get("/actuator/info").andExpect {
+        mockMvc.get("/actuator/info") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
             jsonPath("$.plugins") { isArray() }
             jsonPath("$.plugins.length()") { value(0) }
@@ -48,7 +49,7 @@ class PluginIntegrationTest(@Autowired private val mockMvc: MockMvc) {
 
     @Test
     fun `health includes the plugin registry`() {
-        mockMvc.get("/actuator/health").andExpect {
+        mockMvc.get("/actuator/health") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
             jsonPath("$.components.plugin.status") { value("UP") }
             jsonPath("$.components.plugin.details.counts.TARGET") { value(0) }
@@ -57,7 +58,7 @@ class PluginIntegrationTest(@Autowired private val mockMvc: MockMvc) {
 
     @Test
     fun `REST endpoint lists the plugins`() {
-        mockMvc.get("/api/plugins").andExpect {
+        mockMvc.get("/api/plugins") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
             jsonPath("$.length()") { value(0) }
         }

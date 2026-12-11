@@ -1,0 +1,14 @@
+# Form login with two local users instead of OIDC (PLAN.md §8), plus HTTP Basic on
+# /api/** for Bruno. The dev profile includes it. Never with prod: the application
+# refuses to start (io.brulejr.security.LoginModeGuard). Passwords come from .env,
+# written by scripts/bootstrap.sh.
+dmr:
+  account:
+    login-mode: local
+    local:
+      users:
+        - username: operator
+          password: ${LOCAL_OPERATOR_PASSWORD}
+        - username: admin
+          password: ${LOCAL_ADMIN_PASSWORD}
+          admin: true

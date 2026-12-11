@@ -22,3 +22,11 @@
 
 body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
 button { padding: .4rem .9rem; cursor: pointer; }
+header nav { display: flex; gap: 1rem; align-items: center; padding-bottom: .5rem; border-bottom: 1px solid #ccc; }
+header nav .brand { font-weight: bold; text-decoration: none; color: inherit; }
+header nav .spacer { flex: 1; }
+form.inline { display: inline; }
+label { display: block; margin: .6rem 0 .2rem; }
+label input { display: block; margin-top: .2rem; padding: .3rem; }
+.error { color: #b00020; margin: .2rem 0; }
+.saved { color: #1b5e20; }

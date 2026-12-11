@@ -1,0 +1,6 @@
+# Production behind Traefik (docker/prod): OIDC login through Authelia, https only.
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true

@@ -20,24 +20,16 @@
  * SOFTWARE.
  */
 
-package io.brulejr.home
+package io.brulejr.web
 
-import io.kotest.matchers.shouldBe
-import org.junit.jupiter.api.Test
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneOffset
+import jakarta.servlet.http.HttpServletRequest
+import org.springframework.boot.webmvc.autoconfigure.error.ErrorViewResolver
+import org.springframework.http.HttpStatus
+import org.springframework.web.servlet.ModelAndView
 
-class HomeServiceTest {
+/** Renders error pages for browsers with the `error` template; API clients still get JSON. */
+class JteErrorViewResolver : ErrorViewResolver {
 
-    private val now = Instant.parse("2026-01-01T00:00:00Z")
-    private val service = HomeService(
-        HomeDatafill(title = "Test", greeting = "Hello"),
-        Clock.fixed(now, ZoneOffset.UTC),
-    )
-
-    @Test
-    fun `greeting comes from datafill with the current time`() {
-        service.greeting() shouldBe Greeting(message = "Hello", at = now)
-    }
+    override fun resolveErrorView(request: HttpServletRequest, status: HttpStatus, model: Map<String, Any>): ModelAndView =
+        ModelAndView("error", mapOf("status" to status.value(), "reason" to status.reasonPhrase), status)
 }

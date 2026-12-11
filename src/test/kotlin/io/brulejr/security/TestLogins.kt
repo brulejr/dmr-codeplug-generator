@@ -20,32 +20,26 @@
  * SOFTWARE.
  */
 
-package io.brulejr.home
+package io.brulejr.security
 
-import org.springframework.boot.context.properties.EnableConfigurationProperties
-import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Configuration
-import java.time.Clock
+import org.springframework.security.core.authority.SimpleGrantedAuthority
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin
+import java.util.UUID
 
-/**
- * Wires every bean of the home feature.
- */
-@Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(HomeDatafill::class)
-class HomeConfiguration {
+/** OIDC logins for MockMvc tests, each with its own subject unless one is given. */
+object TestLogins {
+    const val ISSUER = "https://auth.example.test"
 
-    @Bean
-    fun homeClock(): Clock = Clock.systemUTC()
+    fun oidcUser(
+        vararg roles: String,
+        subject: String = UUID.randomUUID().toString(),
+    ): OidcLoginRequestPostProcessor =
+        oidcLogin()
+            .idToken { it.issuer(ISSUER).subject(subject).claim("preferred_username", "user-$subject") }
+            .authorities(roles.map { SimpleGrantedAuthority("ROLE_$it") } + SimpleGrantedAuthority("OIDC_USER"))
 
-    @Bean
-    fun homeService(homeDatafill: HomeDatafill, homeClock: Clock): HomeService =
-        HomeService(homeDatafill, homeClock)
+    fun operator(subject: String = UUID.randomUUID().toString()) = oidcUser("OPERATOR", subject = subject)
 
-    @Bean
-    fun homeHealthIndicator(homeService: HomeService): HomeHealthIndicator =
-        HomeHealthIndicator(homeService)
-
-    @Bean
-    fun homeInfoContributor(homeDatafill: HomeDatafill): HomeInfoContributor =
-        HomeInfoContributor(homeDatafill)
+    fun admin(subject: String = UUID.randomUUID().toString()) = oidcUser("OPERATOR", "ADMIN", subject = subject)
 }

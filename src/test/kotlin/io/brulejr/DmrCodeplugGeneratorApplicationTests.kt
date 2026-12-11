@@ -22,7 +22,7 @@
 
 package io.brulejr
 
-import io.kotest.matchers.string.shouldContain
+import io.brulejr.security.TestLogins
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -37,26 +37,39 @@ import org.springframework.test.web.servlet.get
 class DmrCodeplugGeneratorApplicationTests(@Autowired private val mockMvc: MockMvc) {
 
     @Test
-    fun `home page renders`() {
-        val body = mockMvc.get("/").andExpect { status { isOk() } }.andReturn().response.contentAsString
-        body shouldContain "hx-get=\"/home/greeting\""
-    }
-
-    @Test
-    fun `greeting fragment and REST endpoint respond`() {
-        mockMvc.get("/home/greeting").andExpect { status { isOk() } }
-        mockMvc.get("/api/home/greeting").andExpect {
+    fun `health is public but shows only the status`() {
+        mockMvc.get("/actuator/health").andExpect {
             status { isOk() }
-            jsonPath("$.message") { exists() }
+            jsonPath("$.status") { value("UP") }
+            jsonPath("$.components") { doesNotExist() }
         }
     }
 
     @Test
-    fun `health is up and includes the home feature`() {
-        mockMvc.get("/actuator/health").andExpect {
+    fun `operators see the health of every feature`() {
+        mockMvc.get("/actuator/health") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
-            jsonPath("$.status") { value("UP") }
-            jsonPath("$.components.home.status") { value("UP") }
+            jsonPath("$.components.db.status") { value("UP") }
+            jsonPath("$.components.account.status") { value("UP") }
+            jsonPath("$.components.account.details.loginMode") { value("OIDC") }
+            jsonPath("$.components.plugin.status") { value("UP") }
+        }
+    }
+
+    @Test
+    fun `the start page leads to the profile`() {
+        mockMvc.get("/") { with(TestLogins.operator()) }.andExpect {
+            status { is3xxRedirection() }
+            redirectedUrl("/profile")
+        }
+    }
+
+    @Test
+    fun `info describes the login`() {
+        mockMvc.get("/actuator/info") { with(TestLogins.operator()) }.andExpect {
+            status { isOk() }
+            jsonPath("$.account.loginMode") { value("OIDC") }
+            jsonPath("$.account.operatorGroup") { value("dmr-operators") }
         }
     }
 }

@@ -45,7 +45,7 @@ COPY --from=layers /workspace/extracted/snapshot-dependencies/ ./
 COPY --from=layers /workspace/extracted/application/ ./
 USER app
 # Every setting comes from the environment; see docker/local and docker/prod.
-EXPOSE 8080
+EXPOSE 6480
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s \
-  CMD curl -fs http://localhost:8080/actuator/health || exit 1
+  CMD curl -fs http://localhost:6480/actuator/health || exit 1
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]

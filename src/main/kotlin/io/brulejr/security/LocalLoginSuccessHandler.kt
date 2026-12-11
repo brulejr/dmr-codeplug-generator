@@ -20,27 +20,25 @@
  * SOFTWARE.
  */
 
-package io.brulejr.home
+package io.brulejr.security
 
-import org.springframework.stereotype.Controller
-import org.springframework.ui.Model
-import org.springframework.web.bind.annotation.GetMapping
+import io.brulejr.account.AccountService
+import io.brulejr.account.LoginIdentity
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.security.core.Authentication
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler
 
-/**
- * HTML views (full pages and htmx fragments) for the home feature.
- */
-@Controller
-class HomeViewController(private val homeService: HomeService) {
+/** Records a form login on the user's account, then continues to the page asked for. */
+class LocalLoginSuccessHandler(private val accountService: AccountService) :
+    SavedRequestAwareAuthenticationSuccessHandler() {
 
-    @GetMapping("/")
-    fun index(model: Model): String {
-        model.addAttribute("title", homeService.title())
-        return "home/index"
-    }
-
-    @GetMapping("/home/greeting")
-    fun greeting(model: Model): String {
-        model.addAttribute("greeting", homeService.greeting())
-        return "home/greeting"
+    override fun onAuthenticationSuccess(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        authentication: Authentication,
+    ) {
+        accountService.recordLogin(LoginIdentity.of(authentication))
+        super.onAuthenticationSuccess(request, response, authentication)
     }
 }

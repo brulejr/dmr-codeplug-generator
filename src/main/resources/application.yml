@@ -1,6 +1,10 @@
 spring:
   application:
     name: dmr-codeplug-generator
+  profiles:
+    group:
+      # Development (bootRun, the IDE) logs in with the local form users, not Authelia.
+      dev: local-login
   config:
     # Settings and secrets written by scripts/bootstrap.sh, in the repository root, so
     # bootRun and the IDE need nothing exported. In a container there is no .env:
@@ -14,6 +18,8 @@ spring:
     password: ${POSTGRES_APP_PASSWORD}
 
 server:
+  # 6480 everywhere (development, containers, Traefik's backend): 8080 is too crowded.
+  port: 6480
   # Traefik terminates TLS in production; this makes redirects use https and the public
   # host name. Harmless without a proxy.
   forward-headers-strategy: framework
@@ -29,7 +35,9 @@ management:
         include: health, info
   endpoint:
     health:
-      show-details: always
+      # Anonymous callers (Docker, Traefik) see only the status; operators see details.
+      show-details: when-authorized
+      roles: OPERATOR
   info:
     env:
       enabled: true
@@ -41,11 +49,14 @@ info:
     name: DMR Codeplug Generator
 
 dmr:
+  account:
+    # oidc (Authelia) or local (form login; the local-login profile sets it).
+    login-mode: oidc
+    # Authelia groups: membership of the operator group is required to log in at all.
+    operator-group: dmr-operators
+    admin-group: dmr-admins
+    # OIDC client, from the environment in production:
+    # DMR_ACCOUNT_OIDC_ISSUER_URI, DMR_ACCOUNT_OIDC_CLIENT_ID, DMR_ACCOUNT_OIDC_CLIENT_SECRET.
   plugin:
     # Plugin ids that must be loaded; health is DOWN while one is missing.
     required: []
-
-app:
-  home:
-    title: DMR Codeplug Generator
-    greeting: 73 from DMR Codeplug Generator

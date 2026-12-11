@@ -20,16 +20,25 @@
  * SOFTWARE.
  */
 
-package io.brulejr.home
+package io.brulejr.web
 
-import org.springframework.boot.health.contributor.Health
-import org.springframework.boot.health.contributor.HealthIndicator
+import org.springframework.boot.webmvc.autoconfigure.error.ErrorViewResolver
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
-/**
- * Actuator health for the home feature.
- */
-class HomeHealthIndicator(private val homeService: HomeService) : HealthIndicator {
+/** Cross-cutting web setup: error pages, and the start page until there is a dashboard. */
+@Configuration(proxyBeanMethods = false)
+class WebConfiguration {
 
-    override fun health(): Health =
-        Health.up().withDetail("title", homeService.title()).build()
+    @Bean
+    fun errorViewResolver(): ErrorViewResolver = JteErrorViewResolver()
+
+    @Bean
+    fun startPage(): WebMvcConfigurer = object : WebMvcConfigurer {
+        override fun addViewControllers(registry: ViewControllerRegistry) {
+            registry.addRedirectViewController("/", "/profile")
+        }
+    }
 }

@@ -19,6 +19,17 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
-@param greeting: io.brulejr.home.Greeting
+@param status: Int
+@param reason: String
 
-<p>${greeting.message} <small>(${greeting.at.toString()})</small></p>
+@template.layout(title = "$status $reason", content = @`
+    <h1>${status} ${reason}</h1>
+    @if(status == 403)
+        <p>Your account may not use this application. Ask the administrator to add you to the
+            operator group.</p>
+    @elseif(status == 401)
+        <p>The login did not complete. <a href="/">Try again</a>.</p>
+    @else
+        <p><a href="/">Back to the start page</a>.</p>
+    @endif
+`)
