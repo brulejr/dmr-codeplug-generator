@@ -292,7 +292,8 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
         if (!filter.includeHidden) where += "NOT r.hidden"
         val rows = jdbc.sql(
             """
-            SELECT r.*, (SELECT count(*) FROM repeater_provenance p WHERE p.repeater_id = r.id AND p.retired_at IS NULL) AS sources
+            SELECT r.*, (SELECT count(*) FROM repeater_provenance p WHERE p.repeater_id = r.id AND p.retired_at IS NULL) AS sources,
+                   $PLAN_SIZE AS talkgroups
             FROM $POOL_REPEATERS WHERE ${where.joinToString(" AND ")}
             ORDER BY r.country NULLS LAST, r.region NULLS LAST, r.city NULLS LAST, r.callsign, r.rx_hz, r.id
             LIMIT :limit
@@ -316,6 +317,7 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
                 edited = rs.getBoolean("edited"),
                 hidden = rs.getBoolean("hidden"),
                 manual = rs.getBoolean("manual"),
+                talkgroups = rs.getInt("talkgroups"),
             )
         }.list()
         return PoolPage(rows.take(limit), rows.size > limit)
@@ -504,11 +506,25 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
                     ${over("r", "city", "city")}, ${over("r", "region", "region")}, ${over("r", "country", "country")},
                     ${over("r", "network", "network")}, ${over("r", "status", "status")},
                     r.retired_at, r.updated_at,
-                    COALESCE(e.hidden, FALSE) AS hidden,
+                    COALESCE(e.hidden, FALSE) AS hidden, COALESCE(e.plan_edited, FALSE) AS plan_edited,
                     NOT r.manual AND (COALESCE(e.fields, CAST('{}' AS jsonb)) <> CAST('{}' AS jsonb)
                                       OR COALESCE(e.plan_edited, FALSE)) AS edited
              FROM repeater r LEFT JOIN repeater_edit e ON e.repeater_id = r.id AND e.account_id = :viewer
              WHERE r.owner_id IS NULL OR r.owner_id = :viewer) r
+        """.trimIndent()
+
+        /**
+         * The size of the plan in use for `:viewer` on repeater `r` of [POOL_REPEATERS]: their own
+         * plan, or the plan of the highest-priority source that gives one (ADR-0012), as
+         * [CatalogService.repeater] picks it.
+         */
+        val PLAN_SIZE = """
+            CASE WHEN r.plan_edited
+                THEN (SELECT count(*) FROM repeater_plan_edit pe WHERE pe.account_id = :viewer AND pe.repeater_id = r.id)
+                ELSE (SELECT count(*) FROM talkgroup_assignment a WHERE a.repeater_id = r.id AND a.source_id =
+                        (SELECT a2.source_id FROM talkgroup_assignment a2 JOIN source s ON s.id = a2.source_id
+                         WHERE a2.repeater_id = r.id ORDER BY s.priority DESC, s.name LIMIT 1))
+            END
         """.trimIndent()
 
         /** The simplex channels `:viewer` may see, as `c`, with their edits laid over the merged values. */

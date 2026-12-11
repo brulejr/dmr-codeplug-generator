@@ -41,7 +41,18 @@ data class RepeaterSummary(
     val edited: Boolean = false,
     val hidden: Boolean = false,
     val manual: Boolean = false,
+    /** Talkgroups in the plan in use for the viewer: their own, or the highest-priority source's. */
+    val talkgroups: Int = 0,
 ) {
     val rxMhz: String get() = formatMhz(rxHz)
     val txMhz: String get() = formatMhz(txHz)
+
+    // Missing data, for the pool list (ADR-0022). Critical: a DMR channel cannot be built
+    // without it (ADR-0013). Non-critical: the codeplug works, but is harder to use.
+    val digital: Boolean get() = mode != "FM"
+    val missingColorCode: Boolean get() = digital && colorCode == null
+    val missingPlan: Boolean get() = digital && talkgroups == 0
+    val missingCallsign: Boolean get() = callsign == null
+    val missingPlace: Boolean get() = city == null && region == null && country == null
+    val missingNetwork: Boolean get() = digital && network == null
 }

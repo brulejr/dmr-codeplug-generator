@@ -36,34 +36,37 @@
             @template.ui.empty(icon = "bi-broadcast-pin", heading = "No repeaters match", text = "Change the filter, or import a source.")
         @else
             <div class="table-responsive">
-                <table class="table table-hover">
-                    <thead><tr><th>Callsign</th><th>Name</th><th>RX MHz</th><th>TX MHz</th><th>Mode</th><th>CC</th><th>Place</th><th>Network</th><th>Sources</th></tr></thead>
+                <table class="table table-hover table-striped">
+                    <thead><tr><th>Name</th><th>Callsign</th><th>RX MHz</th><th>TX MHz</th><th>Mode</th><th>CC</th><th>TGs</th><th>Place</th><th>Network</th><th>Sources</th></tr></thead>
                     <tbody>
                     @for(r in repeaters.rows)
-                        <tr class="${if (r.retired) "retired" else ""}">
-                            <td class="text-nowrap">
-                                <a class="fw-semibold text-decoration-none" href="/pool/repeaters/${r.id}">@if(r.callsign != null)${r.callsign}@else<span class="text-body-secondary fw-normal fst-italic">none</span>@endif</a>
+                        <tr class="${if (r.retired) "retired" else ""}" data-href="/pool/repeaters/${r.id}">
+                            <td>
+                                <a class="fw-semibold text-decoration-none" href="/pool/repeaters/${r.id}">${r.name}</a>
                                 @if(r.manual)<span class="badge text-bg-light border ms-1">added</span>
                                 @elseif(r.owned)<span class="badge text-bg-light border ms-1">mine</span>@endif
                                 @if(r.edited)<span class="badge text-bg-warning ms-1">edited</span>@endif
                                 @if(r.hidden)<span class="badge text-bg-secondary ms-1">hidden</span>@endif
                             </td>
-                            <td>${r.name}</td>
+                            <td class="text-nowrap">@if(r.missingCallsign)@template.ui.missing()@else${r.callsign}@endif</td>
                             <td class="freq">${r.rxMhz}</td>
                             <td class="freq">${r.txMhz}</td>
                             <td>${r.mode}</td>
-                            <td>${r.colorCode?.toString() ?: ""}</td>
-                            <td>${listOfNotNull(r.city, r.region, r.country).joinToString(", ")}</td>
-                            <td>${r.network ?: ""}</td>
+                            <td>@if(r.missingColorCode)@template.ui.missing(critical = true)@else${r.colorCode?.toString() ?: ""}@endif</td>
+                            <td>@if(r.missingPlan)@template.ui.missing(critical = true)@elseif(r.digital)${r.talkgroups}@endif</td>
+                            <td>@if(r.missingPlace)@template.ui.missing()@else${listOfNotNull(r.city, r.region, r.country).joinToString(", ")}@endif</td>
+                            <td>@if(r.missingNetwork)@template.ui.missing()@else${r.network ?: ""}@endif</td>
                             <td>@if(r.retired)<span class="badge text-bg-secondary">retired</span>@elseif(r.manual)—@else${r.sources}@endif</td>
                         </tr>
                     @endfor
                     </tbody>
                 </table>
             </div>
-            @if(repeaters.truncated)
-                <div class="card-footer small text-body-secondary">Showing the first ${repeaters.rows.size}; narrow the search to see the rest.</div>
-            @endif
+            <div class="card-footer small text-body-secondary">
+                @template.ui.missing(critical = true) needed for a codeplug ·
+                @template.ui.missing() good to have
+                @if(repeaters.truncated) · Showing the first ${repeaters.rows.size}; narrow the search to see the rest.@endif
+            </div>
         @endif
     </div>
     @if(filter.country == null && filter.network == null)
@@ -74,11 +77,11 @@
                 @template.ui.empty(icon = "bi-arrow-left-right", heading = "No simplex channels match", text = "Change the filter, or import a source.")
             @else
                 <div class="table-responsive">
-                    <table class="table table-hover">
+                    <table class="table table-hover table-striped">
                         <thead><tr><th>Name</th><th>MHz</th><th>Mode</th><th>CC</th><th>TX tone</th><th>RX tone</th><th>Sources</th></tr></thead>
                         <tbody>
                         @for(s in simplex.rows)
-                            <tr class="${if (s.retired) "retired" else ""}">
+                            <tr class="${if (s.retired) "retired" else ""}" data-href="/pool/simplex/${s.id}">
                                 <td class="text-nowrap"><a class="fw-semibold text-decoration-none" href="/pool/simplex/${s.id}">${s.name}</a>
                                     @if(s.manual)<span class="badge text-bg-light border ms-1">added</span>
                                     @elseif(s.owned)<span class="badge text-bg-light border ms-1">mine</span>@endif
@@ -87,7 +90,7 @@
                                 </td>
                                 <td class="freq">${s.mhz}</td>
                                 <td>${s.mode}</td>
-                                <td>${s.colorCode?.toString() ?: ""}</td>
+                                <td>@if(s.missingColorCode)@template.ui.missing(critical = true)@else${s.colorCode?.toString() ?: ""}@endif</td>
                                 <td>${toneLabel(s.txTone) ?: ""}</td>
                                 <td>${toneLabel(s.rxTone) ?: ""}</td>
                                 <td>@if(s.retired)<span class="badge text-bg-secondary">retired</span>@elseif(s.manual)—@else${s.sources}@endif</td>

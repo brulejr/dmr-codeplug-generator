@@ -38,4 +38,7 @@ data class SimplexSummary(
     val manual: Boolean = false,
 ) {
     val mhz: String get() = formatMhz(freqHz)
+
+    /** A DMR channel cannot be built without its color code (ADR-0013). */
+    val missingColorCode: Boolean get() = mode == "DMR" && colorCode == null
 }

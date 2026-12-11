@@ -65,7 +65,13 @@ would see it.
    - Tones may be typed as `110.9`, `C1109`, `023`, `D023N` or `D023I`, and are stored in the
      canonical form (ADR-0012).
    - A position needs both latitude and longitude, and a country is two letters.
-10. **API.**
+10. **The pool list flags missing data:**
+    - **Red** when a codeplug can't be built without it (ADR-0013): the color code of a DMR or
+      mixed repeater or a DMR simplex channel, and a DMR repeater's talkgroup plan (a "TGs"
+      column counts the plan in use).
+    - **Yellow** when it is only good to have: callsign, place, and a DMR repeater's network.
+    - A click anywhere on a row opens the record (owner, 2026-12-11).
+11. **API.**
     - `PATCH /api/pool/repeaters/{id}` (and `/simplex/{id}`) takes a JSON object of fields to
       edit; `null` clears a field.
     - `DELETE .../edits/{field}` undoes one field.

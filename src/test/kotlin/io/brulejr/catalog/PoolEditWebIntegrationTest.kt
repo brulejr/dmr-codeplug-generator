@@ -124,6 +124,12 @@ class PoolEditWebIntegrationTest(
             content { string(org.hamcrest.Matchers.containsString("name=\"shown.callsign\"")) }
             content { string(org.hamcrest.Matchers.containsString("added by you")) }
         }
+        // In the pool list: the row opens the repeater; no plan is critical, no callsign is not.
+        mockMvc.get("/pool") { with(alice); param("q", "Hand made") }.andReturn().response.contentAsString.let {
+            it shouldContain "data-href=\"/pool/repeaters/$id\""
+            it shouldContain "badge missing-critical"
+            it shouldContain "badge missing-note"
+        }
 
         val saved = mockMvc.post("/pool/repeaters/$id/edit") {
             with(alice)
