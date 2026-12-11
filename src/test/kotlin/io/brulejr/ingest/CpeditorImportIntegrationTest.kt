@@ -77,10 +77,10 @@ class CpeditorImportIntegrationTest(
         return json.readTree(body)
     }
 
-    /** A user's pool, without the ids that differ between users. */
+    /** A user's pool, without the ids and source names that differ between users. */
     private fun pool(login: OidcLoginRequestPostProcessor): Pair<List<String>, List<String>> {
         fun rows(path: String) = json.readTree(mockMvc.get(path) { with(login) }.andReturn().response.contentAsString)["rows"]
-            .toList().map { row -> (row as tools.jackson.databind.node.ObjectNode).deepCopy().apply { remove("id") }.toString() }.sorted()
+            .toList().map { row -> (row as tools.jackson.databind.node.ObjectNode).deepCopy().apply { remove("id"); remove("sourceNames") }.toString() }.sorted()
         val repeaters = rows("/api/pool/repeaters")
         val plans = json.readTree(mockMvc.get("/api/pool/repeaters") { with(login) }.andReturn().response.contentAsString)["rows"]
             .toList().flatMap { r ->

@@ -36,6 +36,8 @@ data class SimplexSummary(
     val edited: Boolean = false,
     val hidden: Boolean = false,
     val manual: Boolean = false,
+    /** The sources still reporting it, highest priority first. */
+    val sourceNames: List<String> = emptyList(),
 ) {
     val mhz: String get() = formatMhz(freqHz)
 

@@ -22,7 +22,7 @@
 
 package io.brulejr.catalog
 
-/** A row of the pool browser's repeater list. [sources] counts the sources still reporting it. */
+/** A row of the pool browser's repeater list. [sources] counts the sources still reporting it; [sourceNames] names them. */
 data class RepeaterSummary(
     val id: Long,
     val callsign: String?,
@@ -43,6 +43,8 @@ data class RepeaterSummary(
     val manual: Boolean = false,
     /** Talkgroups in the plan in use for the viewer: their own, or the highest-priority source's. */
     val talkgroups: Int = 0,
+    /** The sources still reporting it, highest priority first. */
+    val sourceNames: List<String> = emptyList(),
 ) {
     val rxMhz: String get() = formatMhz(rxHz)
     val txMhz: String get() = formatMhz(txHz)

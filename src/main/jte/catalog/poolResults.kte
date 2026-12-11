@@ -56,7 +56,7 @@
                             <td>@if(r.missingPlan)@template.ui.missing(critical = true)@elseif(r.digital)${r.talkgroups}@endif</td>
                             <td>@if(r.missingPlace)@template.ui.missing()@else${listOfNotNull(r.city, r.region, r.country).joinToString(", ")}@endif</td>
                             <td>@if(r.missingNetwork)@template.ui.missing()@else${r.network ?: ""}@endif</td>
-                            <td>@if(r.retired)<span class="badge text-bg-secondary">retired</span>@elseif(r.manual)—@else${r.sources}@endif</td>
+                            <td>@if(r.retired)<span class="badge text-bg-secondary">retired</span>@elseif(r.manual)—@else${r.sourceNames.joinToString(", ")}@endif</td>
                         </tr>
                     @endfor
                     </tbody>
@@ -93,7 +93,7 @@
                                 <td>@if(s.missingColorCode)@template.ui.missing(critical = true)@else${s.colorCode?.toString() ?: ""}@endif</td>
                                 <td>${toneLabel(s.txTone) ?: ""}</td>
                                 <td>${toneLabel(s.rxTone) ?: ""}</td>
-                                <td>@if(s.retired)<span class="badge text-bg-secondary">retired</span>@elseif(s.manual)—@else${s.sources}@endif</td>
+                                <td>@if(s.retired)<span class="badge text-bg-secondary">retired</span>@elseif(s.manual)—@else${s.sourceNames.joinToString(", ")}@endif</td>
                             </tr>
                         @endfor
                         </tbody>

@@ -293,6 +293,8 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
         val rows = jdbc.sql(
             """
             SELECT r.*, (SELECT count(*) FROM repeater_provenance p WHERE p.repeater_id = r.id AND p.retired_at IS NULL) AS sources,
+                   (SELECT array_agg(s.name ORDER BY s.priority DESC, s.name) FROM repeater_provenance p JOIN source s ON s.id = p.source_id
+                    WHERE p.repeater_id = r.id AND p.retired_at IS NULL) AS source_names,
                    $PLAN_SIZE AS talkgroups
             FROM $POOL_REPEATERS WHERE ${where.joinToString(" AND ")}
             ORDER BY r.country NULLS LAST, r.region NULLS LAST, r.city NULLS LAST, r.callsign, r.rx_hz, r.id
@@ -318,6 +320,7 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
                 hidden = rs.getBoolean("hidden"),
                 manual = rs.getBoolean("manual"),
                 talkgroups = rs.getInt("talkgroups"),
+                sourceNames = names(rs),
             )
         }.list()
         return PoolPage(rows.take(limit), rows.size > limit)
@@ -374,7 +377,9 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
         val rows = jdbc.sql(
             """
             SELECT c.*, (SELECT count(*) FROM simplex_channel_provenance p
-                         WHERE p.simplex_channel_id = c.id AND p.retired_at IS NULL) AS sources
+                         WHERE p.simplex_channel_id = c.id AND p.retired_at IS NULL) AS sources,
+                   (SELECT array_agg(s.name ORDER BY s.priority DESC, s.name) FROM simplex_channel_provenance p JOIN source s ON s.id = p.source_id
+                    WHERE p.simplex_channel_id = c.id AND p.retired_at IS NULL) AS source_names
             FROM $POOL_SIMPLEX WHERE ${where.joinToString(" AND ")}
             ORDER BY c.freq_hz, c.name, c.id LIMIT :limit
             """,
@@ -393,6 +398,7 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
                 edited = rs.getBoolean("edited"),
                 hidden = rs.getBoolean("hidden"),
                 manual = rs.getBoolean("manual"),
+                sourceNames = names(rs),
             )
         }.list()
         return PoolPage(rows.take(limit), rows.size > limit)
@@ -473,6 +479,10 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
         retiredAt = rs.getTimestamp("retired_at")?.toInstant(),
         fields = fields,
     )
+
+    /** The `source_names` array column; null when no source reports the row any more. */
+    private fun names(rs: ResultSet): List<String> =
+        (rs.getArray("source_names")?.array as Array<*>?)?.map { it.toString() }.orEmpty()
 
     private fun location(rs: ResultSet): GeoPoint? {
         val lat = rs.getObject("lat") as Double? ?: return null
