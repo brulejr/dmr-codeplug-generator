@@ -25,8 +25,50 @@ package io.brulejr.plugin
 import io.brulejr.pluginapi.Plugin
 import io.brulejr.pluginapi.PluginDescriptor
 import io.brulejr.pluginapi.PluginKind
+import io.brulejr.pluginapi.ir.CodeplugIR
+import io.brulejr.pluginapi.ir.PrivateContact
+import io.brulejr.pluginapi.parameter.ParameterSpec
+import io.brulejr.pluginapi.parameter.ParameterValues
+import io.brulejr.pluginapi.source.ContactFilter
+import io.brulejr.pluginapi.source.ContactSourcePlugin
+import io.brulejr.pluginapi.source.SourceBatch
+import io.brulejr.pluginapi.source.SourceContext
+import io.brulejr.pluginapi.source.SourcePlugin
+import io.brulejr.pluginapi.source.StoragePolicy
+import io.brulejr.pluginapi.target.ArtifactSink
+import io.brulejr.pluginapi.target.DeviceProfile
+import io.brulejr.pluginapi.target.TargetContext
+import io.brulejr.pluginapi.target.TargetPlugin
+import io.brulejr.pluginapi.target.WriteReport
+import io.brulejr.pluginapi.transform.TransformContext
+import io.brulejr.pluginapi.transform.TransformPlugin
 
-/** A plugin that does nothing, for registry tests. */
-class TestPlugin(id: String, kind: PluginKind = PluginKind.TARGET) : Plugin {
-    override val descriptor = PluginDescriptor(id, "1.0.0", kind, "Test $id", "A plugin for tests")
+/** A plugin of the given kind that does nothing, for registry tests. */
+fun TestPlugin(
+    id: String,
+    kind: PluginKind = PluginKind.TARGET,
+    parameters: List<ParameterSpec> = emptyList(),
+): Plugin {
+    val descriptor = PluginDescriptor(id, "1.0.0", kind, "Test $id", "A plugin for tests", parameters)
+    return when (kind) {
+        PluginKind.SOURCE -> object : SourcePlugin {
+            override val descriptor = descriptor
+            override val storagePolicy = StoragePolicy.PERSIST
+            override fun fetch(ctx: SourceContext) = SourceBatch()
+        }
+        PluginKind.CONTACT_SOURCE -> object : ContactSourcePlugin {
+            override val descriptor = descriptor
+            override fun stream(filter: ContactFilter) = emptySequence<PrivateContact>()
+        }
+        PluginKind.TRANSFORM -> object : TransformPlugin {
+            override val descriptor = descriptor
+            override fun apply(input: CodeplugIR, params: ParameterValues, ctx: TransformContext) = input
+        }
+        PluginKind.TARGET -> object : TargetPlugin {
+            override val descriptor = descriptor
+            override val deviceProfiles = listOf(DeviceProfile("generic", "Generic"))
+            override fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext) =
+                WriteReport(emptyList())
+        }
+    }
 }

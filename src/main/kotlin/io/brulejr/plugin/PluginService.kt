@@ -25,10 +25,15 @@ package io.brulejr.plugin
 import io.brulejr.pluginapi.Plugin
 import io.brulejr.pluginapi.PluginDescriptor
 import io.brulejr.pluginapi.PluginKind
+import io.brulejr.pluginapi.source.ContactSourcePlugin
+import io.brulejr.pluginapi.source.SourcePlugin
+import io.brulejr.pluginapi.target.TargetPlugin
+import io.brulejr.pluginapi.transform.TransformPlugin
 
 /**
- * The registry of loaded plugins. Fails at startup if two plugins share an id, since every
- * reference to a plugin (recipes, sources, settings) is by id.
+ * The registry of loaded plugins, and the one place parameter values are checked. Fails at
+ * startup if two plugins share an id, a plugin's kind does not match what it implements, or a
+ * parameter's default would not pass its own rules (ADR-0016, ADR-0018).
  */
 class PluginService(
     plugins: List<Plugin>,
@@ -37,13 +42,26 @@ class PluginService(
     private val plugins: List<Plugin> =
         plugins.sortedWith(compareBy({ it.descriptor.kind }, { it.descriptor.id }))
 
+    private val byId: Map<String, Plugin> = this.plugins.associateBy { it.descriptor.id }
+
     init {
         val duplicates = this.plugins.groupBy { it.descriptor.id }.filterValues { it.size > 1 }.keys
         check(duplicates.isEmpty()) { "more than one plugin has the id ${duplicates.sorted()}" }
+        this.plugins.forEach { checkKind(it); checkDefaults(it.descriptor) }
     }
 
     /** Every loaded plugin's descriptor, ordered by kind and then id. */
     fun descriptors(): List<PluginDescriptor> = plugins.map { it.descriptor }
+
+    fun descriptor(id: String): PluginDescriptor? = byId[id]?.descriptor
+
+    fun sources(): List<SourcePlugin> = plugins.filterIsInstance<SourcePlugin>()
+
+    fun contactSources(): List<ContactSourcePlugin> = plugins.filterIsInstance<ContactSourcePlugin>()
+
+    fun transforms(): List<TransformPlugin> = plugins.filterIsInstance<TransformPlugin>()
+
+    fun targets(): List<TargetPlugin> = plugins.filterIsInstance<TargetPlugin>()
 
     /** How many plugins of each kind are loaded, including kinds with none. */
     fun countsByKind(): Map<PluginKind, Int> =
@@ -53,5 +71,37 @@ class PluginService(
     fun missingRequired(): List<String> {
         val loaded = plugins.map { it.descriptor.id }.toSet()
         return datafill.required.filterNot { it in loaded }.distinct().sorted()
+    }
+
+    /**
+     * Reads parameter values, as text, against a plugin's specs (see [ParameterParser]).
+     *
+     * @throws NoSuchElementException if no plugin has that id
+     */
+    fun parseParameters(pluginId: String, raw: Map<String, String>): ParameterResult {
+        val descriptor = descriptor(pluginId) ?: throw NoSuchElementException("no plugin '$pluginId'")
+        return ParameterParser.parse(descriptor.parameters, raw)
+    }
+
+    private fun checkKind(plugin: Plugin) {
+        val implemented = buildList {
+            if (plugin is SourcePlugin) add(PluginKind.SOURCE)
+            if (plugin is ContactSourcePlugin) add(PluginKind.CONTACT_SOURCE)
+            if (plugin is TransformPlugin) add(PluginKind.TRANSFORM)
+            if (plugin is TargetPlugin) add(PluginKind.TARGET)
+        }
+        val descriptor = plugin.descriptor
+        check(implemented == listOf(descriptor.kind)) {
+            "plugin '${descriptor.id}' is declared ${descriptor.kind} but implements ${implemented.ifEmpty { "no plugin interface" }}"
+        }
+    }
+
+    private fun checkDefaults(descriptor: PluginDescriptor) {
+        descriptor.parameters.filter { it.default != null }.forEach { spec ->
+            val result = ParameterParser.parse(listOf(spec), mapOf(spec.key to spec.default!!))
+            check(result is ParameterResult.Valid) {
+                "plugin '${descriptor.id}': the default of '${spec.key}' is invalid: ${(result as ParameterResult.Invalid).errors.first().message}"
+            }
+        }
     }
 }

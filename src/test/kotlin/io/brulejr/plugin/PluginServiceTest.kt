@@ -22,17 +22,23 @@
 
 package io.brulejr.plugin
 
+import io.brulejr.pluginapi.Plugin
+import io.brulejr.pluginapi.PluginDescriptor
 import io.brulejr.pluginapi.PluginKind
+import io.brulejr.pluginapi.parameter.ParameterSpec
+import io.brulejr.pluginapi.parameter.ParameterType
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.maps.shouldContainExactly
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 
 class PluginServiceTest {
 
-    private fun service(vararg plugins: TestPlugin, required: List<String> = emptyList()) =
+    private fun service(vararg plugins: Plugin, required: List<String> = emptyList()) =
         PluginService(plugins.toList(), PluginDatafill(required))
 
     @Test
@@ -83,5 +89,48 @@ class PluginServiceTest {
             required = listOf("target-qdmr", "source-radioid", "source-csv-import", "source-radioid"),
         )
         service.missingRequired() shouldContainExactly listOf("source-csv-import", "source-radioid")
+    }
+
+    @Test
+    fun `refuses a plugin whose kind does not match what it implements`() {
+        val mislabelled = object : Plugin {
+            override val descriptor = PluginDescriptor("target-odd", "1.0.0", PluginKind.TARGET, "Odd", "Implements nothing")
+        }
+        shouldThrow<IllegalStateException> { service(mislabelled) }.message shouldContain "implements no plugin interface"
+    }
+
+    @Test
+    fun `refuses a parameter default that fails its own rules`() {
+        val plugin = TestPlugin(
+            "transform-bad",
+            PluginKind.TRANSFORM,
+            listOf(ParameterSpec("radiusKm", "Radius", ParameterType.Distance(100.0), default = "500")),
+        )
+        shouldThrow<IllegalStateException> { service(plugin) }.message shouldContain "default of 'radiusKm' is invalid: must be at most 100 km"
+    }
+
+    @Test
+    fun `lists plugins by interface`() {
+        val service = service(
+            TestPlugin("source-a", PluginKind.SOURCE),
+            TestPlugin("contacts-a", PluginKind.CONTACT_SOURCE),
+            TestPlugin("transform-a", PluginKind.TRANSFORM),
+            TestPlugin("target-a", PluginKind.TARGET),
+        )
+        service.sources().map { it.descriptor.id } shouldContainExactly listOf("source-a")
+        service.contactSources().map { it.descriptor.id } shouldContainExactly listOf("contacts-a")
+        service.transforms().map { it.descriptor.id } shouldContainExactly listOf("transform-a")
+        service.targets().map { it.descriptor.id } shouldContainExactly listOf("target-a")
+    }
+
+    @Test
+    fun `parses parameters against the named plugin`() {
+        val service = service(
+            TestPlugin("transform-a", PluginKind.TRANSFORM, listOf(ParameterSpec("count", "Count", ParameterType.Integer(min = 1)))),
+        )
+        service.parseParameters("transform-a", mapOf("count" to "3"))
+            .shouldBeInstanceOf<ParameterResult.Valid>().values.integer("count") shouldBe 3L
+        service.parseParameters("transform-a", mapOf("count" to "0")).shouldBeInstanceOf<ParameterResult.Invalid>()
+        shouldThrow<NoSuchElementException> { service.parseParameters("transform-missing", emptyMap()) }
     }
 }

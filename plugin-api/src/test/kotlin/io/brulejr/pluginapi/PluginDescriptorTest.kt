@@ -22,6 +22,8 @@
 
 package io.brulejr.pluginapi
 
+import io.brulejr.pluginapi.parameter.ParameterSpec
+import io.brulejr.pluginapi.parameter.ParameterType
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -31,8 +33,13 @@ import org.junit.jupiter.params.provider.ValueSource
 
 class PluginDescriptorTest {
 
-    private fun descriptor(id: String, version: String = "1.0.0", name: String = "Test") =
-        PluginDescriptor(id, version, PluginKind.TARGET, name, "A test plugin")
+    private fun descriptor(
+        id: String,
+        version: String = "1.0.0",
+        name: String = "Test",
+        kind: PluginKind = PluginKind.TARGET,
+        parameters: List<ParameterSpec> = emptyList(),
+    ) = PluginDescriptor(id, version, kind, name, "A test plugin", parameters)
 
     @ParameterizedTest
     @ValueSource(strings = ["target-qdmr", "source-csv-import", "transform-core", "x", "target-gd168"])
@@ -50,5 +57,19 @@ class PluginDescriptorTest {
     fun `requires a version and a name`() {
         shouldThrow<IllegalArgumentException> { descriptor("target-qdmr", version = " ") }
         shouldThrow<IllegalArgumentException> { descriptor("target-qdmr", name = "") }
+    }
+
+    @Test
+    fun `parameter keys are unique`() {
+        val spec = ParameterSpec("radiusKm", "Radius", ParameterType.Distance(500.0))
+        shouldThrow<IllegalArgumentException> { descriptor("transform-x", parameters = listOf(spec, spec)) }
+            .message shouldContain "duplicate parameter keys"
+    }
+
+    @Test
+    fun `only sources take uploads`() {
+        val upload = ParameterSpec("file", "File", ParameterType.Upload(listOf(".csv")))
+        descriptor("source-csv-import", kind = PluginKind.SOURCE, parameters = listOf(upload))
+        shouldThrow<IllegalArgumentException> { descriptor("target-x", parameters = listOf(upload)) }
     }
 }

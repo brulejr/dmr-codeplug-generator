@@ -240,9 +240,13 @@ interface TransformPlugin : Plugin {
 
 interface TargetPlugin : Plugin {
     val deviceProfiles: List<DeviceProfile>
-    fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink): WriteReport
+    fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink,
+              ctx: TargetContext): WriteReport   // ctx: params, device profile, report sink
 }
 ```
+
+Packages under `io.brulejr.pluginapi` (ADR-0018): `parameter`, `radio` (tones, positions,
+enums), `candidate`, `ir`, `source`, `transform`, `target`, `report`, plus `StableIds`.
 
 `SourceContext` carries the source's parameter values, the uploaded file (for
 imports), the last successful run's time, a `SourceHttp` client and a `warn(...)` sink.
@@ -255,7 +259,8 @@ Supporting types (ADR-0014):
   applying the User-Agent, back-off, `Retry-After` and redirect rules of §7, so no
   plugin can bypass them.
 - `ReportEntry`, `Severity` and `ReportSink`: one report format for transforms, targets
-  and the core (§5.7). `WriteReport` is a target's entries plus counts.
+  and the core (§5.7). `WriteReport` is a target's files and counts; its entries go
+  through the sink (ADR-0018).
 - `ArtifactSink`: `fun file(name: String): OutputStream`; the core zips the files.
 - `TransformContext`: the device profile, the report sink, and `candidate(id)`, which
   returns the candidate a channel came from (ADR-0011), so transforms can read city,
@@ -294,8 +299,8 @@ sealed interface ParameterType {
 }
 ```
 
-Values travel as `ParameterValues` (string map, parsed and validated against the specs
-by the `plugin` feature). Secrets such as API tokens are never parameters: they live in
+Values travel as text (a string map), and the `plugin` feature reads them against the
+specs into a typed `ParameterValues`, reporting every error at once (rules in ADR-0018). Secrets such as API tokens are never parameters: they live in
 the plugin's `*Datafill` from the environment (§8). The UI renders every plugin's form
 from its specs, with no per-plugin UI code.
 
@@ -556,7 +561,7 @@ checks by hand; the PR lists these under "Manual checks").
 | #   | Milestone                 | Status      |
 | --- | ------------------------- | ----------- |
 | 0   | Walking skeleton          | In progress (homelab login check pending) |
-| 1   | First end-to-end codeplug | Not started |
+| 1   | First end-to-end codeplug | In progress |
 | 2   | Streamed contacts         | Not started |
 | 3   | Online feeds              | Not started |
 | 4   | Recipes and transforms    | Not started |
@@ -578,7 +583,7 @@ sample `home` feature.
 
 | Step | Delivers                                                                                                                                                                                    | Exit criteria                                                                                                                                        |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1a   | `plugin-api`: descriptor, parameter schema, candidate set, IR, source/transform/target interfaces and supporting types (ADR-0011, ADR-0014); parameter validation in `plugin`             | [auto] unit tests for parameter parsing and validation                                                                                               |
+| 1a (done) | `plugin-api`: descriptor, parameter schema, candidate set, IR, source/transform/target interfaces and supporting types (ADR-0011, ADR-0014, ADR-0018); parameter validation in `plugin`; `GET /api/plugins/{id}` | [auto] unit tests for parameter parsing and validation                                                                                               |
 | 1b   | `catalog` pool tables and merge (§6), `ingest` with upload runs, `source-csv-import` plugin (§6.4), sources page with upload and run history, read-only pool browser                        | [auto] Testcontainers: re-import updates, doesn't duplicate; cross-source merge; private rows invisible to another user; [auto] CSV bad-row handling |
 | 1c   | `target-qdmr` writing qdmr 0.15.x extensible YAML; a generic qdmr device profile                                                                                                            | [auto] golden tests: digital and analog channels, zones, talkgroups, RX group lists; [manual] golden opens in qdmr 0.15.1 without errors             |
 | 1d   | minimal `recipe` (name, select by sources + country/region, target + profile) and `generation` (select, expand per ADR-0013, one zone, run async per §5.7, ZIP + report, download)          | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [auto] expansion rules of ADR-0013; [auto] refuses without callsign or DMR ID; [manual] that YAML opens in qdmr and writes to the DM-32UV |
@@ -662,3 +667,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D15 | How contacts reach qdmr radios                                    | call-sign DB JSON file in the ZIP for `dmrconf write-db`; research at M2 start         | 0015             |
 | D16 | Plugin registry behaviour; where shared build logic lives         | duplicate ids fail startup, required plugins drive health; included `build-logic/` build | 0016             |
 | D17 | How login modes, accounts and local login are built            | property-selected modes, startup guard, lazy OIDC discovery, 403 for non-operators   | 0017             |
+| D18 | Parameter value rules; plugin API details left open in §5.5      | text values, all errors at once, unknown keys refused, self-checking IR, `TargetContext` | 0018             |

@@ -23,9 +23,12 @@
 package io.brulejr.plugin
 
 import io.brulejr.pluginapi.PluginDescriptor
+import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
 
 @RestController
 @RequestMapping("/api/plugins")
@@ -33,4 +36,9 @@ class PluginController(private val pluginService: PluginService) {
 
     @GetMapping
     fun plugins(): List<PluginDescriptor> = pluginService.descriptors()
+
+    /** One plugin's descriptor, with its parameter specs; 404 if no plugin has the id. */
+    @GetMapping("/{id}")
+    fun plugin(@PathVariable id: String): PluginDescriptor =
+        pluginService.descriptor(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "no plugin '$id'")
 }

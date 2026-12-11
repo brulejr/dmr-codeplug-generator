@@ -23,7 +23,12 @@
 package io.brulejr.plugin
 
 import io.brulejr.TestcontainersConfiguration
+import io.brulejr.pluginapi.PluginKind
+import io.brulejr.pluginapi.parameter.ParameterOption
+import io.brulejr.pluginapi.parameter.ParameterSpec
+import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.security.TestLogins
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -31,12 +36,16 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import tools.jackson.databind.json.JsonMapper
 
 /** Step 0a: the application starts with no plugins and reports that. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration::class)
-class PluginIntegrationTest(@Autowired private val mockMvc: MockMvc) {
+class PluginIntegrationTest(
+    @Autowired private val mockMvc: MockMvc,
+    @Autowired private val jsonMapper: JsonMapper,
+) {
 
     @Test
     fun `info lists the loaded plugins, none yet`() {
@@ -62,5 +71,28 @@ class PluginIntegrationTest(@Autowired private val mockMvc: MockMvc) {
             status { isOk() }
             jsonPath("$.length()") { value(0) }
         }
+    }
+
+    @Test
+    fun `an unknown plugin id gets 404`() {
+        mockMvc.get("/api/plugins/target-nothing") { with(TestLogins.operator()) }.andExpect {
+            status { isNotFound() }
+        }
+    }
+
+    @Test
+    fun `descriptors serialize with each parameter's kind`() {
+        val descriptor = TestPlugin(
+            "transform-area",
+            PluginKind.TRANSFORM,
+            listOf(
+                ParameterSpec("centre", "Centre", ParameterType.GeoPoint, required = true),
+                ParameterSpec("network", "Network", ParameterType.Choice(listOf(ParameterOption("BM", "BrandMeister")))),
+            ),
+        ).descriptor
+        val json = jsonMapper.writeValueAsString(descriptor)
+        json shouldContain "\"kind\":\"geoPoint\""
+        json shouldContain "\"kind\":\"choice\""
+        json shouldContain "\"options\":[{\"value\":\"BM\",\"label\":\"BrandMeister\"}]"
     }
 }
