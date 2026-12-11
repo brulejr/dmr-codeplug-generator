@@ -1,0 +1,15 @@
+info:
+  name: List Plugins
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{dmr_codeplug_generator_url}}/api/plugins"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

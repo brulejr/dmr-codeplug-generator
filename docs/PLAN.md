@@ -567,7 +567,7 @@ sample `home` feature.
 
 | Step | Delivers                                                                                                                                                                                                  | Exit criteria                                                                                                                                                                                                                                                                                                              |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0a (done) | Gradle multi-module: `build-logic` conventions, `plugin-api` and an empty `plugins/` included by `settings.gradle.kts`; `plugin` feature collecting plugins (none yet) with health, info, `dmr.plugin.required` and `/api/plugins` (ADR-0016) | [auto] build green; [auto] context loads with zero plugins and `/actuator/info` lists them                                                                                                                                                                                                                                 |
+| 0a (done) | Gradle multi-module: `build-logic` conventions, `plugin-api` and an empty `plugins/` included by `settings.gradle.kts`; `plugin` feature collecting plugins (none yet) with health, info, `dmr.plugin.required` and `/api/plugins` (ADR-0016); Bruno collection | [auto] build green; [auto] context loads with zero plugins and `/actuator/info` lists them                                                                                                                                                                                                                                 |
 | 0b   | `account` feature and `security` package: OIDC client (prod), `local-login` form login (dev/local), account provisioning on first login, group-to-role mapping, profile page; `web` layout; remove `home` | [auto] anonymous request redirected to login; [auto] OIDC user with operator group gets an account row, without it gets 403; [auto] admin group gives `ROLE_ADMIN`; [auto] `local-login` with `prod` fails startup; [manual] `docker compose` local stack: log in, health green; [manual] homelab: log in through Authelia |
 
 ### M1 First end-to-end codeplug
@@ -612,6 +612,9 @@ coding.
 - New design choices have an ADR; this plan reflects what was built (status column,
   step rows, any changed section).
 - The PR description lists the [manual] checks for the owner.
+- Every REST and actuator endpoint added or changed in the step has a request in the
+  Bruno collection (`bruno/dmr-codeplug-generator/`), in Bruno's YAML format, using
+  the environment variable `dmr_codeplug_generator_url`.
 
 ### 12.3 Owner actions outside the code
 
