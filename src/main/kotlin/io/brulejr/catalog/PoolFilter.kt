@@ -29,6 +29,7 @@ data class PoolFilter(
     val country: String? = null,
     val network: String? = null,
     val includeRetired: Boolean = false,
+    val includeHidden: Boolean = false,
 ) {
     /** The same filter with blanks as nulls and codes in upper case. */
     fun normalized() = copy(

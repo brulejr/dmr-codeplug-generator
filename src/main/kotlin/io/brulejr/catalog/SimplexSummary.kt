@@ -33,6 +33,9 @@ data class SimplexSummary(
     val owned: Boolean,
     val retired: Boolean,
     val sources: Int,
+    val edited: Boolean = false,
+    val hidden: Boolean = false,
+    val manual: Boolean = false,
 ) {
     val mhz: String get() = formatMhz(freqHz)
 }

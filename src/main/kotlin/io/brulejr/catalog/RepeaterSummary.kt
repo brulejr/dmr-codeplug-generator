@@ -38,6 +38,9 @@ data class RepeaterSummary(
     val owned: Boolean,
     val retired: Boolean,
     val sources: Int,
+    val edited: Boolean = false,
+    val hidden: Boolean = false,
+    val manual: Boolean = false,
 ) {
     val rxMhz: String get() = formatMhz(rxHz)
     val txMhz: String get() = formatMhz(txHz)

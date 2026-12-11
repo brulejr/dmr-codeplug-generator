@@ -1,0 +1,25 @@
+info:
+  name: Set Talkgroup Plan
+  type: http
+  seq: 8
+
+http:
+  method: PUT
+  url: "{{dmr_codeplug_generator_url}}/api/pool/repeaters/{{repeater_id}}/plan"
+  body:
+    type: json
+    data: |-
+      [
+        { "timeslot": 1, "network": "BrandMeister", "number": 91, "name": "Worldwide" },
+        { "timeslot": 2, "network": "BrandMeister", "number": 9, "name": "Local" }
+      ]
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

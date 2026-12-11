@@ -1,0 +1,26 @@
+info:
+  name: Add Simplex Channel
+  type: http
+  seq: 13
+
+http:
+  method: POST
+  url: "{{dmr_codeplug_generator_url}}/api/pool/simplex"
+  body:
+    type: json
+    data: |-
+      {
+        "mhz": "146.52",
+        "mode": "FM",
+        "name": "Sample Calling"
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

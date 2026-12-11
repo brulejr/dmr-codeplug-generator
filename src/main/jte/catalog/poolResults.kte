@@ -23,6 +23,7 @@
 @import io.brulejr.catalog.PoolPage
 @import io.brulejr.catalog.RepeaterSummary
 @import io.brulejr.catalog.SimplexSummary
+@import io.brulejr.catalog.toneLabel
 @param filter: PoolFilter
 @param repeaters: PoolPage<RepeaterSummary>
 @param simplex: PoolPage<SimplexSummary>
@@ -42,7 +43,10 @@
                         <tr class="${if (r.retired) "retired" else ""}">
                             <td class="text-nowrap">
                                 <a class="fw-semibold text-decoration-none" href="/pool/repeaters/${r.id}">@if(r.callsign != null)${r.callsign}@else<span class="text-body-secondary fw-normal fst-italic">none</span>@endif</a>
-                                @if(r.owned)<span class="badge text-bg-light border ms-1">mine</span>@endif
+                                @if(r.manual)<span class="badge text-bg-light border ms-1">added</span>
+                                @elseif(r.owned)<span class="badge text-bg-light border ms-1">mine</span>@endif
+                                @if(r.edited)<span class="badge text-bg-warning ms-1">edited</span>@endif
+                                @if(r.hidden)<span class="badge text-bg-secondary ms-1">hidden</span>@endif
                             </td>
                             <td>${r.name}</td>
                             <td class="freq">${r.rxMhz}</td>
@@ -51,7 +55,7 @@
                             <td>${r.colorCode?.toString() ?: ""}</td>
                             <td>${listOfNotNull(r.city, r.region, r.country).joinToString(", ")}</td>
                             <td>${r.network ?: ""}</td>
-                            <td>@if(r.retired)<span class="badge text-bg-secondary">retired</span>@else${r.sources}@endif</td>
+                            <td>@if(r.retired)<span class="badge text-bg-secondary">retired</span>@elseif(r.manual)—@else${r.sources}@endif</td>
                         </tr>
                     @endfor
                     </tbody>
@@ -75,13 +79,18 @@
                         <tbody>
                         @for(s in simplex.rows)
                             <tr class="${if (s.retired) "retired" else ""}">
-                                <td>${s.name}@if(s.owned)<span class="badge text-bg-light border ms-1">mine</span>@endif</td>
+                                <td class="text-nowrap"><a class="fw-semibold text-decoration-none" href="/pool/simplex/${s.id}">${s.name}</a>
+                                    @if(s.manual)<span class="badge text-bg-light border ms-1">added</span>
+                                    @elseif(s.owned)<span class="badge text-bg-light border ms-1">mine</span>@endif
+                                    @if(s.edited)<span class="badge text-bg-warning ms-1">edited</span>@endif
+                                    @if(s.hidden)<span class="badge text-bg-secondary ms-1">hidden</span>@endif
+                                </td>
                                 <td class="freq">${s.mhz}</td>
                                 <td>${s.mode}</td>
                                 <td>${s.colorCode?.toString() ?: ""}</td>
-                                <td>${s.txTone ?: ""}</td>
-                                <td>${s.rxTone ?: ""}</td>
-                                <td>@if(s.retired)<span class="badge text-bg-secondary">retired</span>@else${s.sources}@endif</td>
+                                <td>${toneLabel(s.txTone) ?: ""}</td>
+                                <td>${toneLabel(s.rxTone) ?: ""}</td>
+                                <td>@if(s.retired)<span class="badge text-bg-secondary">retired</span>@elseif(s.manual)—@else${s.sources}@endif</td>
                             </tr>
                         @endfor
                         </tbody>

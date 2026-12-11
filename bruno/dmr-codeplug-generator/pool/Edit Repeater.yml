@@ -1,0 +1,26 @@
+info:
+  name: Edit Repeater
+  type: http
+  seq: 5
+
+http:
+  method: PATCH
+  url: "{{dmr_codeplug_generator_url}}/api/pool/repeaters/{{repeater_id}}"
+  body:
+    type: json
+    data: |-
+      {
+        "callsign": "N0CALL",
+        "city": "Sampleton",
+        "txTone": null
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

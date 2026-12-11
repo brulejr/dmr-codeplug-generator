@@ -1,0 +1,65 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.catalog.EditRow
+@param rows: List<EditRow>
+@param manual: Boolean
+@param undoPath: String
+@param target: String
+
+<%-- The fields of an edit form. Each sends the value it showed (shown.*) so only changed fields are saved. --%>
+@for(row in rows)
+    !{val id = "f-" + row.field}
+    <div class="row g-2 mb-2">
+        <label class="col-sm-4 col-form-label" for="${id}">${row.label}</label>
+        <div class="col-sm-8">
+            <div class="input-group">
+                @if(row.field == "status")
+                    <select id="${id}" name="f.${row.field}" class="form-select ${if (row.error != null) "is-invalid" else ""}">
+                        @for(s in listOf("ON_AIR", "OFF_AIR", "TESTING", "UNKNOWN"))
+                            <option value="${s}" selected="${s == row.value}">${s.lowercase().replace('_', ' ')}</option>
+                        @endfor
+                    </select>
+                @else
+                    <input id="${id}" name="f.${row.field}" value="${row.value}"
+                           class="form-control ${if (row.error != null) "is-invalid" else ""}"
+                           type="${row.inputType}" min="${row.min}" max="${row.max}" maxlength="${row.maxLength}"
+                           inputmode="${row.inputMode}" placeholder="${row.placeholder}">
+                @endif
+                @if(row.edited && !manual)
+                    <button type="button" class="btn btn-outline-secondary" title="Undo: back to the sources' value"
+                            aria-label="Undo ${row.label}"
+                            hx-post="${undoPath}?field=${row.field}" hx-target="${target}" hx-swap="outerHTML">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                    </button>
+                @endif
+            </div>
+            <input type="hidden" name="shown.${row.field}" value="${row.shown}">
+            @if(row.error != null)
+                <div class="invalid-feedback d-block">${row.label} ${row.error}</div>
+            @endif
+            @if(row.edited && !manual)
+                <div class="form-text"><span class="badge text-bg-warning">edited</span>
+                    Sources: ${row.merged ?: "no value"}</div>
+            @endif
+        </div>
+    </div>
+@endfor

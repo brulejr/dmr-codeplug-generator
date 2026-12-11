@@ -1,0 +1,25 @@
+info:
+  name: Edit Simplex Channel
+  type: http
+  seq: 12
+
+http:
+  method: PATCH
+  url: "{{dmr_codeplug_generator_url}}/api/pool/simplex/{{simplex_id}}"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Calling",
+        "txTone": "100.0"
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

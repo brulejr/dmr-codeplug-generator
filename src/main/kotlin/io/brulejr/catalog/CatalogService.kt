@@ -33,6 +33,7 @@ import java.time.Instant
  */
 class CatalogService(
     private val repository: CatalogRepository,
+    private val edits: PoolEditRepository,
     private val datafill: CatalogDatafill,
     private val clock: Clock,
 ) {
@@ -126,14 +127,38 @@ class CatalogService(
     fun simplex(viewerId: Long, filter: PoolFilter): PoolPage<SimplexSummary> =
         repository.simplex(viewerId, filter.normalized(), datafill.pageSize)
 
-    /** A repeater the viewer may see, with its records, plans and conflicts; null otherwise. */
+    /**
+     * A repeater the viewer may see, with their edits laid over it (ADR-0022), its records,
+     * plans and conflicts; null otherwise.
+     */
     fun repeater(viewerId: Long, id: Long): RepeaterDetail? {
         val row = repository.repeater(viewerId, id) ?: return null
         val provenance = repository.repeaterProvenance(id)
+        val edit = edits.repeaterEdit(viewerId, id) ?: PoolEdit()
+        val plans = repository.plans(id)
         return row.copy(
+            fields = row.merged.withEdits(edit.fields),
+            edits = edit.fields,
+            hidden = edit.hidden,
+            planEdited = edit.planEdited,
             provenance = provenance,
-            plans = repository.plans(id),
+            plans = plans,
+            plan = if (edit.planEdited) edits.plan(viewerId, id) else sourcePlan(plans),
             conflicts = conflicts(provenance, RepeaterFields.COMPARED),
+        )
+    }
+
+    /** A simplex channel the viewer may see, with their edits laid over it; null otherwise. */
+    fun simplexChannel(viewerId: Long, id: Long): SimplexDetail? {
+        val row = repository.simplexChannel(viewerId, id) ?: return null
+        val provenance = repository.simplexProvenance(id)
+        val edit = edits.simplexEdit(viewerId, id) ?: PoolEdit()
+        return row.copy(
+            fields = row.merged.withEdits(edit.fields),
+            edits = edit.fields,
+            hidden = edit.hidden,
+            provenance = provenance,
+            conflicts = conflicts(provenance, SimplexFields.COMPARED),
         )
     }
 
@@ -155,6 +180,12 @@ class CatalogService(
             (c.callsign != null && f.callsign != null && c.callsign.equals(f.callsign, ignoreCase = true)) ||
                 (here != null && c.location != null && here.distanceKmTo(c.location) <= datafill.matchRadiusKm)
         }?.id
+    }
+
+    /** The plan of the highest-priority source that gives one: a plan is always one source's (ADR-0012). */
+    private fun sourcePlan(plans: List<PlanEntry>): List<PlanEntry> {
+        val first = plans.firstOrNull() ?: return emptyList()
+        return plans.filter { it.sourceName == first.sourceName && it.priority == first.priority }
     }
 
     private fun recomputeRepeater(id: Long, now: Instant): List<FieldConflict> {

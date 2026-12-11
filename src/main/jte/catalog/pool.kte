@@ -33,8 +33,12 @@
     <div class="page-header">
         <div>
             <h1>Pool</h1>
-            <p class="lead-text">Every repeater and simplex channel you can put in a codeplug: shared ones, and those
-                from your own sources.</p>
+            <p class="lead-text">Every repeater and simplex channel you can put in a codeplug: shared ones, those
+                from your own sources, and those you added. Open one to edit it.</p>
+        </div>
+        <div class="actions">
+            <a href="/pool/repeaters/new" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add repeater</a>
+            <a href="/pool/simplex/new" class="btn btn-outline-primary"><i class="bi bi-plus-lg me-1"></i>Add simplex</a>
         </div>
     </div>
     <div class="card mb-4">
@@ -60,6 +64,10 @@
                 <div class="form-check ms-1">
                     <input id="include-retired" class="form-check-input" type="checkbox" name="includeRetired" value="true" checked="${filter.includeRetired}">
                     <label for="include-retired" class="form-check-label">Retired too</label>
+                </div>
+                <div class="form-check ms-1">
+                    <input id="include-hidden" class="form-check-input" type="checkbox" name="includeHidden" value="true" checked="${filter.includeHidden}">
+                    <label for="include-hidden" class="form-check-label">Hidden too</label>
                 </div>
                 <noscript><button type="submit" class="btn btn-primary">Filter</button></noscript>
             </form>
