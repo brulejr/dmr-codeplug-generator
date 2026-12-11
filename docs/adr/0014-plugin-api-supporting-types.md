@@ -47,3 +47,8 @@ library, and it was unclear what plugins themselves may depend on.
 - **Random or sequential ids:** every generation would renumber everything.
 - **A YAML library (Jackson YAML, SnakeYAML) in `target-qdmr`:** less code, but output
   formatting can change on a library upgrade and break goldens.
+
+## Amendments
+- 2026-12-11: targets also get a `TargetContext` (parameters, device profile, report sink),
+  and `WriteReport` holds only file names and counts; entries go through the sink
+  (ADR-0018).

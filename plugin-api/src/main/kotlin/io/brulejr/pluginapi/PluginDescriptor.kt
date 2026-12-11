@@ -22,10 +22,14 @@
 
 package io.brulejr.pluginapi
 
+import io.brulejr.pluginapi.parameter.ParameterSpec
+import io.brulejr.pluginapi.parameter.ParameterType
+
 /**
- * What a plugin is and does. Step 1a adds its parameter specs and source terms.
+ * What a plugin is and does, and the parameters it takes (PLAN.md §5.5).
  *
  * @property id the plugin's module name, e.g. `target-qdmr`: lower case words joined by hyphens
+ * @property terms a source's terms of use and required attribution
  */
 data class PluginDescriptor(
     val id: String,
@@ -33,11 +37,18 @@ data class PluginDescriptor(
     val kind: PluginKind,
     val name: String,
     val description: String,
+    val parameters: List<ParameterSpec> = emptyList(),
+    val terms: SourceTerms? = null,
 ) {
     init {
         require(ID_PATTERN.matches(id)) { "plugin id '$id' must match $ID_REGEX" }
         require(version.isNotBlank()) { "plugin '$id' needs a version" }
         require(name.isNotBlank()) { "plugin '$id' needs a name" }
+        val duplicates = parameters.groupBy { it.key }.filterValues { it.size > 1 }.keys
+        require(duplicates.isEmpty()) { "plugin '$id' has duplicate parameter keys $duplicates" }
+        require(kind == PluginKind.SOURCE || parameters.none { it.type is ParameterType.Upload }) {
+            "plugin '$id': only source plugins take uploads"
+        }
     }
 
     companion object {
