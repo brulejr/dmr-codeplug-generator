@@ -18,6 +18,8 @@ spring:
     password: ${POSTGRES_APP_PASSWORD}
 
 server:
+  # 6480 everywhere (development, containers, Traefik's backend): 8080 is too crowded.
+  port: 6480
   # Traefik terminates TLS in production; this makes redirects use https and the public
   # host name. Harmless without a proxy.
   forward-headers-strategy: framework

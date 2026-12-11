@@ -5,11 +5,11 @@
 #   ./gradlew bootJar
 #   docker compose -f docker/prod/compose.prod.yaml --env-file <env file> up -d --build
 #
-# The application has no login of its own: Traefik sends every request through Authelia
-# first. It is published on loopback only (APP_BIND_IP) and reached by Traefik over the
-# shared Docker network (DOCKER_NETWORK, default homelab, which must already exist) as
-# http://dmr-codeplug-generator:8080, so its port cannot skip Authelia. PostgreSQL stays on the
-# stack's own network.
+# The application does its own login, as an OIDC client of Authelia (ADR-0005), so its
+# Traefik route has no forward-auth middleware. It is published on loopback only
+# (APP_BIND_IP) and reached by Traefik over the shared Docker network (DOCKER_NETWORK,
+# default homelab, which must already exist) as http://dmr-codeplug-generator:6480.
+# PostgreSQL stays on the stack's own network.
 name: dmr-codeplug-generator
 
 services:
@@ -18,7 +18,7 @@ services:
       context: ../..
       dockerfile: docker/Dockerfile
     image: dmr-codeplug-generator:${APP_VERSION:-latest}
-    # The name Traefik's route reaches it by: backend_url http://dmr-codeplug-generator:8080.
+    # The name Traefik's route reaches it by: backend_url http://dmr-codeplug-generator:6480.
     container_name: ${APP_CONTAINER_NAME:-dmr-codeplug-generator}
     depends_on:
       postgres:
@@ -37,7 +37,7 @@ services:
       DMR_ACCOUNT_OPERATOR_GROUP: ${DMR_ACCOUNT_OPERATOR_GROUP:-dmr-operators}
       DMR_ACCOUNT_ADMIN_GROUP: ${DMR_ACCOUNT_ADMIN_GROUP:-dmr-admins}
     ports:
-      - "${APP_BIND_IP:-127.0.0.1}:${APP_PORT:-8080}:8080"
+      - "${APP_BIND_IP:-127.0.0.1}:${APP_PORT:-6480}:6480"
     networks:
       - default
       - edge

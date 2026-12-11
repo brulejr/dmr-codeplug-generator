@@ -33,7 +33,7 @@ services:
       LOCAL_OPERATOR_PASSWORD: ${LOCAL_OPERATOR_PASSWORD:?run scripts/bootstrap.sh first}
       LOCAL_ADMIN_PASSWORD: ${LOCAL_ADMIN_PASSWORD:?run scripts/bootstrap.sh first}
     ports:
-      - "127.0.0.1:${APP_PORT:-8080}:8080"
+      - "127.0.0.1:${APP_PORT:-6480}:6480"
     restart: unless-stopped
 
   postgres:

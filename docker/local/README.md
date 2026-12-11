@@ -9,7 +9,7 @@ workstation gets without Traefik and Authelia.
 docker compose -f docker/local/compose.local.yaml --env-file .env up -d --build
 ```
 
-The application is on http://localhost:8080 (`APP_PORT` in `.env` to change it).
+The application is on http://localhost:6480 (`APP_PORT` in `.env` to change it).
 
 It runs with the `local-login` profile: log in with the form as `operator` or `admin`,
 with the passwords `LOCAL_OPERATOR_PASSWORD` and `LOCAL_ADMIN_PASSWORD` from `.env`

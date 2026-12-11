@@ -15,7 +15,7 @@ architecture decisions live in [`docs/`](docs/PLAN.md).
 ```bash
 ./scripts/bootstrap.sh          # once: database settings and passwords into .env
 docker compose up -d            # PostgreSQL, from docker/dev
-./gradlew bootRun               # the application, on http://localhost:8080 (dev profile)
+./gradlew bootRun               # the application, on http://localhost:6480 (dev profile)
 ./gradlew test                  # unit + Testcontainers integration tests
 ```
 
@@ -28,7 +28,7 @@ through Authelia over OIDC (see [`docker/prod/README.md`](docker/prod/README.md)
 
 A [Bruno](https://www.usebruno.com/) collection lives in
 [`bruno/dmr-codeplug-generator/`](bruno/dmr-codeplug-generator). Open that folder in
-Bruno and pick the `LOCAL` environment (`http://localhost:8080`). Requests log in with
+Bruno and pick the `LOCAL` environment (`http://localhost:6480`). Requests log in with
 HTTP Basic as `operator`, using the password `scripts/bootstrap.sh` copies into the
 collection's own `.env`. It has a request for
 every REST and actuator endpoint; each step that adds or changes one updates it.

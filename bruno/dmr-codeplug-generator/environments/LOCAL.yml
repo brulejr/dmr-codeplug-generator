@@ -1,7 +1,7 @@
 name: LOCAL
 variables:
   - name: dmr_codeplug_generator_url
-    value: http://localhost:8080
+    value: http://localhost:6480
   - name: operator_username
     value: operator
   - name: operator_password
