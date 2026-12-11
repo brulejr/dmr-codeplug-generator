@@ -26,6 +26,7 @@ spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-te
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 postgresql = { module = "org.postgresql:postgresql" }
 jackson-kotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect" }
 jte-spring-boot-starter = { module = "gg.jte:jte-spring-boot-starter-4", version.ref = "jte" }
 jte-kotlin = { module = "gg.jte:jte-kotlin", version.ref = "jte" }

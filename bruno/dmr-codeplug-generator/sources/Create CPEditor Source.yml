@@ -1,0 +1,30 @@
+info:
+  name: Create CPEditor Source
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{dmr_codeplug_generator_url}}/api/sources"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "My codeplug",
+        "pluginId": "source-cpeditor-import",
+        "priority": 0,
+        "params": {
+          "network": "BrandMeister",
+          "skipZones": "Testing"
+        }
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

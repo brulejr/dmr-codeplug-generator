@@ -69,7 +69,7 @@ class CatalogIntegrationTest(
         accountService.recordLogin(LoginIdentity("test", UUID.randomUUID().toString(), "tester", null, admin = false)).id!!
 
     private fun source(owner: Long?, priority: Int = 0): Long =
-        ingestRepository.insertSource("source-csv-import", "Source ${UUID.randomUUID()}", owner, priority, Instant.now())
+        ingestRepository.insertSource("source-csv-import", "Source ${UUID.randomUUID()}", owner, priority, emptyMap(), Instant.now())
 
     private fun merge(sourceId: Long, owner: Long?, batch: SourceBatch, snapshot: Boolean = true): MergeResult {
         val runId = ingestRepository.insertRun(sourceId, if (snapshot) RunTrigger.UPLOAD else RunTrigger.MANUAL, null, null, Instant.now())

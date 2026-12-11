@@ -1,7 +1,11 @@
 # Plugins
 
-One Gradle subproject per plugin (ADR-0001, PLAN.md §5.4). The first is
-`source-csv-import` (PLAN.md §6.4), a small example of the layout below.
+One Gradle subproject per plugin (ADR-0001, PLAN.md §5.4):
+
+- `source-csv-import`: the documented CSV format (PLAN.md §6.4), a small example of the
+  layout below.
+- `source-cpeditor-import`: CPEditor's own files for Radioddity radios, the JSON codeplug
+  and the CSV channel export, grouped into repeaters with talkgroup plans (ADR-0021).
 
 To add one, `plugins/<id>/`:
 

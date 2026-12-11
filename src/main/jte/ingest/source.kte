@@ -21,6 +21,7 @@
 --%>
 @import io.brulejr.ingest.Source
 @import io.brulejr.ingest.SourceRun
+@import io.brulejr.pluginapi.parameter.ParameterSpec
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param source: Source
@@ -29,6 +30,11 @@
 @param runs: List<SourceRun>
 @param maxUploadMb: Long
 @param error: String?
+@param settingSpecs: List<ParameterSpec>
+@param settingErrors: Map<String, String>
+@param uploadLabel: String
+@param uploadAccept: String
+@param uploadHelp: String
 
 @template.layout(title = source.name, active = "sources", page = page, content = @`
     <div class="page-header">
@@ -48,24 +54,29 @@
         @endif
     </div>
     <div class="row g-4">
-        @if(canChange)
-            <div class="col-xl-5">
+        <div class="col-xl-5">
+            @if(settingSpecs.isNotEmpty())
+                @template.ingest.settings(page = page, source = source, canChange = canChange, settingSpecs = settingSpecs,
+                    settingValues = source.params, settingErrors = settingErrors)
+            @endif
+            @if(canChange)
                 <div class="card">
                     <div class="card-header"><i class="bi bi-upload"></i>Upload</div>
                     <div class="card-body">
                         <form method="post" action="/sources/${source.id}/uploads" enctype="multipart/form-data"
                               hx-post="/sources/${source.id}/uploads" hx-target="#runs" hx-swap="outerHTML">
                             <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
-                            <label for="upload-file" class="form-label fw-semibold">File</label>
+                            <label for="upload-file" class="form-label fw-semibold">${uploadLabel}</label>
                             <div class="input-group">
-                                <input id="upload-file" type="file" name="file" accept=".csv,text/csv" required class="form-control">
+                                <input id="upload-file" type="file" name="file" accept="${uploadAccept}" required class="form-control">
                                 <button type="submit" class="btn btn-primary">
                                     <span class="htmx-indicator spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Import</button>
                             </div>
-                            <div class="form-text">UTF-8 CSV with a header row, up to ${maxUploadMb} MB. Each upload replaces
+                            <div class="form-text">${uploadHelp}; up to ${maxUploadMb} MB. Each upload replaces
                                 what this source reported before: a repeater missing from the new file is retired once no
                                 source reports it.</div>
                         </form>
+                        @if(source.pluginId == "source-csv-import")
                         <details class="mt-3 small">
                             <summary class="text-body-secondary">Columns</summary>
                             <p class="mt-2 mb-0">
@@ -75,11 +86,12 @@
                                 <code>city</code>, <code>region</code>, <code>country</code>, <code>network</code>,
                                 <code>talkgroups</code> and <code>key</code> are optional.</p>
                         </details>
+                        @endif
                     </div>
                 </div>
-            </div>
-        @endif
-        <div class="${if (canChange) "col-xl-7" else "col-12"}">
+            @endif
+        </div>
+        <div class="col-xl-7">
             <div class="card">
                 <div class="card-header"><i class="bi bi-clock-history"></i>Runs</div>
                 @template.ingest.runs(runs = runs, error = error)

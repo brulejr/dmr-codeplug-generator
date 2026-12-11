@@ -22,9 +22,15 @@
 
 package io.brulejr.ingest
 
-/** A new source, as the form or the API sends it. */
+/**
+ * A new source, as the form or the API sends it.
+ *
+ * @property params the plugin's settings by parameter key, as text (ADR-0018); the file a run
+ *   imports is uploaded with each run, not set here
+ */
 data class SourceForm(
     val name: String? = null,
     val pluginId: String? = null,
     val priority: Int? = 0,
+    val params: Map<String, String> = emptyMap(),
 )

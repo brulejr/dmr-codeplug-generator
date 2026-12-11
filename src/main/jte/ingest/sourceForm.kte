@@ -21,11 +21,13 @@
 --%>
 @import io.brulejr.ingest.SourceForm
 @import io.brulejr.pluginapi.PluginDescriptor
+@import io.brulejr.pluginapi.parameter.ParameterSpec
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param plugins: List<PluginDescriptor>
 @param form: SourceForm
 @param errors: Map<String, String>
+@param paramSpecs: List<ParameterSpec>
 
 <form id="source-form" method="post" action="/sources" hx-post="/sources" hx-target="#source-form" hx-swap="outerHTML">
     <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
@@ -37,7 +39,9 @@
     </div>
     <div class="mb-3">
         <label for="source-kind" class="form-label fw-semibold">Kind</label>
-        <select id="source-kind" name="pluginId" class="form-select ${if (errors["pluginId"] != null) "is-invalid" else ""}">
+        <select id="source-kind" name="pluginId" class="form-select ${if (errors["pluginId"] != null) "is-invalid" else ""}"
+                hx-get="/sources/parameter-fields" hx-include="this" hx-trigger="change"
+                hx-target="#source-params" hx-swap="outerHTML">
             @for(plugin in plugins)
                 <option value="${plugin.id}" selected="${plugin.id == form.pluginId}">${plugin.name}</option>
             @endfor
@@ -51,5 +55,6 @@
         @if(errors["priority"] != null)<div class="invalid-feedback">Priority ${errors["priority"]}</div>@endif
         <div class="form-text">When sources disagree about a repeater, the higher priority wins.</div>
     </div>
+    @template.ingest.sourceParams(paramSpecs = paramSpecs, paramValues = form.params, errors = errors)
     <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Create</button>
 </form>
