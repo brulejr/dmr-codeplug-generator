@@ -1,12 +1,14 @@
 # ADR-0022: Pool editing as each user's own layer over the merged pool
 
-- Status: proposed
+- Status: accepted (2026-12-11)
 - Date: 2026-12-11
 
 ## Context
+
 Step 1e is workflow step 2 (PLAN.md §2): the user fixes up what the sources brought in
 before building a codeplug. Imports leave gaps: CPEditor codeplugs carry no callsigns or
 positions (ADR-0021), and sources disagree. The plan fixes the outline:
+
 - edits are the user's own and survive re-imports;
 - edited and source values are shown side by side, with undo per field;
 - a user can add a record by hand, or hide one from their pool.
@@ -20,25 +22,27 @@ written into the row: the next import would overwrite it, and on a shared row ev
 would see it.
 
 ## Decision
-1. **Edits are kept apart from the merged values,** one record per user and pool row:
-   - `repeater_edit (account_id, repeater_id, fields, hidden, plan_edited)`
-   - `simplex_edit (account_id, simplex_channel_id, fields, hidden)`
 
-   `fields` maps a field name to its edited value, as text. A JSON `null` means the user
-   cleared the field: an edit to "no value" differs from no edit. Imports never touch these
-   tables, so edits survive re-imports. They are deleted with their user or their pool row.
+1. **Edits are kept apart from the merged values,** one record per user and pool row:
+    - `repeater_edit (account_id, repeater_id, fields, hidden, plan_edited)`
+    - `simplex_edit (account_id, simplex_channel_id, fields, hidden)`
+
+    `fields` maps a field name to its edited value, as text. A JSON `null` means the user
+    cleared the field: an edit to "no value" differs from no edit. Imports never touch these
+    tables, so edits survive re-imports. They are deleted with their user or their pool row.
+
 2. **What a user sees is the merged row with their edits laid over it.**
-   - In the pool lists and counts this is done in SQL: the row is joined to the viewer's edit,
-     and each field is the edited value when the edit has that key.
-   - On the detail pages it is done in Kotlin, which also shows the merged value beside each
-     edit.
-   - Codeplug generation (step 1g) reads the same overlaid values as the pool lists.
+    - In the pool lists and counts this is done in SQL: the row is joined to the viewer's edit,
+      and each field is the edited value when the edit has that key.
+    - On the detail pages it is done in Kotlin, which also shows the merged value beside each
+      edit.
+    - Codeplug generation (step 1g) reads the same overlaid values as the pool lists.
 3. **Editable fields.**
-   - Repeaters: callsign, name, color code, tones, position, city, region, country, network
-     and status.
-   - Simplex channels: name, color code and tones.
-   - Frequencies and mode identify a record across sources and imports, so they cannot be
-     edited. A record with a wrong frequency is hidden, and a correct one added by hand.
+    - Repeaters: callsign, name, color code, tones, position, city, region, country, network
+      and status.
+    - Simplex channels: name, color code and tones.
+    - Frequencies and mode identify a record across sources and imports, so they cannot be
+      edited. A record with a wrong frequency is hidden, and a correct one added by hand.
 4. **Saving a form changes only the fields the user changed.** The form also sends the values
    it showed. A field whose submitted value equals the value shown is left alone. A changed
    field becomes an edit, unless it now equals the merged value, in which case its edit is
@@ -56,15 +60,15 @@ would see it.
    the user shows them again. A "Hidden too" filter lists them.
 8. **Records added by hand** are rows private to their user, marked `manual`. Their values are
    stored in the row itself and edited there; there is no layer, as nothing else writes them.
-   - Sources never match them, so an import cannot merge into a hand-made record.
-   - A hand-added DMR repeater starts with an empty plan of its own.
-   - They are deleted, not hidden.
+    - Sources never match them, so an import cannot merge into a hand-made record.
+    - A hand-added DMR repeater starts with an empty plan of its own.
+    - They are deleted, not hidden.
 9. **Values are checked like an import's.**
-   - Callsigns are stored upper case.
-   - Color codes run 0–15.
-   - Tones may be typed as `110.9`, `C1109`, `023`, `D023N` or `D023I`, and are stored in the
-     canonical form (ADR-0012).
-   - A position needs both latitude and longitude, and a country is two letters.
+    - Callsigns are stored upper case.
+    - Color codes run 0–15.
+    - Tones may be typed as `110.9`, `C1109`, `023`, `D023N` or `D023I`, and are stored in the
+      canonical form (ADR-0012).
+    - A position needs both latitude and longitude, and a country is two letters.
 10. **The pool list flags missing data:**
     - **Red** when a codeplug can't be built without it (ADR-0013): the color code of a DMR or
       mixed repeater or a DMR simplex channel, and a DMR repeater's talkgroup plan (a "TGs"
@@ -81,6 +85,7 @@ would see it.
       deletes it again.
 
 ## Consequences
+
 - A user's edits on a shared row are theirs alone; other users see the merged values.
 - Matching across sources uses merged values only. A callsign added by edit doesn't help a
   later import match a record; position and the source's own key still do.
@@ -90,6 +95,7 @@ would see it.
   a user must go through it.
 
 ## Alternatives considered
+
 - **Write edits into the row, or into a "manual" source record that wins the merge.** On a
   shared row every user would see one user's edit. A manual source would also need a source
   row per user and would join matching and retirement, where edits do not belong.

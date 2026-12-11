@@ -1,9 +1,10 @@
 # ADR-0021: The CPEditor import, and source settings from plugin parameters
 
-- Status: proposed
+- Status: accepted (2026-12-11)
 - Date: 2026-12-11
 
 ## Context
+
 The owner keeps their codeplugs in CPEditor, which edits Radioddity radios such as the
 DB25-D. Converting those files to the CSV format of PLAN.md §6.4 with a script was rejected:
 reading a native format and normalizing it is what a source plugin is for. Step 1d adds that
@@ -11,6 +12,7 @@ plugin, and with it the forms that set a source's parameters, which the CSV impo
 needed.
 
 CPEditor saves two forms of the same codeplug:
+
 - a **JSON codeplug**: `Zones`, each with its `Channels`, plus a `Contacts` list that gives each
   channel's `Contact Name` its talkgroup number;
 - a **CSV channel export**: one row per channel and zone, with the contact's DMR ID and type in
@@ -26,6 +28,7 @@ The owner decided two points (2026-12-11): a "Zones to skip" setting for zones s
 disagree; and DMR repeaters named from the zone's town, band and mode, such as "Burke UHF DMR".
 
 ## Decision
+
 1. **One plugin, `source-cpeditor-import`, for both forms.** The upload's content decides the
    reader: a file starting with `{` is the JSON codeplug, anything else the CSV export. Both
    readers produce the same channel model, so one grouping step serves both, and the two forms
@@ -42,9 +45,9 @@ disagree; and DMR repeaters named from the zone's town, band and mode, such as "
 5. **Places from zone names**: a zone starting with a US state or Canadian province code is a
    town in it: `VT Burke` is Burke, VT, US. Other zone names give no place.
 6. **Names**:
-   - DMR: town, band and mode, such as `Burke UHF DMR` (`DMR/FM` for MIXED);
-   - FM: the channel's own name;
-   - DMR without a place: its first channel's name.
+    - DMR: town, band and mode, such as `Burke UHF DMR` (`DMR/FM` for MIXED);
+    - FM: the channel's own name;
+    - DMR without a place: its first channel's name.
 7. **Callsigns** come from channel names when one holds a callsign pattern (`K1ABC Hill`);
    otherwise none, to be added in the pool (step 1e).
 8. **Talkgroup plans** come from digital channels whose contact is a group call: the contact's
@@ -70,6 +73,7 @@ disagree; and DMR repeaters named from the zone's town, band and mode, such as "
       `params.<key>`, and empty values are not stored, so the default applies.
 
 ## Consequences
+
 - The owner uploads what CPEditor saves; no conversion step.
 - A repeater from a codeplug starts without a callsign or position. Pool editing (1e) and the
   feeds (M3) fill them in.
@@ -79,6 +83,7 @@ disagree; and DMR repeaters named from the zone's town, band and mode, such as "
   frequency with different tones become one, with a warning.
 
 ## Alternatives considered
+
 - **A conversion script to the CSV format.** Rejected by the owner: plugins read native
   formats.
 - **Two plugins, one per form.** Rejected: the forms carry the same codeplug, and one plugin

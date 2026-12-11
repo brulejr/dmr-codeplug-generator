@@ -1,9 +1,10 @@
 # ADR-0020: The console UI, ported from the homelab apps
 
-- Status: proposed
+- Status: accepted (2026-12-11)
 - Date: 2026-12-11
 
 ## Context
+
 The owner wants this application to look and behave like their other homelab apps,
 `iot-pipeline` and `group-notify-manager`, so the homelab stays consistent. Those two share
 one console frame: Bootstrap 5.3, Bootstrap Icons, a dark sidebar, a sticky top bar, a
@@ -13,6 +14,7 @@ in the browser's own zone. They are Thymeleaf apps on htmx 2; this one uses JTE 
 the frame. This ADR records how.
 
 ## Decision
+
 1. **Same libraries and versions** as the homelab apps: the WebJars `org.webjars:bootstrap`
    5.3.8 and `org.webjars.npm:bootstrap-icons` 1.13.2, served without versions through
    `webjars-locator-lite`.
@@ -23,30 +25,31 @@ the frame. This ADR records how.
    permit `/assets/**` in place of `/css/**`.
 3. **The frame is one JTE template**, `layout.kte`, taking the page title, the active nav
    entry, the signed-in user and the content.
-   - Sidebar sections: Overview (Dashboard), Data (Pool, Sources), Account (Profile), and
-     System (Health, Info) for admins only.
-   - Top bar: page title, a global loading spinner, a "Local login" badge when the user did
-     not sign in through Authelia, the theme toggle, and a user menu: avatar initial, user
-     name, e-mail, an Admin badge, Profile, and Sign out.
-   - Sign out stays a POST form with the CSRF token, never boosted: with OIDC the logout
-     ends at Authelia, on another origin.
+    - Sidebar sections: Overview (Dashboard), Data (Pool, Sources), Account (Profile), and
+      System (Health, Info) for admins only.
+    - Top bar: page title, a global loading spinner, a "Local login" badge when the user did
+      not sign in through Authelia, the theme toggle, and a user menu: avatar initial, user
+      name, e-mail, an Admin badge, Profile, and Sign out.
+    - Sign out stays a POST form with the CSRF token, never boosted: with OIDC the logout
+      ends at Authelia, on another origin.
 4. **htmx 4 port** of the frame's behaviour:
 
-   | htmx 2 (homelab apps)         | htmx 4 (here)                                                 |
-   |-------------------------------|---------------------------------------------------------------|
-   | `hx-boost="true"` inherits    | `hx-boost:inherited="true"` on `<body>` (no implicit inheritance) |
-   | `htmx:configRequest`          | `htmx:config:request`; headers in `detail.ctx.request.headers` |
-   | `htmx:confirm`, `issueRequest(true)` | `htmx:confirm`, `detail.issueRequest()` / `dropRequest()`; question in `detail.ctx.confirm` |
-   | `htmx:responseError`          | `htmx:response:error`; status in `detail.ctx.response.status` |
-   | `htmx:sendError`              | `htmx:error`                                                  |
-   | `htmx:beforeSwap` (`boosted`) | `htmx:before:swap`; a page change targets `document.body`     |
-   | 4xx/5xx not swapped (default) | `noSwap: [204, 304, "4xx", "5xx"]` in the `htmx-config` meta  |
+    | htmx 2 (homelab apps)                | htmx 4 (here)                                                                               |
+    | ------------------------------------ | ------------------------------------------------------------------------------------------- |
+    | `hx-boost="true"` inherits           | `hx-boost:inherited="true"` on `<body>` (no implicit inheritance)                           |
+    | `htmx:configRequest`                 | `htmx:config:request`; headers in `detail.ctx.request.headers`                              |
+    | `htmx:confirm`, `issueRequest(true)` | `htmx:confirm`, `detail.issueRequest()` / `dropRequest()`; question in `detail.ctx.confirm` |
+    | `htmx:responseError`                 | `htmx:response:error`; status in `detail.ctx.response.status`                               |
+    | `htmx:sendError`                     | `htmx:error`                                                                                |
+    | `htmx:beforeSwap` (`boosted`)        | `htmx:before:swap`; a page change targets `document.body`                                   |
+    | 4xx/5xx not swapped (default)        | `noSwap: [204, 304, "4xx", "5xx"]` in the `htmx-config` meta                                |
 
-   htmx 4 swaps error responses by default; the `noSwap` setting restores htmx 2's behaviour,
-   so an error page never lands inside a fragment. An element that wants an error response
-   (a form answering 422, say) can still ask with `hx-status:422`, which htmx 4 checks before
-   the `4xx` pattern. Errors show as a toast, worded as in `group-notify-manager` (stale page,
-   not allowed, no longer exists, server error, server not answering).
+    htmx 4 swaps error responses by default; the `noSwap` setting restores htmx 2's behaviour,
+    so an error page never lands inside a fragment. An element that wants an error response
+    (a form answering 422, say) can still ask with `hx-status:422`, which htmx 4 checks before
+    the `4xx` pattern. Errors show as a toast, worded as in `group-notify-manager` (stale page,
+    not allowed, no longer exists, server error, server not answering).
+
 5. **CSRF for htmx** as in `group-notify-manager`: the token is in two `<meta>` tags and
    `console.js` adds it as a header to every htmx request. Forms keep their hidden token field
    so they also work without JavaScript. A 403 caused by a missing or stale token carries
@@ -75,6 +78,7 @@ the frame. This ADR records how.
     use the frame's navigation) keeps the plain wording of step 0b.
 
 ## Consequences
+
 - The app looks and behaves like the other homelab consoles, in light and dark.
 - Pages written from now on use the frame's classes (`page-header`, `card`, `kpi`,
   `filter-bar`, `console-empty`, `dl.props`) rather than their own CSS.
@@ -86,6 +90,7 @@ the frame. This ADR records how.
   only check that every page carries the setting; the behaviour itself is a manual check.
 
 ## Alternatives considered
+
 - **Keep the plain CSS of steps 0b and 1b.** Rejected: the owner asked for the homelab look.
 - **Load htmx 4's `htmx-2-compat` extension** and copy the homelab script unchanged. Rejected:
   it brings back htmx 2's event names but is meant for migrating, and the script is short
