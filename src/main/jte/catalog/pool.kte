@@ -29,25 +29,41 @@
 @param repeaters: PoolPage<RepeaterSummary>
 @param simplex: PoolPage<SimplexSummary>
 
-@template.layout(title = "Pool", page = page, content = @`
-    <h1>Pool</h1>
-    <p>Every repeater and simplex channel you can use: shared ones, and those from your own sources.</p>
-    <form class="filters" method="get" action="/pool"
-          hx-get="/pool/results" hx-target="#results" hx-swap="outerHTML"
-          hx-trigger="input changed delay:300ms, change">
-        <label>Search <input name="q" type="search" value="${filter.q ?: ""}" placeholder="callsign, name, city"></label>
-        <label>Mode
-            <select name="mode">
-                <option value="">any</option>
-                @for(m in listOf("DMR", "FM", "MIXED"))
-                    <option value="${m}" selected="${m == filter.mode}">${m}</option>
-                @endfor
-            </select>
-        </label>
-        <label>Country <input name="country" value="${filter.country ?: ""}" maxlength="2" size="3"></label>
-        <label>Network <input name="network" value="${filter.network ?: ""}" size="12"></label>
-        <label class="check"><input type="checkbox" name="includeRetired" value="true" checked="${filter.includeRetired}"> retired too</label>
-        <noscript><button type="submit">Filter</button></noscript>
-    </form>
+@template.layout(title = "Pool", active = "pool", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <h1>Pool</h1>
+            <p class="lead-text">Every repeater and simplex channel you can put in a codeplug: shared ones, and those
+                from your own sources.</p>
+        </div>
+    </div>
+    <div class="card mb-4">
+        <div class="card-body">
+            <form class="filter-bar" method="get" action="/pool"
+                  hx-get="/pool/results" hx-target="#results" hx-swap="outerHTML"
+                  hx-trigger="input changed delay:300ms, change">
+                <div class="search-input flex-grow-1">
+                    <i class="bi bi-search"></i>
+                    <input name="q" type="search" value="${filter.q ?: ""}" placeholder="Callsign, name or city"
+                           class="form-control" aria-label="Search">
+                </div>
+                <select name="mode" class="form-select w-auto" aria-label="Mode">
+                    <option value="">Any mode</option>
+                    @for(m in listOf("DMR", "FM", "MIXED"))
+                        <option value="${m}" selected="${m == filter.mode}">${m}</option>
+                    @endfor
+                </select>
+                <input name="country" value="${filter.country ?: ""}" maxlength="2" placeholder="Country"
+                       class="form-control w-auto" size="8" aria-label="Country">
+                <input name="network" value="${filter.network ?: ""}" placeholder="Network"
+                       class="form-control w-auto" size="12" aria-label="Network">
+                <div class="form-check ms-1">
+                    <input id="include-retired" class="form-check-input" type="checkbox" name="includeRetired" value="true" checked="${filter.includeRetired}">
+                    <label for="include-retired" class="form-check-label">Retired too</label>
+                </div>
+                <noscript><button type="submit" class="btn btn-primary">Filter</button></noscript>
+            </form>
+        </div>
+    </div>
     @template.catalog.poolResults(filter = filter, repeaters = repeaters, simplex = simplex)
 `)

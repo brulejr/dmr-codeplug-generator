@@ -23,34 +23,61 @@
 @import io.brulejr.ingest.SourceListing
 @import io.brulejr.pluginapi.PluginDescriptor
 @import io.brulejr.web.PageContext
-@import io.brulejr.web.formatTime
 @param page: PageContext
 @param sources: List<SourceListing>
 @param plugins: List<PluginDescriptor>
 @param form: SourceForm
 @param errors: Map<String, String>
 
-@template.layout(title = "Sources", page = page, content = @`
-    <h1>Sources</h1>
-    <p>Where the repeaters and simplex channels in the pool come from. Your own sources are private to you.</p>
-    @if(sources.isEmpty())
-        <p>No sources yet.</p>
-    @else
-        <table>
-            <thead><tr><th>Name</th><th>Kind</th><th>Priority</th><th>Last run</th></tr></thead>
-            <tbody>
-            @for(listing in sources)
-                !{val lastRun = listing.lastRun}
-                <tr>
-                    <td><a href="/sources/${listing.source.id}">${listing.source.name}</a>@if(listing.source.shared) <span class="badge">shared</span>@endif</td>
-                    <td>${listing.pluginName}</td>
-                    <td>${listing.source.priority}</td>
-                    <td>@if(lastRun == null)never@else<span class="status-${lastRun.status.name.lowercase()}">${lastRun.status.name.lowercase()}</span>, ${formatTime(lastRun.startedAt)}@endif</td>
-                </tr>
-            @endfor
-            </tbody>
-        </table>
-    @endif
-    <h2>New source</h2>
-    @template.ingest.sourceForm(page = page, plugins = plugins, form = form, errors = errors)
+@template.layout(title = "Sources", active = "sources", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <h1>Sources <span class="badge text-bg-secondary align-middle fs-6">${sources.size}</span></h1>
+            <p class="lead-text">Where the repeaters and simplex channels in your pool come from. Your own sources are
+                private to you; import into them as often as you like.</p>
+        </div>
+    </div>
+    <div class="row g-4">
+        <div class="col-xl-8">
+            <div class="card">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead><tr><th>Name</th><th>Kind</th><th>Priority</th><th>Last run</th></tr></thead>
+                        <tbody>
+                        @for(listing in sources)
+                            !{val lastRun = listing.lastRun}
+                            <tr>
+                                <td>
+                                    <a class="fw-semibold text-decoration-none" href="/sources/${listing.source.id}">${listing.source.name}</a>
+                                    @if(listing.source.shared)<span class="badge text-bg-info ms-1">shared</span>@endif
+                                </td>
+                                <td>${listing.pluginName}</td>
+                                <td>${listing.source.priority}</td>
+                                <td class="small text-nowrap">
+                                    @if(lastRun == null)
+                                        <span class="text-body-secondary">never</span>
+                                    @else
+                                        @template.ui.runStatus(status = lastRun.status)
+                                        <span class="text-body-secondary ms-1">@template.ui.time(instant = lastRun.startedAt, relative = true)</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endfor
+                        </tbody>
+                    </table>
+                </div>
+                @if(sources.isEmpty())
+                    @template.ui.empty(icon = "bi-cloud-arrow-up", heading = "No sources yet", text = "Create one beside this list, then upload a file to it.")
+                @endif
+            </div>
+        </div>
+        <div class="col-xl-4">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-plus-lg"></i>New source</div>
+                <div class="card-body">
+                    @template.ingest.sourceForm(page = page, plugins = plugins, form = form, errors = errors)
+                </div>
+            </div>
+        </div>
+    </div>
 `)

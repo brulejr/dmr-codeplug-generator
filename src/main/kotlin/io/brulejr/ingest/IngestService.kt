@@ -60,12 +60,15 @@ class IngestService(
     fun sources(viewer: Account): List<SourceListing> {
         val sources = repository.visibleSources(viewer.id!!)
         val lastRuns = repository.lastRuns(sources.map { it.id })
-        return sources.map { SourceListing(it, pluginService.descriptor(it.pluginId)?.name ?: it.pluginId, lastRuns[it.id]) }
+        return sources.map { SourceListing(it, pluginName(it), lastRuns[it.id]) }
     }
 
     /** @throws NoSuchElementException if the viewer cannot see it */
     fun source(viewer: Account, id: Long): Source =
         repository.visibleSource(viewer.id!!, id) ?: throw NoSuchElementException("no source $id")
+
+    /** The display name of a source's plugin, or its id when the plugin is not loaded. */
+    fun pluginName(source: Source): String = pluginService.descriptor(source.pluginId)?.name ?: source.pluginId
 
     fun runs(viewer: Account, id: Long): List<SourceRun> = repository.runs(source(viewer, id).id, datafill.runHistory)
 

@@ -4,6 +4,8 @@ kotlin = "2.4.21"
 spring-boot = "4.2.0"
 jte = "3.2.5"
 htmx = "4.0.2"
+bootstrap = "5.3.8"
+bootstrap-icons = "1.13.2"
 kotest = "6.2.7"
 mockk = "1.14.13"
 commons-csv = "1.14.1"
@@ -29,6 +31,8 @@ jte-spring-boot-starter = { module = "gg.jte:jte-spring-boot-starter-4", version
 jte-kotlin = { module = "gg.jte:jte-kotlin", version.ref = "jte" }
 webjars-locator-lite = { module = "org.webjars:webjars-locator-lite" }
 htmx = { module = "org.webjars.npm:htmx.org", version.ref = "htmx" }
+bootstrap = { module = "org.webjars:bootstrap", version.ref = "bootstrap" }
+bootstrap-icons = { module = "org.webjars.npm:bootstrap-icons", version.ref = "bootstrap-icons" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }

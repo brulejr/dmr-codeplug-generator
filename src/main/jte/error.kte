@@ -19,17 +19,35 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
+@import io.brulejr.web.PageContext
 @param status: Int
 @param reason: String
+@param page: PageContext? = null
 
-@template.layout(title = "$status $reason", content = @`
-    <h1>${status} ${reason}</h1>
-    @if(status == 403)
-        <p>Your account may not use this application. Ask the administrator to add you to the
-            operator group.</p>
-    @elseif(status == 401)
-        <p>The login did not complete. <a href="/">Try again</a>.</p>
-    @else
-        <p><a href="/">Back to the start page</a>.</p>
-    @endif
+@template.layout(title = if (status == 404) "Not found" else if (status == 403) "Not allowed" else "Error", page = page, content = @`
+    <div class="card mx-auto ${if (page != null) "mt-5" else ""}" style="max-width: 36rem">
+        <div class="card-body text-center p-5">
+            <div class="display-5 fw-semibold text-body-secondary">${status}</div>
+            @if(status == 404)
+                <h1 class="h4 mt-2">Nothing here</h1>
+                <p class="text-body-secondary">It no longer exists, or is not yours to see.</p>
+            @elseif(status == 403 && page == null)
+                <h1 class="h4 mt-2">Not allowed</h1>
+                <p class="text-body-secondary">Your account may not use this application. Ask the administrator to add
+                    you to the operator group.</p>
+            @elseif(status == 403)
+                <h1 class="h4 mt-2">Not allowed</h1>
+                <p class="text-body-secondary">You may not do that. If you were signed out meanwhile, reload the page.</p>
+            @elseif(status == 401)
+                <h1 class="h4 mt-2">Not signed in</h1>
+                <p class="text-body-secondary">The login did not complete.</p>
+            @else
+                <h1 class="h4 mt-2">Something went wrong</h1>
+                <p class="text-body-secondary">${reason}</p>
+            @endif
+            <a href="/" class="btn btn-primary mt-2">
+                @if(page != null)<i class="bi bi-speedometer2 me-1"></i>Back to the dashboard@else<i class="bi bi-arrow-repeat me-1"></i>Try again@endif
+            </a>
+        </div>
+    </div>
 `)

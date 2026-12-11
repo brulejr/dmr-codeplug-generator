@@ -28,5 +28,8 @@ import java.time.format.DateTimeFormatter
 
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC)
 
-/** A time for pages, to the minute, in UTC. */
+/** A time for pages, to the minute, in UTC: the text `console.js` replaces with the browser's own zone. */
 fun formatTime(instant: Instant): String = TIME.format(instant)
+
+/** A time for a `<time datetime>` attribute. */
+fun isoTime(instant: Instant): String = DateTimeFormatter.ISO_INSTANT.format(instant)

@@ -21,37 +21,151 @@
 --%>
 @import io.brulejr.web.PageContext
 @param title: String
+@param active: String = ""
 @param page: PageContext? = null
 @param content: gg.jte.Content
 
+<%-- The console's frame (ADR-0020): sidebar, top bar, toast area and the confirm dialog every
+     page shares. Without a signed-in operator (the login page, a 403) the page stands alone. --%>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${title} · DMR Codeplug Generator</title>
-    <link rel="stylesheet" href="/css/app.css">
-    <script src="/webjars/htmx.org/dist/htmx.min.js" defer></script>
+    <%-- htmx 4 swaps error responses by default; the homelab consoles never do. --%>
+    <meta name="htmx-config" content='{"noSwap": [204, 304, "4xx", "5xx"]}'>
+    @if(page != null)
+        <meta name="csrf-header" content="${page.csrfHeader}">
+        <meta name="csrf-token" content="${page.csrfToken}">
+    @endif
+    <title>${title} · DMR Codeplugs</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/webjars/bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/webjars/bootstrap-icons/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="/assets/console.css">
+    <script>
+        // Before first paint, so a dark page never flashes light.
+        (function () {
+            var theme = 'light';
+            try {
+                theme = localStorage.getItem('console-theme')
+                    || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            } catch (e) {}
+            document.documentElement.setAttribute('data-bs-theme', theme);
+        })();
+    </script>
+    <script defer src="/webjars/htmx.org/dist/htmx.min.js"></script>
+    <script defer src="/webjars/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script defer src="/assets/console.js"></script>
 </head>
-<body>
-<header>
-    <nav>
-        <a href="/" class="brand">DMR Codeplug Generator</a>
-        @if(page != null)
-            <a href="/pool">Pool</a>
-            <a href="/sources">Sources</a>
-            <a href="/profile">Profile</a>
-            <span class="spacer"></span>
-            <span>${page.username}@if(page.admin) (admin)@endif</span>
-            <form method="post" action="/logout" class="inline">
-                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
-                <button type="submit">Log out</button>
-            </form>
-        @endif
-    </nav>
-</header>
-<main>
+<%-- Boosted links and forms, with the top bar's spinner, on console pages only (null omits them). --%>
+<body hx-boost:inherited="${if (page != null) "true" else null}" hx-indicator:inherited="${if (page != null) "#global-indicator" else null}">
+@if(page == null)
+<main class="console-login">
     ${content}
 </main>
+@else
+<div class="console-shell">
+    <nav class="console-sidebar offcanvas-lg offcanvas-start" id="sidebar" tabindex="-1" aria-label="Console navigation">
+        <div class="console-brand">
+            <a href="/" class="d-flex align-items-center gap-2 text-decoration-none">
+                <span class="console-logo"><i class="bi bi-broadcast"></i></span>
+                <span>
+                    <span class="d-block fw-semibold text-white lh-sm">DMR Codeplugs</span>
+                    <span class="d-block small console-brand-sub">Codeplug generator</span>
+                </span>
+            </a>
+            <button type="button" class="btn-close btn-close-white d-lg-none ms-auto" data-bs-dismiss="offcanvas"
+                    data-bs-target="#sidebar" aria-label="Close"></button>
+        </div>
+        <div class="console-nav">
+            <div class="console-nav-label">Overview</div>
+            <a href="/" class="nav-link ${if (active == "dashboard") "active" else ""}">
+                <i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
+            <div class="console-nav-label">Data</div>
+            <a href="/pool" class="nav-link ${if (active == "pool") "active" else ""}">
+                <i class="bi bi-broadcast-pin"></i><span>Pool</span></a>
+            <a href="/sources" class="nav-link ${if (active == "sources") "active" else ""}">
+                <i class="bi bi-cloud-arrow-up"></i><span>Sources</span></a>
+            <div class="console-nav-label">Account</div>
+            <a href="/profile" class="nav-link ${if (active == "profile") "active" else ""}">
+                <i class="bi bi-person-vcard"></i><span>Profile</span></a>
+            @if(page.admin)
+                <div class="console-nav-label">System</div>
+                <a href="/actuator/health" class="nav-link" hx-boost="false" target="_blank" rel="noopener">
+                    <i class="bi bi-heart-pulse"></i><span>Health</span><i class="bi bi-box-arrow-up-right ms-auto small"></i></a>
+                <a href="/actuator/info" class="nav-link" hx-boost="false" target="_blank" rel="noopener">
+                    <i class="bi bi-info-circle"></i><span>Info</span><i class="bi bi-box-arrow-up-right ms-auto small"></i></a>
+            @endif
+        </div>
+    </nav>
+
+    <div class="console-main">
+        <header class="console-topbar">
+            <button class="btn btn-sm btn-outline-secondary d-lg-none" type="button" data-bs-toggle="offcanvas"
+                    data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open navigation">
+                <i class="bi bi-list"></i>
+            </button>
+            <span class="console-topbar-title">${title}</span>
+            <span class="ms-auto d-flex align-items-center gap-2">
+                <span class="htmx-indicator spinner-border spinner-border-sm text-secondary" id="global-indicator"
+                      role="status" aria-label="Loading"></span>
+                @if(page.localLogin)
+                    <span class="badge text-bg-warning" title="Signed in with a local user, not through Authelia">
+                        <i class="bi bi-cone-striped me-1"></i>Local login</span>
+                @endif
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-theme-toggle
+                        title="Switch between light and dark" aria-label="Switch between light and dark">
+                    <i class="bi bi-moon-stars theme-icon-light"></i><i class="bi bi-sun theme-icon-dark"></i>
+                </button>
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center gap-2" type="button"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="avatar">${page.initial}</span>
+                        <span class="d-none d-sm-inline">${page.username}</span>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end user-menu">
+                        <div class="px-3 py-2">
+                            <div class="fw-semibold">${page.username}</div>
+                            @if(page.email != null)<div class="small text-body-secondary">${page.email}</div>@endif
+                            @if(page.admin)
+                                <div class="mt-2"><span class="badge text-bg-primary"><i class="bi bi-shield-lock me-1"></i>Admin</span></div>
+                            @endif
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <a class="dropdown-item" href="/profile"><i class="bi bi-person-vcard me-2"></i>Profile</a>
+                        <%-- Never boosted: with OIDC the logout ends at Authelia, on another origin. --%>
+                        <form method="post" action="/logout" hx-boost="false">
+                            <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                            <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right me-2"></i>Sign out</button>
+                        </form>
+                    </div>
+                </div>
+            </span>
+        </header>
+        <main class="console-content">
+            ${content}
+        </main>
+    </div>
+</div>
+
+<div id="toasts" class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite"></div>
+
+<div class="modal fade" id="confirm" tabindex="-1" aria-hidden="true" aria-labelledby="confirm-title">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0">
+                <h2 class="modal-title fs-5" id="confirm-title"><i class="bi bi-exclamation-triangle text-warning me-2"></i>Are you sure?</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+            </div>
+            <div class="modal-body confirm-question"></div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" data-confirm-ok>Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
 </body>
 </html>

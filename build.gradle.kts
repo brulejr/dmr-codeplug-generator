@@ -46,6 +46,8 @@ dependencies {
     implementation(libs.jte.kotlin)
     implementation(libs.webjars.locator.lite)
     implementation(libs.htmx)
+    implementation(libs.bootstrap)
+    implementation(libs.bootstrap.icons)
     runtimeOnly(libs.postgresql)
     annotationProcessor(platform(libs.spring.boot.dependencies))
     annotationProcessor(libs.spring.boot.configuration.processor)

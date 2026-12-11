@@ -19,3 +19,14 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
+@import io.brulejr.ingest.RunStatus
+@param status: RunStatus
+
+<%-- A run's outcome as a badge. --%>
+@if(status == RunStatus.SUCCEEDED)
+    <span class="badge text-bg-success">succeeded</span>
+@elseif(status == RunStatus.FAILED)
+    <span class="badge text-bg-danger">failed</span>
+@else
+    <span class="badge text-bg-secondary">${status.name.lowercase()}</span>
+@endif

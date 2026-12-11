@@ -24,38 +24,66 @@
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param source: Source
+@param pluginName: String
 @param canChange: Boolean
 @param runs: List<SourceRun>
 @param maxUploadMb: Long
 @param error: String?
 
-@template.layout(title = source.name, page = page, content = @`
-    <p><a href="/sources">Sources</a></p>
-    <h1>${source.name}@if(source.shared) <span class="badge">shared</span>@endif</h1>
-    <p>Priority ${source.priority}.</p>
-    @if(canChange)
-        <h2>Upload</h2>
-        <p>Each upload replaces this source's previous contents: repeaters missing from the new file are retired.
-            UTF-8 CSV with a header row, up to ${maxUploadMb} MB. Columns:
-            <code>kind</code>, <code>name</code>, <code>callsign</code>, <code>rx_mhz</code>, <code>tx_mhz</code>,
-            <code>mode</code>, <code>color_code</code>, <code>ctcss_tx</code>, <code>ctcss_rx</code>, <code>dcs_tx</code>,
-            <code>dcs_rx</code>, <code>lat</code>, <code>lon</code>, <code>city</code>, <code>region</code>,
-            <code>country</code>, <code>network</code>, <code>talkgroups</code>, <code>key</code>.</p>
-        <form method="post" action="/sources/${source.id}/uploads" enctype="multipart/form-data"
-              hx-post="/sources/${source.id}/uploads" hx-target="#runs" hx-swap="outerHTML">
-            <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
-            <input type="file" name="file" accept=".csv,text/csv" required>
-            <button type="submit">Import</button>
-        </form>
-    @endif
-    <h2>Runs</h2>
-    @template.ingest.runs(runs = runs, error = error)
-    @if(canChange)
-        <h2>Delete</h2>
-        <form method="post" action="/sources/${source.id}/delete" hx-post="/sources/${source.id}/delete"
-              hx-confirm="Delete ${source.name}, its runs and everything only it reports?">
-            <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
-            <button type="submit">Delete source</button>
-        </form>
-    @endif
+@template.layout(title = source.name, active = "sources", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <div class="small mb-1"><a href="/sources" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Sources</a></div>
+            <h1>${source.name}@if(source.shared) <span class="badge text-bg-info align-middle fs-6">shared</span>@endif</h1>
+            <p class="lead-text">${pluginName}, priority ${source.priority}.</p>
+        </div>
+        @if(canChange)
+            <div class="actions">
+                <form method="post" action="/sources/${source.id}/delete" hx-post="/sources/${source.id}/delete"
+                      hx-confirm="Delete ${source.name}, its runs, and everything only it reports?" data-confirm-label="Delete">
+                    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+                </form>
+            </div>
+        @endif
+    </div>
+    <div class="row g-4">
+        @if(canChange)
+            <div class="col-xl-5">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-upload"></i>Upload</div>
+                    <div class="card-body">
+                        <form method="post" action="/sources/${source.id}/uploads" enctype="multipart/form-data"
+                              hx-post="/sources/${source.id}/uploads" hx-target="#runs" hx-swap="outerHTML">
+                            <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                            <label for="upload-file" class="form-label fw-semibold">File</label>
+                            <div class="input-group">
+                                <input id="upload-file" type="file" name="file" accept=".csv,text/csv" required class="form-control">
+                                <button type="submit" class="btn btn-primary">
+                                    <span class="htmx-indicator spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Import</button>
+                            </div>
+                            <div class="form-text">UTF-8 CSV with a header row, up to ${maxUploadMb} MB. Each upload replaces
+                                what this source reported before: a repeater missing from the new file is retired once no
+                                source reports it.</div>
+                        </form>
+                        <details class="mt-3 small">
+                            <summary class="text-body-secondary">Columns</summary>
+                            <p class="mt-2 mb-0">
+                                <code>kind</code>, <code>name</code>, <code>rx_mhz</code> and <code>mode</code> are required;
+                                <code>callsign</code>, <code>tx_mhz</code>, <code>color_code</code>, <code>ctcss_tx</code>,
+                                <code>ctcss_rx</code>, <code>dcs_tx</code>, <code>dcs_rx</code>, <code>lat</code>, <code>lon</code>,
+                                <code>city</code>, <code>region</code>, <code>country</code>, <code>network</code>,
+                                <code>talkgroups</code> and <code>key</code> are optional.</p>
+                        </details>
+                    </div>
+                </div>
+            </div>
+        @endif
+        <div class="${if (canChange) "col-xl-7" else "col-12"}">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-clock-history"></i>Runs</div>
+                @template.ingest.runs(runs = runs, error = error)
+            </div>
+        </div>
+    </div>
 `)

@@ -100,6 +100,8 @@ class IngestViewController(
         }
         if (htmx == null && error == null) return redirect(null, response, "/sources/$id")
         sourceModel(authentication, csrf, id, model, error)
+        // htmx gets the run history back, with the outcome as a toast.
+        model.addAttribute("announce", htmx != null)
         return if (htmx == null) "ingest/source" else "ingest/runs"
     }
 
@@ -132,6 +134,7 @@ class IngestViewController(
         val source = ingestService.source(viewer, id)
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("source", source)
+        model.addAttribute("pluginName", ingestService.pluginName(source))
         model.addAttribute("canChange", ingestService.canChange(viewer, source))
         model.addAttribute("runs", ingestService.runs(viewer, id))
         model.addAttribute("maxUploadMb", ingestService.datafill().maxUploadSize.toMegabytes())
@@ -142,7 +145,7 @@ class IngestViewController(
     private fun redirect(htmx: String?, response: HttpServletResponse, to: String): String {
         if (htmx == null) return "redirect:$to"
         response.setHeader("HX-Redirect", to)
-        return "ingest/empty"
+        return "ui/nothing"
     }
 
     private fun viewer(authentication: Authentication): Account = accountService.currentAccount(LoginIdentity.of(authentication))

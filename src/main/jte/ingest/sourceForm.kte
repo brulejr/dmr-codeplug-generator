@@ -29,22 +29,27 @@
 
 <form id="source-form" method="post" action="/sources" hx-post="/sources" hx-target="#source-form" hx-swap="outerHTML">
     <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
-    <label>Name
-        <input name="name" value="${form.name ?: ""}" maxlength="100" required>
-    </label>
-    @if(errors["name"] != null)<p class="error">Name ${errors["name"]}</p>@endif
-    <label>Kind
-        <select name="pluginId">
+    <div class="mb-3">
+        <label for="source-name" class="form-label fw-semibold">Name <span class="text-danger">*</span></label>
+        <input id="source-name" name="name" value="${form.name ?: ""}" maxlength="100" required
+               class="form-control ${if (errors["name"] != null) "is-invalid" else ""}">
+        @if(errors["name"] != null)<div class="invalid-feedback">Name ${errors["name"]}</div>@endif
+    </div>
+    <div class="mb-3">
+        <label for="source-kind" class="form-label fw-semibold">Kind</label>
+        <select id="source-kind" name="pluginId" class="form-select ${if (errors["pluginId"] != null) "is-invalid" else ""}">
             @for(plugin in plugins)
                 <option value="${plugin.id}" selected="${plugin.id == form.pluginId}">${plugin.name}</option>
             @endfor
         </select>
-    </label>
-    @if(errors["pluginId"] != null)<p class="error">Kind ${errors["pluginId"]}</p>@endif
-    <label>Priority
-        <input name="priority" type="number" min="-100" max="100" value="${form.priority?.toString() ?: "0"}">
-    </label>
-    <p class="help">When sources disagree about a repeater, the higher priority wins.</p>
-    @if(errors["priority"] != null)<p class="error">Priority ${errors["priority"]}</p>@endif
-    <button type="submit">Create</button>
+        @if(errors["pluginId"] != null)<div class="invalid-feedback">Kind ${errors["pluginId"]}</div>@endif
+    </div>
+    <div class="mb-3">
+        <label for="source-priority" class="form-label fw-semibold">Priority</label>
+        <input id="source-priority" name="priority" type="number" min="-100" max="100" value="${form.priority?.toString() ?: "0"}"
+               class="form-control ${if (errors["priority"] != null) "is-invalid" else ""}">
+        @if(errors["priority"] != null)<div class="invalid-feedback">Priority ${errors["priority"]}</div>@endif
+        <div class="form-text">When sources disagree about a repeater, the higher priority wins.</div>
+    </div>
+    <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Create</button>
 </form>
