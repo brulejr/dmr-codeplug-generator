@@ -19,7 +19,9 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
+@import io.brulejr.web.PageContext
 @param title: String
+@param page: PageContext? = null
 @param content: gg.jte.Content
 
 <!DOCTYPE html>
@@ -27,11 +29,25 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${title}</title>
+    <title>${title} · DMR Codeplug Generator</title>
     <link rel="stylesheet" href="/css/app.css">
     <script src="/webjars/htmx.org/dist/htmx.min.js" defer></script>
 </head>
 <body>
+<header>
+    <nav>
+        <a href="/" class="brand">DMR Codeplug Generator</a>
+        @if(page != null)
+            <a href="/profile">Profile</a>
+            <span class="spacer"></span>
+            <span>${page.username}@if(page.admin) (admin)@endif</span>
+            <form method="post" action="/logout" class="inline">
+                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                <button type="submit">Log out</button>
+            </form>
+        @endif
+    </nav>
+</header>
 <main>
     ${content}
 </main>

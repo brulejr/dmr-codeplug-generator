@@ -1,0 +1,8 @@
+# Test settings, loaded on top of src/main/resources/application.yml. The OIDC issuer is
+# never contacted: tests log in with Spring Security's oidcLogin() support.
+dmr:
+  account:
+    oidc:
+      issuer-uri: https://auth.example.test
+      client-id: dmr-codeplug-generator
+      client-secret: test-secret

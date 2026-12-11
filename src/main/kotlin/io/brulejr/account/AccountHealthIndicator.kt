@@ -20,19 +20,17 @@
  * SOFTWARE.
  */
 
-package io.brulejr.home
+package io.brulejr.account
 
-import java.time.Clock
-import java.time.Instant
+import org.springframework.boot.health.contributor.Health
+import org.springframework.boot.health.contributor.HealthIndicator
 
-/**
- * Business logic for the home feature.
- */
-class HomeService(
-    private val datafill: HomeDatafill,
-    private val clock: Clock,
-) {
-    fun title(): String = datafill.title
+/** UP with the login mode and the number of accounts; DOWN if accounts cannot be read. */
+class AccountHealthIndicator(private val accountService: AccountService) : HealthIndicator {
 
-    fun greeting(): Greeting = Greeting(message = datafill.greeting, at = Instant.now(clock))
+    override fun health(): Health =
+        Health.up()
+            .withDetail("loginMode", accountService.loginMode())
+            .withDetail("accounts", accountService.count())
+            .build()
 }

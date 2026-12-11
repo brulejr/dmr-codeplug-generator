@@ -19,11 +19,18 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
-@param title: String
+@import io.brulejr.account.Account
+@import io.brulejr.account.ProfileForm
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param account: Account
+@param form: ProfileForm
+@param errors: Map<String, String>
+@param saved: Boolean
 
-@template.layout(title = title, content = @`
-    <h1>${title}</h1>
-    <p>This page is served by <code>HomeViewController</code>. The button loads an htmx fragment.</p>
-    <button hx-get="/home/greeting" hx-target="#greeting">Say hello</button>
-    <div id="greeting"></div>
+@template.layout(title = "Profile", page = page, content = @`
+    <h1>Profile</h1>
+    <p>Signed in as <strong>${account.username}</strong>@if(account.email != null) (${account.email})@endif.
+        Your callsign and DMR ID go into every codeplug you generate.</p>
+    @template.account.profileForm(page = page, form = form, errors = errors, saved = saved)
 `)

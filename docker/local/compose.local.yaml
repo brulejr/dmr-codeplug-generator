@@ -28,6 +28,10 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?run scripts/bootstrap.sh first}
       POSTGRES_APP_USERNAME: ${POSTGRES_APP_USERNAME:?run scripts/bootstrap.sh first}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?run scripts/bootstrap.sh first}
+      # Form login with the two local users instead of Authelia (PLAN.md §8).
+      SPRING_PROFILES_ACTIVE: local-login
+      LOCAL_OPERATOR_PASSWORD: ${LOCAL_OPERATOR_PASSWORD:?run scripts/bootstrap.sh first}
+      LOCAL_ADMIN_PASSWORD: ${LOCAL_ADMIN_PASSWORD:?run scripts/bootstrap.sh first}
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
     restart: unless-stopped

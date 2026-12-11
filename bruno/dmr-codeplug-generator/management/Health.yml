@@ -6,7 +6,10 @@ info:
 http:
   method: GET
   url: "{{dmr_codeplug_generator_url}}/actuator/health"
-  auth: inherit
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
 
 settings:
   encodeUrl: true

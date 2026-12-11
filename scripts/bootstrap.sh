@@ -62,5 +62,21 @@ ensure_env POSTGRES_ADMIN_PASSWORD "$(password)"
 ensure_env POSTGRES_APP_USERNAME dmr_codeplug_generator
 ensure_env POSTGRES_APP_PASSWORD "$(password)"
 
+echo "Local login (profile local-login: bootRun, docker/local):"
+# Passwords of the two form-login users, operator and admin.
+ensure_env LOCAL_OPERATOR_PASSWORD "$(password)"
+ensure_env LOCAL_ADMIN_PASSWORD "$(password)"
+
+echo "Bruno:"
+# The collection reads the operator's password from its own .env (gitignored there).
+bruno_env=bruno/dmr-codeplug-generator/.env
+if [ -f "$bruno_env" ] && grep -q "^LOCAL_OPERATOR_PASSWORD=" "$bruno_env"; then
+  echo "  $bruno_env already set, left alone"
+else
+  grep "^LOCAL_OPERATOR_PASSWORD=" .env >> "$bruno_env"
+  chmod 600 "$bruno_env"
+  echo "  $bruno_env written"
+fi
+
 echo
 echo "Settings are in .env, which is gitignored. Keep it out of version control."

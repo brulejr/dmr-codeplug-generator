@@ -20,17 +20,19 @@
  * SOFTWARE.
  */
 
-package io.brulejr.home
+package io.brulejr.account
 
-import org.springframework.boot.actuate.info.Info
-import org.springframework.boot.actuate.info.InfoContributor
+import org.springframework.security.core.Authentication
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
 
-/**
- * Actuator info contribution for the home feature.
- */
-class HomeInfoContributor(private val datafill: HomeDatafill) : InfoContributor {
+@RestController
+@RequestMapping("/api/account")
+class AccountController(private val accountService: AccountService) {
 
-    override fun contribute(builder: Info.Builder) {
-        builder.withDetail("home", mapOf("title" to datafill.title))
-    }
+    /** The caller's own account. */
+    @GetMapping("/me")
+    fun me(authentication: Authentication): Account =
+        accountService.currentAccount(LoginIdentity.of(authentication))
 }

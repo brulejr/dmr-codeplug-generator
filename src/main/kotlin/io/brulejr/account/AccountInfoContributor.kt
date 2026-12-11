@@ -20,8 +20,22 @@
  * SOFTWARE.
  */
 
-package io.brulejr.home
+package io.brulejr.account
 
-import java.time.Instant
+import org.springframework.boot.actuate.info.Info
+import org.springframework.boot.actuate.info.InfoContributor
 
-data class Greeting(val message: String, val at: Instant)
+/** The login mode and the Authelia groups mapped to roles. */
+class AccountInfoContributor(private val datafill: AccountDatafill) : InfoContributor {
+
+    override fun contribute(builder: Info.Builder) {
+        builder.withDetail(
+            "account",
+            mapOf(
+                "loginMode" to datafill.loginMode,
+                "operatorGroup" to datafill.operatorGroup,
+                "adminGroup" to datafill.adminGroup,
+            ),
+        )
+    }
+}

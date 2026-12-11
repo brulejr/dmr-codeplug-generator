@@ -35,6 +35,7 @@ dependencies {
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.spring.boot.starter.validation)
+    implementation(libs.spring.boot.starter.security.oauth2.client)
     implementation(libs.spring.boot.starter.data.jdbc)
     implementation(libs.spring.boot.starter.flyway)
     implementation(libs.flyway.postgresql)
@@ -51,6 +52,7 @@ dependencies {
     testImplementation(platform(libs.spring.boot.dependencies))
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.starter.webmvc.test)
+    testImplementation(libs.spring.boot.starter.security.test)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit)
@@ -66,4 +68,12 @@ jte {
 tasks.named<Jar>("jar") { enabled = false }
 tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {
     archiveFileName = "dmr-codeplug-generator.jar"
+}
+
+// bootRun is for development: the dev profile (live templates, local-login) unless a
+// profile is chosen explicitly.
+tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
+    if (providers.environmentVariable("SPRING_PROFILES_ACTIVE").orNull == null) {
+        systemProperty("spring.profiles.active", "dev")
+    }
 }

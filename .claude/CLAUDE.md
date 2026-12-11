@@ -23,8 +23,8 @@ Kotlin / Spring Boot 4 / htmx / JTE / PostgreSQL / Docker application.
   (Kotlin, Gradle scripts, JTE templates, SQL, shell, CSS, Dockerfile) starts with the
   same MIT block as the existing ones, in that file's comment syntax, after any shebang
   or `# syntax=` line.
-- The `home` feature is a sample that shows the conventions. Replace or remove it once a
-  real feature exists.
+- The `account` and `plugin` features show the conventions in practice (the `home` sample
+  was removed in step 0b).
 
 ## Commands
 

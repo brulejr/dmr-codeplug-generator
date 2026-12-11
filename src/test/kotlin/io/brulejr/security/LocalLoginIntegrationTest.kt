@@ -1,0 +1,105 @@
+/*
+ * Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package io.brulejr.security
+
+import io.brulejr.TestcontainersConfiguration
+import io.brulejr.account.AccountRepository
+import io.brulejr.account.LoginIdentity
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
+
+/** Step 0b with the `local-login` profile used in development and docker/local. */
+@SpringBootTest(properties = ["LOCAL_OPERATOR_PASSWORD=operator-password", "LOCAL_ADMIN_PASSWORD=admin-password"])
+@AutoConfigureMockMvc
+@ActiveProfiles("local-login")
+@Import(TestcontainersConfiguration::class)
+class LocalLoginIntegrationTest(
+    @Autowired private val mockMvc: MockMvc,
+    @Autowired private val accountRepository: AccountRepository,
+) {
+
+    @Test
+    fun `an anonymous page request is redirected to the login form`() {
+        mockMvc.get("/profile").andExpect {
+            status { is3xxRedirection() }
+            redirectedUrl("/login")
+        }
+    }
+
+    @Test
+    fun `the login form is served`() {
+        mockMvc.get("/login").andExpect {
+            status { isOk() }
+            content { string(org.hamcrest.Matchers.containsString("name=\"username\"")) }
+        }
+    }
+
+    @Test
+    fun `an anonymous API request gets 401, not a redirect`() {
+        mockMvc.get("/api/plugins").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `a form login creates the account and continues`() {
+        mockMvc.post("/login") {
+            with(csrf())
+            param("username", "admin")
+            param("password", "admin-password")
+        }.andExpect { status { is3xxRedirection() } }
+
+        val account = accountRepository.findByOidcIssuerAndOidcSubject(LoginIdentity.LOCAL_ISSUER, "admin").shouldNotBeNull()
+        account.admin shouldBe true
+    }
+
+    @Test
+    fun `a wrong password is refused`() {
+        mockMvc.post("/login") {
+            with(csrf())
+            param("username", "operator")
+            param("password", "wrong-password")
+        }.andExpect { redirectedUrl("/login?error") }
+    }
+
+    @Test
+    fun `the API accepts HTTP Basic, as Bruno uses`() {
+        mockMvc.get("/api/account/me") { with(httpBasic("operator", "operator-password")) }.andExpect {
+            status { isOk() }
+            jsonPath("$.username") { value("operator") }
+            jsonPath("$.admin") { value(false) }
+        }
+        mockMvc.get("/api/account/me") { with(httpBasic("operator", "nope")) }.andExpect {
+            status { isUnauthorized() }
+        }
+    }
+}
