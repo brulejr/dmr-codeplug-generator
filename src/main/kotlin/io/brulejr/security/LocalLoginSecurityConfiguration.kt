@@ -73,7 +73,10 @@ class LocalLoginSecurityConfiguration {
             }
             httpBasic { }
             exceptionHandling { loginEntryPoints("/login") }
-            logout { logoutSuccessUrl = "/login?logout" }
+            // Spring's default success URL, /login?logout, which the generated login page
+            // serves as "signed out". Setting it explicitly would stop that page from serving it,
+            // and the request would be saved and replayed after the next login (a 404).
+            logout { permitAll() }
         }
         return http.build()
     }

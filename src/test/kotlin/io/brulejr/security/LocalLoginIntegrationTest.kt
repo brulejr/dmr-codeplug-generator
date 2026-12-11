@@ -32,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
+import org.springframework.mock.web.MockHttpSession
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic
 import org.springframework.test.context.ActiveProfiles
@@ -89,6 +90,40 @@ class LocalLoginIntegrationTest(
             param("username", "operator")
             param("password", "wrong-password")
         }.andExpect { redirectedUrl("/login?error") }
+    }
+
+    @Test
+    fun `after logging out, the next login goes to the start page, not back to the login`() {
+        // The browser flow: log in as one user, log out, follow the redirect, log in as another.
+        val session = MockHttpSession()
+        mockMvc.post("/login") {
+            this.session = session
+            with(csrf())
+            param("username", "admin")
+            param("password", "admin-password")
+        }.andExpect { redirectedUrl("/") }
+
+        mockMvc.post("/logout") {
+            this.session = session
+            with(csrf())
+            accept = org.springframework.http.MediaType.TEXT_HTML
+        }.andExpect { redirectedUrl("/login?logout") }
+
+        val signedOut = MockHttpSession()
+        mockMvc.get("/login?logout") {
+            this.session = signedOut
+            accept = org.springframework.http.MediaType.TEXT_HTML
+        }.andExpect {
+            status { isOk() }
+            content { string(org.hamcrest.Matchers.containsString("signed out")) }
+        }
+
+        mockMvc.post("/login") {
+            this.session = signedOut
+            with(csrf())
+            param("username", "operator")
+            param("password", "operator-password")
+        }.andExpect { redirectedUrl("/") }
     }
 
     @Test
