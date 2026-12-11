@@ -79,7 +79,7 @@ class CatalogIntegrationTest(
     private fun repeater(
         key: String,
         rxHz: Long,
-        callsign: String = "N0CALL",
+        callsign: String? = "N0CALL",
         name: String = "Hilltop",
         location: GeoPoint? = null,
         city: String? = null,
@@ -188,6 +188,20 @@ class CatalogIntegrationTest(
 
         visible(owner, rxNear) shouldHaveSize 1
         visible(owner, rxFar) shouldHaveSize 2
+    }
+
+    @Test
+    fun `records without a callsign merge by position only`() {
+        val owner = account()
+        val (a, b) = source(owner) to source(owner)
+        val (rxNear, rxUnplaced) = freq() to freq()
+        val here = GeoPoint(42.0, -71.0)
+        merge(a, owner, SourceBatch(repeaters = listOf(repeater("n", rxNear, null, location = here), repeater("u", rxUnplaced, null))))
+
+        merge(b, owner, SourceBatch(repeaters = listOf(repeater("n", rxNear, "N1CALL", location = here), repeater("u", rxUnplaced, null))))
+
+        visible(owner, rxNear).single().callsign shouldBe "N1CALL"
+        visible(owner, rxUnplaced) shouldHaveSize 2
     }
 
     @Test

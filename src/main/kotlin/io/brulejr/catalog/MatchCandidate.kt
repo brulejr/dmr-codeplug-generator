@@ -25,4 +25,4 @@ package io.brulejr.catalog
 import io.brulejr.pluginapi.radio.GeoPoint
 
 /** An existing repeater on the same frequencies, which a new source record may be (PLAN.md §6.2). */
-data class MatchCandidate(val id: Long, val callsign: String, val location: GeoPoint?, val retired: Boolean)
+data class MatchCandidate(val id: Long, val callsign: String?, val location: GeoPoint?, val retired: Boolean)

@@ -25,7 +25,7 @@ package io.brulejr.catalog
 /** A row of the pool browser's repeater list. [sources] counts the sources still reporting it. */
 data class RepeaterSummary(
     val id: Long,
-    val callsign: String,
+    val callsign: String?,
     val name: String,
     val rxHz: Long,
     val txHz: Long,

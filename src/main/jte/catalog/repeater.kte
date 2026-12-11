@@ -26,9 +26,9 @@
 @param repeater: RepeaterDetail
 
 !{val retiredAt = repeater.retiredAt}
-@template.layout(title = repeater.fields.callsign, page = page, content = @`
+@template.layout(title = repeater.fields.label(), page = page, content = @`
     <p><a href="/pool">Pool</a></p>
-    <h1>${repeater.fields.callsign} · ${repeater.fields.name}@if(repeater.owned) <span class="badge">mine</span>@endif</h1>
+    <h1>${repeater.fields.callsign ?: "No callsign"} · ${repeater.fields.name}@if(repeater.owned) <span class="badge">mine</span>@endif</h1>
     @if(retiredAt != null)<p class="error">Retired ${formatTime(retiredAt)}: no source reports it any more.</p>@endif
     <table class="fields">
         <tr><th>Radio receives</th><td>${repeater.rxMhz} MHz</td></tr>
@@ -72,7 +72,7 @@
                 <td>${p.sourceName}</td>
                 <td>${p.priority}</td>
                 <td>${p.fields.name}</td>
-                <td>${p.fields.callsign}</td>
+                <td>${p.fields.callsign ?: ""}</td>
                 <td>${formatTime(p.lastSeenAt)}</td>
                 <td>@if(!p.active)retired@endif</td>
             </tr>

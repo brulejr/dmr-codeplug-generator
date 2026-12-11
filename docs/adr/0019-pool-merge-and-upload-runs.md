@@ -29,7 +29,11 @@ from `PLAN.md` §6, ADR-0008 and ADR-0012. These leave open:
   comes back is active again. A retired record's talkgroup plan is deleted.
 - **Higher `priority` wins**, from -100 to 100, default 0; ties go to the most recently
   seen record.
-- **Matching:** repeaters as in §6.2, with callsigns stored upper case. Records the
+- **Callsigns are optional.** Many existing codeplugs name channels without callsigns;
+  a repeater may arrive without one, and the user adds it in the pool (step 1c).
+  Without a callsign, a CSV row's default key is its name and frequencies.
+- **Matching:** repeaters as in §6.2, with callsigns stored upper case; records without
+  a callsign match by position only. Records the
   source already has are placed before new ones, and a repeater that this run has already
   matched is not matched again, so one file never merges two of its own rows.
   **Simplex channels** match on owner scope, frequency, mode and name (ignoring case).
@@ -60,6 +64,6 @@ from `PLAN.md` §6, ADR-0008 and ADR-0012. These leave open:
 - **Spring Data JDBC aggregates for the pool:** awkward for JSONB maps, upserts on
   partial indexes and set-based retirement.
 - **Background upload runs with progress over SSE:** more moving parts than M1 needs;
-  the generation pipeline (step 1d) brings that machinery.
+  the generation pipeline (step 1e) brings that machinery.
 - **Retire the merged row when any source stops reporting it:** one stale source would
   hide a repeater that others still report.

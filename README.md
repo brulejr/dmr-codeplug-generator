@@ -63,6 +63,7 @@ src/main/jte/             # JTE templates (.kte)
 src/main/resources/db/migration/       # Flyway migrations
 docker/                   # Dockerfile, initdb, and dev/ local/ prod/ compose files
 scripts/bootstrap.sh      # writes .env (gitignored) with the database settings
+scripts/cpeditor-to-csv.py  # converts a CPEditor channel export to the CSV import format
 bruno/                    # Bruno collection for the REST and actuator endpoints
 docs/                     # PLAN.md, ADRs, research notes, samples/ (made-up test files)
 .claude/                  # CLAUDE.md + CONVENTIONS.md for Claude Code

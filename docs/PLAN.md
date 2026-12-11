@@ -28,6 +28,17 @@ Goals:
 5. **Extend** through plugins on the ingest, transform and output sides, so new
    sources and radios are added without touching the core.
 
+The workflow (owner, 2026-12-11):
+
+1. **Import** from one or more sources, as often as needed.
+2. **Curate** the pool by hand: add missing callsigns, fix names and places, add or
+   hide records. Edits are the user's own and survive re-imports.
+3. **Assemble and check** for a device: a recipe selects and maps pool data, and the
+   fit to the device's limits is reported before anything is written.
+4. **Export** the device's files.
+
+Steps 1 and 2 repeat to build up the pool; steps 3 and 4 run per device.
+
 ## 2. Users and roles
 
 A multi-user web application for the owner and a few invited friends, hosted on the
@@ -463,7 +474,7 @@ later (backlog, §12.1).
 | ------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------- |
 | `kind`                                     | yes       | `repeater` or `simplex`                                                                           |
 | `name`                                     | yes       | display name                                                                                      |
-| `callsign`                                 | repeaters | repeater callsign                                                                                 |
+| `callsign`                                 | no        | repeater callsign; may be left blank and added in the pool later (ADR-0019)                      |
 | `rx_mhz`                                   | yes       | what the radio receives, MHz with up to 6 decimals                                                |
 | `tx_mhz`                                   | repeaters | what the radio transmits; defaults to `rx_mhz`                                                    |
 | `mode`                                     | yes       | `DMR`, `FM` or `MIXED`                                                                            |
@@ -473,7 +484,7 @@ later (backlog, §12.1).
 | `city`, `region`, `country`                | no        | location text; `country` ISO alpha-2                                                              |
 | `network`                                  | no        | e.g. `BrandMeister`, `TGIF`, `local`                                                              |
 | `talkgroups`                               | no        | static plan, e.g. `TS1:91,3100;TS2:3172` (network from `network`)                                 |
-| `key`                                      | no        | stable native key; defaults to `callsign` + `rx_mhz` + `tx_mhz`, or `name` + `rx_mhz` for simplex |
+| `key`                                      | no        | stable native key; defaults to `callsign` (else `name`) + `rx_mhz` + `tx_mhz`, or `name` + `rx_mhz` for simplex |
 
 A bad row becomes a run warning with its line number and is skipped. The run fails if
 more than `dmr.plugins.source-csv-import.max-bad-row-ratio` (default 0.2) of rows are
@@ -515,7 +526,7 @@ Details and links are in `SOURCES-AND-TARGETS.md`. Rules for every integration:
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Dashboard     | recent generations, source health badges (polling `hx-trigger="every 30s"`)                                                      |
 | Sources       | list, run now, run history; upload form with progress                                                                            |
-| Pool browser  | filter by area/network/mode, live search (`hx-trigger="keyup changed delay:300ms"`), provenance per record, map later            |
+| Pool browser  | filter by area/network/mode, live search (`hx-trigger="keyup changed delay:300ms"`), provenance per record, edit fields and undo per field, add and hide records (step 1c), map later |
 | Recipe editor | selection filters, ordered transform chain (add, reorder, remove rows), target + device; preview counts update as filters change |
 | Generate      | run with live progress (SSE via htmx 4's `hx-sse` extension, §5.7), report, download                                             |
 | Profile       | callsign, DMR ID                                                                                                                 |
@@ -585,8 +596,9 @@ sample `home` feature.
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1a (done) | `plugin-api`: descriptor, parameter schema, candidate set, IR, source/transform/target interfaces and supporting types (ADR-0011, ADR-0014, ADR-0018); parameter validation in `plugin`; `GET /api/plugins/{id}` | [auto] unit tests for parameter parsing and validation                                                                                               |
 | 1b (done) | `catalog` pool tables and merge (§6), `ingest` with upload runs, `source-csv-import` plugin (§6.4), sources page with upload and run history, read-only pool browser (ADR-0019)                        | [auto] Testcontainers: re-import updates, doesn't duplicate; cross-source merge; private rows invisible to another user; [auto] CSV bad-row handling |
-| 1c   | `target-qdmr` writing qdmr 0.15.x extensible YAML; a generic qdmr device profile                                                                                                            | [auto] golden tests: digital and analog channels, zones, talkgroups, RX group lists; [manual] golden opens in qdmr 0.15.1 without errors             |
-| 1d   | minimal `recipe` (name, select by sources + country/region, target + profile) and `generation` (select, expand per ADR-0013, one zone, run async per §5.7, ZIP + report, download)          | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [auto] expansion rules of ADR-0013; [auto] refuses without callsign or DMR ID; [manual] that YAML opens in qdmr and writes to the DM-32UV |
+| 1c   | pool editing (workflow step 2; design in ADR-0020 at the start of the step): edit a repeater's or simplex channel's fields in the browser (callsign, name, place, tones, network), kept as the user's own edit layer over the merged values; edited and source values shown side by side, undo per field; add a record by hand; hide a record from one's own pool | [auto] an edit survives a re-import of its source; [auto] edits are private to their user, also on shared rows; [auto] undo restores the merged value; [manual] add callsigns to imported repeaters in the browser |
+| 1d   | `target-qdmr` writing qdmr 0.15.x extensible YAML; a generic qdmr device profile                                                                                                            | [auto] golden tests: digital and analog channels, zones, talkgroups, RX group lists; [manual] golden opens in qdmr 0.15.1 without errors             |
+| 1e   | minimal `recipe` (name, select by sources + country/region, target + profile) and `generation` (select, expand per ADR-0013, one zone, run async per §5.7, ZIP + report, download)          | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [auto] expansion rules of ADR-0013; [auto] refuses without callsign or DMR ID; [manual] that YAML opens in qdmr and writes to the DM-32UV |
 
 ### M2–M7
 

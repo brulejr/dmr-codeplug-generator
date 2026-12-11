@@ -88,7 +88,7 @@ class CatalogService(
         (repeaterIds.values.toSet() + retired.repeaterIds).forEach { id ->
             val conflicts = recomputeRepeater(id, now)
             if (id in repeaterIds.values) {
-                val label = repository.repeaterProvenance(id).firstOrNull()?.fields?.let { "${it.callsign} ${formatMhz(it.rxHz)}" }
+                val label = repository.repeaterProvenance(id).firstOrNull()?.fields?.let { "${it.label()} ${formatMhz(it.rxHz)}" }
                 conflicts.forEach { warnings += "$label: ${it.describe()}" }
             }
         }
@@ -143,12 +143,13 @@ class CatalogService(
 
     /**
      * Same owner scope and frequencies (in the query), and the same callsign in any case or
-     * positions within the match radius. Active repeaters are preferred.
+     * positions within the match radius. Records without a callsign match by position only.
+     * Active repeaters are preferred.
      */
     private fun matchRepeater(origin: BatchOrigin, f: RepeaterFields): Long? {
         val here = f.location()
         return repository.repeaterCandidates(origin, f.rxHz, f.txHz).firstOrNull { c ->
-            c.callsign.equals(f.callsign, ignoreCase = true) ||
+            (c.callsign != null && f.callsign != null && c.callsign.equals(f.callsign, ignoreCase = true)) ||
                 (here != null && c.location != null && here.distanceKmTo(c.location) <= datafill.matchRadiusKm)
         }?.id
     }

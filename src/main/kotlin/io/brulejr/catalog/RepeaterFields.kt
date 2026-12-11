@@ -31,7 +31,7 @@ import io.brulejr.pluginapi.source.SourceRepeater
  * as merged into the `repeater` row. Tones are their text codes (ADR-0012).
  */
 data class RepeaterFields(
-    val callsign: String,
+    val callsign: String?,
     val name: String,
     val rxHz: Long,
     val txHz: Long,
@@ -47,12 +47,15 @@ data class RepeaterFields(
     val network: String? = null,
     val status: String = RepeaterStatus.UNKNOWN.name,
 ) {
+    /** The callsign, or the name when no source knows the callsign. */
+    fun label(): String = callsign ?: name
+
     fun location(): GeoPoint? = if (lat != null && lon != null) GeoPoint(lat, lon) else null
 
     companion object {
         /** Callsigns are stored upper case: they are case-insensitive, and sources differ. */
         fun of(r: SourceRepeater) = RepeaterFields(
-            callsign = r.callsign.uppercase(),
+            callsign = r.callsign?.uppercase(),
             name = r.name,
             rxHz = r.rxHz,
             txHz = r.txHz,

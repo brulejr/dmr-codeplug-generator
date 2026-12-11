@@ -117,7 +117,7 @@ class CsvImportReader(private val maxBadRowRatio: Double) {
 
         private fun addRepeater(v: Map<String, String>, line: Int) {
             val name = required(v, "name")
-            val callsign = required(v, "callsign").uppercase()
+            val callsign = v["callsign"]?.uppercase()
             val rxHz = parseMhz("rx_mhz", required(v, "rx_mhz"))
             val txHz = v["tx_mhz"]?.let { parseMhz("tx_mhz", it) } ?: rxHz
             val mode = mode(v, RepeaterMode.entries.map { it.name }).let { RepeaterMode.valueOf(it) }
@@ -128,7 +128,7 @@ class CsvImportReader(private val maxBadRowRatio: Double) {
                 requireNotNull(network) { "talkgroups need a network column value" }
                 parseTalkgroupPlan(text)
             }.orEmpty()
-            val key = v["key"] ?: "$callsign-$rxHz-$txHz"
+            val key = v["key"] ?: "${callsign ?: name}-$rxHz-$txHz"
             val repeater = SourceRepeater(
                 nativeKey = key,
                 callsign = callsign,

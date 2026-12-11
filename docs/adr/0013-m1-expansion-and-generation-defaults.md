@@ -4,7 +4,7 @@
 - Date: 2026-12-10
 
 ## Context
-Step 1d builds the first end-to-end codeplug from a minimal recipe. The plan said "one
+Step 1e (numbered 1d before pool editing became step 1c) builds the first end-to-end codeplug from a minimal recipe. The plan said "one
 channel per repeater × static talkgroup, one zone" but left open what happens to other
 kinds of records, which defaults apply, and when a generation should refuse to start.
 

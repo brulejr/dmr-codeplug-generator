@@ -112,6 +112,19 @@ class CsvImportReaderTest {
         }
 
         @Test
+        fun `a repeater without a callsign is keyed by its name`() {
+            val r = read(
+                """
+                kind,name,callsign,rx_mhz,tx_mhz,mode,color_code
+                repeater,Burke UHF,,449.125,444.125,DMR,5
+                """,
+            ).repeaters.single()
+            r.callsign shouldBe null
+            r.nativeKey shouldBe "Burke UHF-449125000-444125000"
+            warnings.shouldBeEmpty()
+        }
+
+        @Test
         fun `an unknown column is a warning on the header line, not an error`() {
             read(
                 """
@@ -150,8 +163,6 @@ class CsvImportReaderTest {
             oneBad("repeater,X,N0CALL,443.2,448.2,DMR,1,,,,TS1:91\n") shouldContain "need a network"
             warnings.clear()
             oneBad("repeater,X,N0CALL,443.2,448.2,DMR,1,,,BrandMeister,TS3:91\n") shouldContain "slot plan"
-            warnings.clear()
-            oneBad("repeater,X,,442.2,447.2,DMR,1,,,,\n") shouldContain "callsign is required"
             warnings.clear()
             oneBad("simplex,X,,446.0,,MIXED,1,,,,\n") shouldContain "must be one of DMR, FM"
             warnings.clear()

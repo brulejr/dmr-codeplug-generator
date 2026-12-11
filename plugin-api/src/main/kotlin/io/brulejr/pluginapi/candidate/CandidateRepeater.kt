@@ -31,7 +31,7 @@ import io.brulejr.pluginapi.radio.Tone
 /** A selected repeater with what transforms need to know about it (ADR-0011). Frequencies are the radio's (ADR-0012). */
 data class CandidateRepeater(
     val poolId: Long,
-    val callsign: String,
+    val callsign: String?,
     val name: String,
     val rxHz: Long,
     val txHz: Long,
@@ -48,8 +48,8 @@ data class CandidateRepeater(
     override val sourceIds: List<Long> = emptyList(),
 ) : Candidate {
     init {
-        require(rxHz > 0 && txHz > 0) { "repeater $callsign needs positive frequencies" }
-        require(mode == RepeaterMode.FM || colorCode in DmrLimits.COLOR_CODES) { "DMR repeater $callsign needs a color code 0 to 15" }
+        require(rxHz > 0 && txHz > 0) { "repeater $name needs positive frequencies" }
+        require(mode == RepeaterMode.FM || colorCode in DmrLimits.COLOR_CODES) { "DMR repeater $name needs a color code 0 to 15" }
     }
 
     override val id: String get() = StableIds.repeaterCandidate(poolId)

@@ -37,7 +37,7 @@
             <tbody>
             @for(r in repeaters.rows)
                 <tr class="${if (r.retired) "retired" else ""}">
-                    <td><a href="/pool/repeaters/${r.id}">${r.callsign}</a>@if(r.owned) <span class="badge">mine</span>@endif</td>
+                    <td><a href="/pool/repeaters/${r.id}">${r.callsign ?: "(none)"}</a>@if(r.owned) <span class="badge">mine</span>@endif</td>
                     <td>${r.name}</td>
                     <td>${r.rxMhz}</td>
                     <td>${r.txMhz}</td>
