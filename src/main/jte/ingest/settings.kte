@@ -1,0 +1,56 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.ingest.Source
+@import io.brulejr.pluginapi.parameter.ParameterSpec
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param source: Source
+@param canChange: Boolean
+@param settingSpecs: List<ParameterSpec>
+@param settingValues: Map<String, String>
+@param settingErrors: Map<String, String>
+@param saved: Boolean = false
+
+<%-- A source's settings: its plugin's parameters, used by every run. --%>
+<div id="source-settings" class="card mb-4">
+    <div class="card-header"><i class="bi bi-sliders"></i>Settings</div>
+    <div class="card-body">
+        @if(canChange)
+            <form method="post" action="/sources/${source.id}/params"
+                  hx-post="/sources/${source.id}/params" hx-target="#source-settings" hx-swap="outerHTML">
+                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                @template.plugin.parameterFields(specs = settingSpecs, values = settingValues, errors = settingErrors)
+                <button type="submit" class="btn btn-outline-primary"><i class="bi bi-check-lg me-1"></i>Save settings</button>
+                <div class="form-text">The next upload uses them.</div>
+            </form>
+        @else
+            <dl class="props">
+                @for(spec in settingSpecs)
+                    <dt>${spec.label}</dt><dd>${settingValues[spec.key] ?: spec.default ?: "—"}</dd>
+                @endfor
+            </dl>
+        @endif
+    </div>
+</div>
+@if(saved)
+    @template.ui.toast(message = "Settings saved")
+@endif

@@ -45,3 +45,4 @@ rootProject.name = "dmr-codeplug-generator"
 // plugins/, included here as it is added: include("plugins:<id>").
 include("plugin-api")
 include("plugins:source-csv-import")
+include("plugins:source-cpeditor-import")
