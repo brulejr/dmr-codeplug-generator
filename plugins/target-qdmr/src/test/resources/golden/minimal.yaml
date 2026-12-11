@@ -1,0 +1,30 @@
+---
+version: 0.15.1
+settings:
+  introLine1: "N0CALL"
+  introLine2: ""
+  micLevel: 3
+  speech: false
+  power: High
+  squelch: 1
+  vox: 0
+  defaultID: id1
+radioIDs:
+  - dmr: {id: id1, name: "N0CALL", number: 1234567}
+contacts: []
+groupLists: []
+channels:
+  - fm:
+      id: ch1
+      name: "2m Calling"
+      rxFrequency: 146.52 MHz
+      txFrequency: 146.52 MHz
+      rxOnly: false
+      power: High
+      admit: Always
+      rxTone: ~
+      txTone: ~
+      bandwidth: Wide
+zones: []
+scanLists: []
+...

@@ -6,6 +6,8 @@ One Gradle subproject per plugin (ADR-0001, PLAN.md §5.4):
   layout below.
 - `source-cpeditor-import`: CPEditor's own files for Radioddity radios, the JSON codeplug
   and the CSV channel export, grouped into repeaters with talkgroup plans (ADR-0021).
+- `target-qdmr`: the codeplug as qdmr 0.15.1 YAML, for qdmr or `dmrconf` to write to any
+  radio qdmr supports (ADR-0023).
 
 To add one, `plugins/<id>/`:
 

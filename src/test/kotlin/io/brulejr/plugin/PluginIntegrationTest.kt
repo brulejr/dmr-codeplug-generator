@@ -38,7 +38,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import tools.jackson.databind.json.JsonMapper
 
-/** Steps 0a and 1b: the application reports the plugins it loaded, now the CSV import. */
+/** Steps 0a and 1b: the application reports the plugins it loaded, now the CSV and CPEditor imports and the qdmr target. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration::class)
@@ -51,7 +51,7 @@ class PluginIntegrationTest(
     fun `info lists the loaded plugins`() {
         mockMvc.get("/actuator/info") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
-            jsonPath("$.plugins[*].id") { value(org.hamcrest.Matchers.containsInAnyOrder("source-csv-import", "source-cpeditor-import")) }
+            jsonPath("$.plugins[*].id") { value(org.hamcrest.Matchers.containsInAnyOrder("source-csv-import", "source-cpeditor-import", "target-qdmr")) }
         }
     }
 
@@ -61,7 +61,7 @@ class PluginIntegrationTest(
             status { isOk() }
             jsonPath("$.components.plugin.status") { value("UP") }
             jsonPath("$.components.plugin.details.counts.SOURCE") { value(2) }
-            jsonPath("$.components.plugin.details.counts.TARGET") { value(0) }
+            jsonPath("$.components.plugin.details.counts.TARGET") { value(1) }
         }
     }
 
@@ -69,7 +69,7 @@ class PluginIntegrationTest(
     fun `REST endpoint lists the plugins`() {
         mockMvc.get("/api/plugins") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
-            jsonPath("$.length()") { value(2) }
+            jsonPath("$.length()") { value(3) }
         }
     }
 
