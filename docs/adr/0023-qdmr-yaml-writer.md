@@ -1,9 +1,10 @@
 # ADR-0023: How the qdmr target writes its YAML
 
-- Status: proposed
+- Status: accepted (2026-12-11)
 - Date: 2026-12-11
 
 ## Context
+
 Step 1f writes the codeplug IR as qdmr's extensible YAML. ADR-0014 already settled that the
 file is written by hand in a fixed order, so the golden files cannot drift with a YAML
 library's formatting, and ADR-0015 that DMR user contacts go to qdmr's call-sign database,
@@ -12,6 +13,7 @@ the details below were taken from the qdmr v0.15.1 sources (`lib/channel.hh`,
 `lib/signaling.cc`, `lib/config.cc`) and its test and example files.
 
 ## Decision
+
 1. **Version.** The file says `version: 0.15.1`, the release qdmr writes as its own version.
 2. **Sections.** In this order: `settings`, `radioIDs`, `contacts`, `groupLists`, `channels`,
    `zones`, `scanLists`. An empty section is written as `[]`. Positioning, roaming, SMS and
@@ -44,6 +46,7 @@ the details below were taken from the qdmr v0.15.1 sources (`lib/channel.hh`,
 10. **File.** `codeplug.yaml` in the ZIP, changeable with `dmr.plugins.target-qdmr.file-name`.
 
 ## Consequences
+
 - The golden files are exact bytes; any change to the writer shows up as a golden diff to
   review and copy over (the test leaves the new output in `build/golden-actual/`).
 - Leaving optional keys out keeps the file short and lets newer qdmr releases supply their
@@ -52,6 +55,7 @@ the details below were taken from the qdmr v0.15.1 sources (`lib/channel.hh`,
   [manual] check); the tests check the YAML parses and every reference resolves.
 
 ## Alternatives considered
+
 - Writing `version: 0.14.1` like qdmr's example files: they predate 0.15, and qdmr reads an
   older version with compatibility shims the file does not need.
 - Writing every key with qdmr's `!<!default> ""` tag, as qdmr does when it saves: longer
