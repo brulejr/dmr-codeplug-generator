@@ -31,4 +31,5 @@ data class PlanEntry(
     val number: Int,
     val name: String?,
     val kind: String,
+    val talkgroupId: Long? = null,
 )

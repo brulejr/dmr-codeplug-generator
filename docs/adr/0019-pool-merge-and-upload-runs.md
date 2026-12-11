@@ -1,11 +1,13 @@
 # ADR-0019: How the pool merges source records, and how upload runs work (step 1b)
 
-- Status: proposed
+- Status: accepted (2026-12-11)
 - Date: 2026-12-11
 
 ## Context
+
 Step 1b builds the pool (`catalog`), source runs (`ingest`) and the CSV import plugin
 from `PLAN.md` §6, ADR-0008 and ADR-0012. These leave open:
+
 - how the merge reaches the database, given JSONB provenance and set-based updates;
 - whether an upload runs in the request or in the background;
 - what "retired" means when several sources report one repeater;
@@ -15,6 +17,7 @@ from `PLAN.md` §6, ADR-0008 and ADR-0012. These leave open:
 - who may create shared sources, and how API tools post without a CSRF token.
 
 ## Decision
+
 - **Plain SQL with `JdbcClient`** for `catalog` and `ingest`, not Spring Data
   repositories. Tones are written and read as their text codes in that SQL; ADR-0012's
   Spring Data converter is not needed. `account` keeps its repository.
@@ -53,6 +56,7 @@ from `PLAN.md` §6, ADR-0008 and ADR-0012. These leave open:
   so browsers never send that header on their own.
 
 ## Consequences
+
 - The merge is readable top to bottom in `CatalogService.merge`, with its SQL in one
   repository, and it is tested against PostgreSQL.
 - An upload's result is on screen when the request returns; very large files would hold
@@ -61,6 +65,7 @@ from `PLAN.md` §6, ADR-0008 and ADR-0012. These leave open:
   lowering a source restores the others' values.
 
 ## Alternatives considered
+
 - **Spring Data JDBC aggregates for the pool:** awkward for JSONB maps, upserts on
   partial indexes and set-based retirement.
 - **Background upload runs with progress over SSE:** more moving parts than M1 needs;

@@ -247,6 +247,11 @@ time.just-now { color: #16a34a; font-weight: 600; }
 /* A retired repeater or simplex channel: still listed, but no source reports it any more. */
 tr.retired > * { color: var(--bs-secondary-color); }
 tr.retired a { color: inherit; }
+/* Rows that open a record: a click anywhere on them follows their link (console.js). */
+tr[data-href] { cursor: pointer; }
+/* Missing data in lists: red when a codeplug needs it, yellow when it is only good to have. */
+.badge.missing-critical { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); border: 1px solid var(--bs-danger-border-subtle); font-weight: 500; }
+.badge.missing-note { background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); border: 1px solid var(--bs-warning-border-subtle); font-weight: 500; }
 .freq { font-family: var(--bs-font-monospace); font-size: .85em; white-space: nowrap; }
 .warning-list { max-height: 16rem; overflow-y: auto; padding-left: 1.1rem; margin: .35rem 0 0; font-size: .85rem; }
 

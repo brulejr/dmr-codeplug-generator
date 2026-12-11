@@ -186,6 +186,21 @@
     }
   }
 
+  // Rows with data-href open like their link: a click anywhere on the row, except on a
+  // control in it or while selecting text. Ctrl/Cmd-click opens a new tab, as on a link.
+  document.addEventListener('click', function (event) {
+    var row = event.target.closest && event.target.closest('tr[data-href]');
+    if (!row || event.target.closest('a, button, input, select, textarea, label')) return;
+    if (String(window.getSelection())) return;
+    var href = row.getAttribute('data-href');
+    if (event.ctrlKey || event.metaKey) {
+      window.open(href, '_blank');
+      return;
+    }
+    var link = row.querySelector('a[href="' + href + '"]');
+    if (link) link.click(); else window.location.assign(href);
+  });
+
   // htmx 4 may process the first page before this deferred script runs, so onLoad alone
   // would miss it: prepare the page here too.
   prepare(document);

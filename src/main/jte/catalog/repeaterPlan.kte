@@ -1,0 +1,119 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.catalog.RepeaterDetail
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param repeater: RepeaterDetail
+@param planValues: Map<String, String>
+@param planErrors: Map<String, String>
+@param message: String? = null
+
+<%-- The talkgroup plan in use for the viewer: a source's, or their own copy (ADR-0022). --%>
+!{val ownPlan = repeater.planEdited}
+!{val from = repeater.plan.firstOrNull()?.sourceName}
+<div id="repeater-plan" class="card mb-4">
+    <div class="card-header"><i class="bi bi-diagram-3"></i>Talkgroup plan
+        @if(ownPlan && !repeater.manual)<span class="badge text-bg-warning ms-1">your plan</span>@endif
+    </div>
+    @if(!repeater.digital)
+        @template.ui.empty(icon = "bi-diagram-3", heading = "No talkgroups", text = "An FM repeater has no talkgroup plan.")
+    @else
+        @if(repeater.plan.isEmpty())
+            @template.ui.empty(icon = "bi-diagram-3", heading = "No talkgroup plan", text = if (ownPlan) "Add the talkgroups this repeater carries." else "No source gives one for this repeater.")
+        @else
+            <div class="table-responsive">
+                <table class="table">
+                    <thead><tr><th>Slot</th><th>Talkgroup</th><th>Number</th><th>Network</th>@if(ownPlan)<th></th>@endif</tr></thead>
+                    <tbody>
+                    @for(e in repeater.plan)
+                        <tr>
+                            <td>TS${e.timeslot}</td><td>${e.name ?: "TG " + e.number}</td><td>${e.number}</td><td>${e.network}</td>
+                            @if(ownPlan)
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-danger" aria-label="Remove ${e.name ?: "TG " + e.number}"
+                                            hx-post="/pool/repeaters/${repeater.id}/plan/remove?timeslot=${e.timeslot}&talkgroupId=${e.talkgroupId}"
+                                            hx-target="#repeater-plan" hx-swap="outerHTML"><i class="bi bi-x-lg"></i></button>
+                                </td>
+                            @endif
+                        </tr>
+                    @endfor
+                    </tbody>
+                </table>
+            </div>
+        @endif
+        <div class="card-body border-top">
+            @if(ownPlan)
+                <form method="post" action="/pool/repeaters/${repeater.id}/plan/add"
+                      hx-post="/pool/repeaters/${repeater.id}/plan/add" hx-target="#repeater-plan" hx-swap="outerHTML">
+                    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-sm-2">
+                            <label class="form-label" for="plan-timeslot">Slot</label>
+                            <select id="plan-timeslot" name="plan.timeslot" class="form-select">
+                                @for(ts in listOf("1", "2"))
+                                    <option value="${ts}" selected="${ts == planValues["timeslot"]}">TS${ts}</option>
+                                @endfor
+                            </select>
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label" for="plan-number">Number</label>
+                            <input id="plan-number" name="plan.number" value="${planValues["number"] ?: ""}" inputmode="numeric" required
+                                   class="form-control ${if (planErrors.containsKey("number")) "is-invalid" else ""}">
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label" for="plan-network">Network</label>
+                            <input id="plan-network" name="plan.network" value="${planValues["network"] ?: ""}" maxlength="100" required
+                                   class="form-control ${if (planErrors.containsKey("network")) "is-invalid" else ""}">
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label" for="plan-name">Name</label>
+                            <input id="plan-name" name="plan.name" value="${planValues["name"] ?: ""}" maxlength="200" placeholder="optional"
+                                   class="form-control ${if (planErrors.containsKey("name")) "is-invalid" else ""}">
+                        </div>
+                        <div class="col-sm-1">
+                            <button type="submit" class="btn btn-outline-primary w-100" aria-label="Add talkgroup"><i class="bi bi-plus-lg"></i></button>
+                        </div>
+                    </div>
+                    @for(error in planErrors.entries)
+                        <div class="invalid-feedback d-block">${error.key.replaceFirstChar { it.uppercase() }.replace("Timeslot", "Slot")} ${error.value}</div>
+                    @endfor
+                </form>
+                @if(!repeater.manual)
+                    <button type="button" class="btn btn-sm btn-link px-0 mt-2"
+                            hx-post="/pool/repeaters/${repeater.id}/plan/undo" hx-target="#repeater-plan" hx-swap="outerHTML"
+                            hx-confirm="Drop your plan and use the sources' plan again?" data-confirm-label="Use the sources' plan">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>Use the sources' plan again</button>
+                @endif
+            @else
+                <div class="d-flex align-items-center gap-3">
+                    <button type="button" class="btn btn-outline-primary"
+                            hx-post="/pool/repeaters/${repeater.id}/plan/edit" hx-target="#repeater-plan" hx-swap="outerHTML">
+                        <i class="bi bi-pencil me-1"></i>Edit plan</button>
+                    <div class="form-text m-0">${if (from != null) "This is the plan from " + from + ". Editing makes a copy of your own." else "Editing starts a plan of your own."}</div>
+                </div>
+            @endif
+        </div>
+    @endif
+</div>
+@if(message != null)
+    @template.ui.toast(message = message)
+@endif

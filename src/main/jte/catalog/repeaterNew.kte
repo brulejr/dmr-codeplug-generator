@@ -1,0 +1,56 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.catalog.EditRow
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param values: Map<String, String>
+@param errors: Map<String, String>
+@param rows: List<EditRow>
+
+@template.layout(title = "Add a repeater", active = "pool", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <div class="small mb-1"><a href="/pool" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Pool</a></div>
+            <h1>Add a repeater</h1>
+            <p class="lead-text">One no source reports. It is yours alone, and no import changes it.</p>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-xl-6">
+            <div class="card">
+                <div class="card-body">
+                    <form method="post" action="/pool/repeaters" hx-post="/pool/repeaters" hx-target="body">
+                        <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                        @template.catalog.frequencyField(field = "rxMhz", label = "Radio receives", value = values["rxMhz"] ?: "", error = errors["rxMhz"], help = "The repeater's output.")
+                        @template.catalog.frequencyField(field = "txMhz", label = "Radio transmits", value = values["txMhz"] ?: "", error = errors["txMhz"], help = "The repeater's input.")
+                        @template.catalog.modeField(value = values["mode"] ?: "DMR", error = errors["mode"], modes = listOf("DMR", "FM", "MIXED"))
+                        @template.catalog.editRows(rows = rows, manual = true, undoPath = "", target = "")
+                        <div class="d-flex align-items-center gap-3 mt-3">
+                            <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add repeater</button>
+                            <div class="form-text m-0">A DMR repeater starts with an empty talkgroup plan; add its talkgroups next.</div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+`)

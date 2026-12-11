@@ -22,7 +22,7 @@
 
 package io.brulejr.catalog
 
-/** A row of the pool browser's repeater list. [sources] counts the sources still reporting it. */
+/** A row of the pool browser's repeater list. [sources] counts the sources still reporting it; [sourceNames] names them. */
 data class RepeaterSummary(
     val id: Long,
     val callsign: String?,
@@ -38,7 +38,23 @@ data class RepeaterSummary(
     val owned: Boolean,
     val retired: Boolean,
     val sources: Int,
+    val edited: Boolean = false,
+    val hidden: Boolean = false,
+    val manual: Boolean = false,
+    /** Talkgroups in the plan in use for the viewer: their own, or the highest-priority source's. */
+    val talkgroups: Int = 0,
+    /** The sources still reporting it, highest priority first. */
+    val sourceNames: List<String> = emptyList(),
 ) {
     val rxMhz: String get() = formatMhz(rxHz)
     val txMhz: String get() = formatMhz(txHz)
+
+    // Missing data, for the pool list (ADR-0022). Critical: a DMR channel cannot be built
+    // without it (ADR-0013). Non-critical: the codeplug works, but is harder to use.
+    val digital: Boolean get() = mode != "FM"
+    val missingColorCode: Boolean get() = digital && colorCode == null
+    val missingPlan: Boolean get() = digital && talkgroups == 0
+    val missingCallsign: Boolean get() = callsign == null
+    val missingPlace: Boolean get() = city == null && region == null && country == null
+    val missingNetwork: Boolean get() = digital && network == null
 }

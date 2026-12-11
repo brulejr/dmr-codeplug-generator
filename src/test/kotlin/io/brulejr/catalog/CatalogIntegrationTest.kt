@@ -68,8 +68,8 @@ class CatalogIntegrationTest(
     private fun account(): Long =
         accountService.recordLogin(LoginIdentity("test", UUID.randomUUID().toString(), "tester", null, admin = false)).id!!
 
-    private fun source(owner: Long?, priority: Int = 0): Long =
-        ingestRepository.insertSource("source-csv-import", "Source ${UUID.randomUUID()}", owner, priority, emptyMap(), Instant.now())
+    private fun source(owner: Long?, priority: Int = 0, name: String = "Source ${UUID.randomUUID()}"): Long =
+        ingestRepository.insertSource("source-csv-import", name, owner, priority, emptyMap(), Instant.now())
 
     private fun merge(sourceId: Long, owner: Long?, batch: SourceBatch, snapshot: Boolean = true): MergeResult {
         val runId = ingestRepository.insertRun(sourceId, if (snapshot) RunTrigger.UPLOAD else RunTrigger.MANUAL, null, null, Instant.now())
@@ -139,8 +139,8 @@ class CatalogIntegrationTest(
     @Test
     fun `two sources reporting one repeater merge into one row, the higher priority's values winning`() {
         val owner = account()
-        val low = source(owner, priority = 0)
-        val high = source(owner, priority = 10)
+        val low = source(owner, priority = 0, name = "A low source")
+        val high = source(owner, priority = 10, name = "Z high source")
         val rx = freq()
         merge(low, owner, SourceBatch(repeaters = listOf(repeater("x", rx, name = "Low name", city = "Testville"))))
 
@@ -150,6 +150,7 @@ class CatalogIntegrationTest(
         row.name shouldBe "High name"
         row.city shouldBe "Testville"
         row.sources shouldBe 2
+        row.sourceNames shouldContainExactly listOf("Z high source", "A low source")
         result.warnings.single() shouldContain "name differs"
         catalog.repeater(owner, row.id)!!.conflicts.map { it.field } shouldContainExactly listOf("name")
     }

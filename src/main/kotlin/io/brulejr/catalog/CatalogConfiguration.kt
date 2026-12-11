@@ -26,6 +26,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 
@@ -38,8 +39,25 @@ class CatalogConfiguration {
         CatalogRepository(jdbcClient, jsonMapper)
 
     @Bean
-    fun catalogService(catalogRepository: CatalogRepository, catalogDatafill: CatalogDatafill, clock: Clock): CatalogService =
-        CatalogService(catalogRepository, catalogDatafill, clock)
+    fun poolEditRepository(jdbcClient: JdbcClient, jsonMapper: JsonMapper): PoolEditRepository =
+        PoolEditRepository(jdbcClient, jsonMapper)
+
+    @Bean
+    fun catalogService(
+        catalogRepository: CatalogRepository,
+        poolEditRepository: PoolEditRepository,
+        catalogDatafill: CatalogDatafill,
+        clock: Clock,
+    ): CatalogService = CatalogService(catalogRepository, poolEditRepository, catalogDatafill, clock)
+
+    @Bean
+    fun poolEditService(
+        catalogService: CatalogService,
+        catalogRepository: CatalogRepository,
+        poolEditRepository: PoolEditRepository,
+        transactionTemplate: TransactionTemplate,
+        clock: Clock,
+    ): PoolEditService = PoolEditService(catalogService, catalogRepository, poolEditRepository, transactionTemplate, clock)
 
     @Bean
     fun catalogHealthIndicator(catalogService: CatalogService): CatalogHealthIndicator = CatalogHealthIndicator(catalogService)

@@ -1,0 +1,29 @@
+info:
+  name: Add Repeater
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{dmr_codeplug_generator_url}}/api/pool/repeaters"
+  body:
+    type: json
+    data: |-
+      {
+        "rxMhz": "448.575",
+        "txMhz": "443.575",
+        "mode": "DMR",
+        "name": "Sample Hill",
+        "callsign": "N0CALL",
+        "colorCode": 1
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -54,7 +54,7 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
         jdbc.sql(
             """
             SELECT r.id, r.callsign, r.lat, r.lon, r.retired_at FROM repeater r
-            WHERE r.owner_id IS NOT DISTINCT FROM :owner AND r.rx_hz = :rx AND r.tx_hz = :tx
+            WHERE r.owner_id IS NOT DISTINCT FROM :owner AND r.rx_hz = :rx AND r.tx_hz = :tx AND NOT r.manual
               AND NOT EXISTS (SELECT 1 FROM repeater_provenance p
                               WHERE p.repeater_id = r.id AND p.source_id = :source AND p.last_run_id = :run)
             ORDER BY (r.retired_at IS NULL) DESC, r.id
@@ -67,16 +67,17 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
             }
             .list()
 
-    fun insertRepeater(ownerId: Long?, f: RepeaterFields, now: Instant): Long =
+    /** A new row; a [manual] one is added by hand (ADR-0022) and never matched by a source. */
+    fun insertRepeater(ownerId: Long?, f: RepeaterFields, now: Instant, manual: Boolean = false): Long =
         jdbc.sql(
             """
             INSERT INTO repeater (owner_id, callsign, name, rx_hz, tx_hz, mode, color_code, rx_tone, tx_tone,
-                                  lat, lon, city, region, country, network, status, updated_at)
+                                  lat, lon, city, region, country, network, status, updated_at, manual)
             VALUES (:owner, :callsign, :name, :rx, :tx, :mode, :cc, :rxTone, :txTone,
-                    :lat, :lon, :city, :region, :country, :network, :status, :now)
+                    :lat, :lon, :city, :region, :country, :network, :status, :now, :manual)
             RETURNING id
             """,
-        ).param("owner", ownerId).repeaterParams(f).param("now", Timestamp.from(now))
+        ).param("owner", ownerId).repeaterParams(f).param("now", Timestamp.from(now)).param("manual", manual)
             .query(Long::class.java).single()
 
     fun updateRepeater(id: Long, f: RepeaterFields, retiredAt: Instant?, now: Instant) {
@@ -134,7 +135,7 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
         jdbc.sql(
             """
             SELECT c.id FROM simplex_channel c
-            WHERE c.owner_id IS NOT DISTINCT FROM :owner AND c.freq_hz = :freq AND c.mode = :mode
+            WHERE c.owner_id IS NOT DISTINCT FROM :owner AND c.freq_hz = :freq AND c.mode = :mode AND NOT c.manual
               AND lower(c.name) = lower(:name)
               AND NOT EXISTS (SELECT 1 FROM simplex_channel_provenance p
                               WHERE p.simplex_channel_id = c.id AND p.source_id = :source AND p.last_run_id = :run)
@@ -144,13 +145,14 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
             .param("source", origin.sourceId).param("run", origin.runId)
             .query(Long::class.java).optional().orElse(null)
 
-    fun insertSimplex(ownerId: Long?, f: SimplexFields, now: Instant): Long =
+    fun insertSimplex(ownerId: Long?, f: SimplexFields, now: Instant, manual: Boolean = false): Long =
         jdbc.sql(
             """
-            INSERT INTO simplex_channel (owner_id, name, freq_hz, mode, color_code, rx_tone, tx_tone, updated_at)
-            VALUES (:owner, :name, :freq, :mode, :cc, :rxTone, :txTone, :now) RETURNING id
+            INSERT INTO simplex_channel (owner_id, name, freq_hz, mode, color_code, rx_tone, tx_tone, updated_at, manual)
+            VALUES (:owner, :name, :freq, :mode, :cc, :rxTone, :txTone, :now, :manual) RETURNING id
             """,
-        ).param("owner", ownerId).simplexParams(f).param("now", Timestamp.from(now)).query(Long::class.java).single()
+        ).param("owner", ownerId).simplexParams(f).param("now", Timestamp.from(now)).param("manual", manual)
+            .query(Long::class.java).single()
 
     fun updateSimplex(id: Long, f: SimplexFields, retiredAt: Instant?, now: Instant) {
         jdbc.sql(
@@ -261,7 +263,7 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
     fun plans(repeaterId: Long): List<PlanEntry> =
         jdbc.sql(
             """
-            SELECT s.name AS source_name, s.priority, a.timeslot, t.network, t.number, t.name, a.kind
+            SELECT s.name AS source_name, s.priority, a.timeslot, t.network, t.number, t.name, a.kind, t.id AS talkgroup_id
             FROM talkgroup_assignment a JOIN talkgroup t ON t.id = a.talkgroup_id JOIN source s ON s.id = a.source_id
             WHERE a.repeater_id = :id ORDER BY s.priority DESC, s.name, a.timeslot, t.number
             """,
@@ -269,7 +271,7 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
             .query { rs, _ ->
                 PlanEntry(
                     rs.getString("source_name"), rs.getInt("priority"), rs.getInt("timeslot"), rs.getString("network"),
-                    rs.getInt("number"), rs.getString("name"), rs.getString("kind"),
+                    rs.getInt("number"), rs.getString("name"), rs.getString("kind"), rs.getLong("talkgroup_id"),
                 )
             }
             .list()
@@ -277,7 +279,7 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
     // --- reading the pool, scoped to a viewer -------------------------------------------
 
     fun repeaters(viewerId: Long, filter: PoolFilter, limit: Int): PoolPage<RepeaterSummary> {
-        val where = mutableListOf("(r.owner_id IS NULL OR r.owner_id = :viewer)")
+        val where = mutableListOf("TRUE")
         val params = mutableMapOf<String, Any>("viewer" to viewerId, "limit" to limit + 1)
         filter.q?.let {
             where += "(r.callsign ILIKE :like OR r.name ILIKE :like OR r.city ILIKE :like OR r.region ILIKE :like)"
@@ -287,10 +289,14 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
         filter.country?.let { where += "r.country = :country"; params["country"] = it }
         filter.network?.let { where += "lower(r.network) = lower(:network)"; params["network"] = it }
         if (!filter.includeRetired) where += "r.retired_at IS NULL"
+        if (!filter.includeHidden) where += "NOT r.hidden"
         val rows = jdbc.sql(
             """
-            SELECT r.*, (SELECT count(*) FROM repeater_provenance p WHERE p.repeater_id = r.id AND p.retired_at IS NULL) AS sources
-            FROM repeater r WHERE ${where.joinToString(" AND ")}
+            SELECT r.*, (SELECT count(*) FROM repeater_provenance p WHERE p.repeater_id = r.id AND p.retired_at IS NULL) AS sources,
+                   (SELECT array_agg(s.name ORDER BY s.priority DESC, s.name) FROM repeater_provenance p JOIN source s ON s.id = p.source_id
+                    WHERE p.repeater_id = r.id AND p.retired_at IS NULL) AS source_names,
+                   $PLAN_SIZE AS talkgroups
+            FROM $POOL_REPEATERS WHERE ${where.joinToString(" AND ")}
             ORDER BY r.country NULLS LAST, r.region NULLS LAST, r.city NULLS LAST, r.callsign, r.rx_hz, r.id
             LIMIT :limit
             """,
@@ -310,19 +316,22 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
                 owned = rs.getObject("owner_id") != null,
                 retired = rs.getTimestamp("retired_at") != null,
                 sources = rs.getInt("sources"),
+                edited = rs.getBoolean("edited"),
+                hidden = rs.getBoolean("hidden"),
+                manual = rs.getBoolean("manual"),
+                talkgroups = rs.getInt("talkgroups"),
+                sourceNames = names(rs),
             )
         }.list()
         return PoolPage(rows.take(limit), rows.size > limit)
     }
 
+    /** A row the viewer may see, its merged values in both [RepeaterDetail.merged] and [RepeaterDetail.fields]. */
     fun repeater(viewerId: Long, id: Long): RepeaterDetail? =
         jdbc.sql("SELECT * FROM repeater WHERE id = :id AND (owner_id IS NULL OR owner_id = :viewer)")
             .param("id", id).param("viewer", viewerId)
             .query { rs, _ ->
-                RepeaterDetail(
-                    id = rs.getLong("id"),
-                    owned = rs.getObject("owner_id") != null,
-                    fields = RepeaterFields(
+                val fields = RepeaterFields(
                         callsign = rs.getString("callsign"),
                         name = rs.getString("name"),
                         rxHz = rs.getLong("rx_hz"),
@@ -338,27 +347,40 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
                         country = rs.getString("country"),
                         network = rs.getString("network"),
                         status = rs.getString("status"),
-                    ),
+                    )
+                RepeaterDetail(
+                    id = rs.getLong("id"),
+                    owned = rs.getObject("owner_id") != null,
+                    manual = rs.getBoolean("manual"),
+                    merged = fields,
+                    fields = fields,
+                    edits = emptyMap(),
+                    hidden = false,
+                    planEdited = false,
                     retiredAt = rs.getTimestamp("retired_at")?.toInstant(),
                     updatedAt = rs.getTimestamp("updated_at").toInstant(),
                     provenance = emptyList(),
                     plans = emptyList(),
+                    plan = emptyList(),
                     conflicts = emptyList(),
                 )
             }
             .optional().orElse(null)
 
     fun simplex(viewerId: Long, filter: PoolFilter, limit: Int): PoolPage<SimplexSummary> {
-        val where = mutableListOf("(c.owner_id IS NULL OR c.owner_id = :viewer)")
+        val where = mutableListOf("TRUE")
         val params = mutableMapOf<String, Any>("viewer" to viewerId, "limit" to limit + 1)
         filter.q?.let { where += "c.name ILIKE :like"; params["like"] = like(it) }
         filter.mode?.let { where += "c.mode = :mode"; params["mode"] = it }
         if (!filter.includeRetired) where += "c.retired_at IS NULL"
+        if (!filter.includeHidden) where += "NOT c.hidden"
         val rows = jdbc.sql(
             """
             SELECT c.*, (SELECT count(*) FROM simplex_channel_provenance p
-                         WHERE p.simplex_channel_id = c.id AND p.retired_at IS NULL) AS sources
-            FROM simplex_channel c WHERE ${where.joinToString(" AND ")}
+                         WHERE p.simplex_channel_id = c.id AND p.retired_at IS NULL) AS sources,
+                   (SELECT array_agg(s.name ORDER BY s.priority DESC, s.name) FROM simplex_channel_provenance p JOIN source s ON s.id = p.source_id
+                    WHERE p.simplex_channel_id = c.id AND p.retired_at IS NULL) AS source_names
+            FROM $POOL_SIMPLEX WHERE ${where.joinToString(" AND ")}
             ORDER BY c.freq_hz, c.name, c.id LIMIT :limit
             """,
         ).params(params).query { rs, _ ->
@@ -373,10 +395,43 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
                 owned = rs.getObject("owner_id") != null,
                 retired = rs.getTimestamp("retired_at") != null,
                 sources = rs.getInt("sources"),
+                edited = rs.getBoolean("edited"),
+                hidden = rs.getBoolean("hidden"),
+                manual = rs.getBoolean("manual"),
+                sourceNames = names(rs),
             )
         }.list()
         return PoolPage(rows.take(limit), rows.size > limit)
     }
+
+    /** A simplex channel the viewer may see, its merged values in both [SimplexDetail.merged] and [SimplexDetail.fields]. */
+    fun simplexChannel(viewerId: Long, id: Long): SimplexDetail? =
+        jdbc.sql("SELECT * FROM simplex_channel WHERE id = :id AND (owner_id IS NULL OR owner_id = :viewer)")
+            .param("id", id).param("viewer", viewerId)
+            .query { rs, _ ->
+                val fields = SimplexFields(
+                    name = rs.getString("name"),
+                    freqHz = rs.getLong("freq_hz"),
+                    mode = rs.getString("mode"),
+                    colorCode = rs.getObject("color_code")?.let { (it as Number).toInt() },
+                    rxTone = rs.getString("rx_tone"),
+                    txTone = rs.getString("tx_tone"),
+                )
+                SimplexDetail(
+                    id = rs.getLong("id"),
+                    owned = rs.getObject("owner_id") != null,
+                    manual = rs.getBoolean("manual"),
+                    merged = fields,
+                    fields = fields,
+                    edits = emptyMap(),
+                    hidden = false,
+                    retiredAt = rs.getTimestamp("retired_at")?.toInstant(),
+                    updatedAt = rs.getTimestamp("updated_at").toInstant(),
+                    provenance = emptyList(),
+                    conflicts = emptyList(),
+                )
+            }
+            .optional().orElse(null)
 
     /** What [viewerId] can see in the pool: shared rows and their own. */
     fun counts(viewerId: Long): PoolCounts =
@@ -385,10 +440,9 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
             SELECT count(*) FILTER (WHERE r.retired_at IS NULL) AS repeaters,
                    count(*) FILTER (WHERE r.retired_at IS NULL AND r.callsign IS NULL) AS without_callsign,
                    count(*) FILTER (WHERE r.retired_at IS NOT NULL) AS retired,
-                   (SELECT count(*) FROM simplex_channel c
-                     WHERE c.retired_at IS NULL AND (c.owner_id IS NULL OR c.owner_id = :viewer)) AS simplex
-            FROM repeater r
-            WHERE r.owner_id IS NULL OR r.owner_id = :viewer
+                   (SELECT count(*) FROM $POOL_SIMPLEX WHERE c.retired_at IS NULL AND NOT c.hidden) AS simplex
+            FROM $POOL_REPEATERS
+            WHERE NOT r.hidden
             """,
         ).param("viewer", viewerId).query { rs, _ ->
             PoolCounts(rs.getLong("repeaters"), rs.getLong("without_callsign"), rs.getLong("retired"), rs.getLong("simplex"))
@@ -426,6 +480,10 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
         fields = fields,
     )
 
+    /** The `source_names` array column; null when no source reports the row any more. */
+    private fun names(rs: ResultSet): List<String> =
+        (rs.getArray("source_names")?.array as Array<*>?)?.map { it.toString() }.orEmpty()
+
     private fun location(rs: ResultSet): GeoPoint? {
         val lat = rs.getObject("lat") as Double? ?: return null
         val lon = rs.getObject("lon") as Double? ?: return null
@@ -438,5 +496,57 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
     private companion object {
         /** Any fixed number; it only has to be the same for every merge. */
         const val MERGE_LOCK = 1_480_001L
+
+        /** A column of [alias]'s row, or the viewer's edit of it when the edit has [field] (ADR-0022). */
+        fun over(alias: String, field: String, column: String, type: String? = null): String {
+            val edited = if (type == null) "e.fields->>'$field'" else "CAST(e.fields->>'$field' AS $type)"
+            return "CASE WHEN jsonb_exists(e.fields, '$field') THEN $edited ELSE $alias.$column END AS $column"
+        }
+
+        /**
+         * The repeaters `:viewer` may see, as `r`, with their edits laid over the merged values;
+         * `hidden` and `edited` are the viewer's. Every reader of a user's pool values goes through it.
+         */
+        val POOL_REPEATERS = """
+            (SELECT r.id, r.owner_id, r.manual, r.rx_hz, r.tx_hz, r.mode,
+                    ${over("r", "callsign", "callsign")}, ${over("r", "name", "name")},
+                    ${over("r", "colorCode", "color_code", "smallint")},
+                    ${over("r", "rxTone", "rx_tone")}, ${over("r", "txTone", "tx_tone")},
+                    ${over("r", "lat", "lat", "double precision")}, ${over("r", "lon", "lon", "double precision")},
+                    ${over("r", "city", "city")}, ${over("r", "region", "region")}, ${over("r", "country", "country")},
+                    ${over("r", "network", "network")}, ${over("r", "status", "status")},
+                    r.retired_at, r.updated_at,
+                    COALESCE(e.hidden, FALSE) AS hidden, COALESCE(e.plan_edited, FALSE) AS plan_edited,
+                    NOT r.manual AND (COALESCE(e.fields, CAST('{}' AS jsonb)) <> CAST('{}' AS jsonb)
+                                      OR COALESCE(e.plan_edited, FALSE)) AS edited
+             FROM repeater r LEFT JOIN repeater_edit e ON e.repeater_id = r.id AND e.account_id = :viewer
+             WHERE r.owner_id IS NULL OR r.owner_id = :viewer) r
+        """.trimIndent()
+
+        /**
+         * The size of the plan in use for `:viewer` on repeater `r` of [POOL_REPEATERS]: their own
+         * plan, or the plan of the highest-priority source that gives one (ADR-0012), as
+         * [CatalogService.repeater] picks it.
+         */
+        val PLAN_SIZE = """
+            CASE WHEN r.plan_edited
+                THEN (SELECT count(*) FROM repeater_plan_edit pe WHERE pe.account_id = :viewer AND pe.repeater_id = r.id)
+                ELSE (SELECT count(*) FROM talkgroup_assignment a WHERE a.repeater_id = r.id AND a.source_id =
+                        (SELECT a2.source_id FROM talkgroup_assignment a2 JOIN source s ON s.id = a2.source_id
+                         WHERE a2.repeater_id = r.id ORDER BY s.priority DESC, s.name LIMIT 1))
+            END
+        """.trimIndent()
+
+        /** The simplex channels `:viewer` may see, as `c`, with their edits laid over the merged values. */
+        val POOL_SIMPLEX = """
+            (SELECT c.id, c.owner_id, c.manual, c.freq_hz, c.mode, ${over("c", "name", "name")},
+                    ${over("c", "colorCode", "color_code", "smallint")},
+                    ${over("c", "rxTone", "rx_tone")}, ${over("c", "txTone", "tx_tone")},
+                    c.retired_at, c.updated_at,
+                    COALESCE(e.hidden, FALSE) AS hidden,
+                    NOT c.manual AND COALESCE(e.fields, CAST('{}' AS jsonb)) <> CAST('{}' AS jsonb) AS edited
+             FROM simplex_channel c LEFT JOIN simplex_edit e ON e.simplex_channel_id = c.id AND e.account_id = :viewer
+             WHERE c.owner_id IS NULL OR c.owner_id = :viewer) c
+        """.trimIndent()
     }
 }

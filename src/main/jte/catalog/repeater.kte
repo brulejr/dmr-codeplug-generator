@@ -19,10 +19,14 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
+@import io.brulejr.catalog.EditRow
 @import io.brulejr.catalog.RepeaterDetail
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param repeater: RepeaterDetail
+@param rows: List<EditRow>
+@param planValues: Map<String, String>
+@param planErrors: Map<String, String>
 
 !{val retiredAt = repeater.retiredAt}
 !{val f = repeater.fields}
@@ -30,16 +34,42 @@
     <div class="page-header">
         <div>
             <div class="small mb-1"><a href="/pool" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Pool</a></div>
-            <h1>${f.callsign ?: "No callsign"} · ${f.name}@if(repeater.owned) <span class="badge text-bg-light border align-middle fs-6">mine</span>@endif</h1>
-            <p class="lead-text">${listOfNotNull(f.city, f.region, f.country).joinToString(", ").ifEmpty { "No place given" }}@if(f.network != null), ${f.network}@endif</p>
+            <h1>${f.callsign ?: "No callsign"} · ${f.name}
+                @if(repeater.manual)<span class="badge text-bg-light border align-middle fs-6">added by you</span>
+                @elseif(repeater.owned)<span class="badge text-bg-light border align-middle fs-6">mine</span>@endif
+                @if(repeater.hidden)<span class="badge text-bg-secondary align-middle fs-6">hidden</span>@endif
+            </h1>
+            <p class="lead-text">${listOfNotNull(f.city, f.region, f.country).joinToString(", ").ifEmpty { "No place given" }}${if (f.network != null) ", " + f.network else ""}</p>
+        </div>
+        <div class="actions">
+            @if(repeater.manual)
+                <form method="post" action="/pool/repeaters/${repeater.id}/delete" hx-post="/pool/repeaters/${repeater.id}/delete"
+                      hx-confirm="Delete ${f.label()}, which you added?" data-confirm-label="Delete">
+                    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+                </form>
+            @else
+                <form method="post" action="/pool/repeaters/${repeater.id}/hide" hx-post="/pool/repeaters/${repeater.id}/hide">
+                    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                    <input type="hidden" name="hidden" value="${(!repeater.hidden).toString()}">
+                    @if(repeater.hidden)
+                        <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-eye me-1"></i>Show in my pool</button>
+                    @else
+                        <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-eye-slash me-1"></i>Hide from my pool</button>
+                    @endif
+                </form>
+            @endif
         </div>
     </div>
+    @if(repeater.hidden)
+        <div class="alert alert-secondary"><i class="bi bi-eye-slash me-1"></i>Hidden: it stays out of your pool lists and codeplugs until you show it again.</div>
+    @endif
     @if(retiredAt != null)
         <div class="alert alert-secondary"><i class="bi bi-archive me-1"></i>Retired @template.ui.time(instant = retiredAt): no source reports it any more.</div>
     @endif
     @if(repeater.conflicts.isNotEmpty())
         <div class="alert alert-warning">
-            <div class="fw-semibold"><i class="bi bi-exclamation-triangle me-1"></i>Sources disagree; the higher-priority source's value is used.</div>
+            <div class="fw-semibold"><i class="bi bi-exclamation-triangle me-1"></i>Sources disagree; the higher-priority source's value is used unless you edit it.</div>
             <ul class="mb-0 mt-1">
                 @for(c in repeater.conflicts)
                     <li>${c.describe()}</li>
@@ -49,28 +79,13 @@
     @endif
     <div class="row g-4">
         <div class="col-xl-5">
-            <div class="card">
-                <div class="card-header"><i class="bi bi-broadcast-pin"></i>Repeater</div>
-                <div class="card-body">
-                    <dl class="props">
-                        <dt>Radio receives</dt><dd class="freq">${repeater.rxMhz} MHz</dd>
-                        <dt>Radio transmits</dt><dd class="freq">${repeater.txMhz} MHz</dd>
-                        <dt>Mode</dt><dd>${f.mode}</dd>
-                        <dt>Color code</dt><dd>${f.colorCode?.toString() ?: "—"}</dd>
-                        <dt>Tones (TX / RX)</dt><dd>${f.txTone ?: "none"} / ${f.rxTone ?: "none"}</dd>
-                        <dt>Position</dt><dd>@if(f.lat != null)${f.lat}, ${f.lon}@else—@endif</dd>
-                        <dt>Network</dt><dd>${f.network ?: "—"}</dd>
-                        <dt>Status</dt><dd>${f.status.lowercase().replace('_', ' ')}</dd>
-                    </dl>
-                </div>
-            </div>
+            @template.catalog.repeaterEdit(page = page, repeater = repeater, rows = rows)
         </div>
         <div class="col-xl-7">
-            <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-diagram-3"></i>Talkgroup plans</div>
-                @if(repeater.plans.isEmpty())
-                    @template.ui.empty(icon = "bi-diagram-3", heading = "No talkgroup plan", text = "No source gives one for this repeater.")
-                @else
+            @template.catalog.repeaterPlan(page = page, repeater = repeater, planValues = planValues, planErrors = planErrors)
+            @if(repeater.plans.isNotEmpty() && (repeater.planEdited || repeater.plans.map { it.sourceName }.distinct().size > 1))
+                <div class="card mb-4">
+                    <div class="card-header"><i class="bi bi-diagram-3"></i>Plans from sources</div>
                     <div class="table-responsive">
                         <table class="table">
                             <thead><tr><th>Source</th><th>Slot</th><th>Talkgroup</th><th>Network</th><th>Kind</th></tr></thead>
@@ -81,27 +96,29 @@
                             </tbody>
                         </table>
                     </div>
-                @endif
-            </div>
-            <div class="card">
-                <div class="card-header"><i class="bi bi-cloud-arrow-up"></i>Reported by</div>
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead><tr><th>Source</th><th>Priority</th><th>Name</th><th>Callsign</th><th>Last seen</th></tr></thead>
-                        <tbody>
-                        @for(p in repeater.provenance)
-                            <tr class="${if (p.active) "" else "retired"}">
-                                <td>${p.sourceName}@if(!p.active)<span class="badge text-bg-secondary ms-1">retired</span>@endif</td>
-                                <td>${p.priority}</td>
-                                <td>${p.fields.name}</td>
-                                <td>${p.fields.callsign ?: "—"}</td>
-                                <td class="small text-nowrap">@template.ui.time(instant = p.lastSeenAt, relative = true)</td>
-                            </tr>
-                        @endfor
-                        </tbody>
-                    </table>
                 </div>
-            </div>
+            @endif
+            @if(!repeater.manual)
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-cloud-arrow-up"></i>Reported by</div>
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead><tr><th>Source</th><th>Priority</th><th>Name</th><th>Callsign</th><th>Last seen</th></tr></thead>
+                            <tbody>
+                            @for(p in repeater.provenance)
+                                <tr class="${if (p.active) "" else "retired"}">
+                                    <td>${p.sourceName}@if(!p.active)<span class="badge text-bg-secondary ms-1">retired</span>@endif</td>
+                                    <td>${p.priority}</td>
+                                    <td>${p.fields.name}</td>
+                                    <td>${p.fields.callsign ?: "—"}</td>
+                                    <td class="small text-nowrap">@template.ui.time(instant = p.lastSeenAt, relative = true)</td>
+                                </tr>
+                            @endfor
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endif
         </div>
     </div>
 `)

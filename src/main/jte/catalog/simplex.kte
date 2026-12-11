@@ -1,0 +1,105 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.catalog.EditRow
+@import io.brulejr.catalog.SimplexDetail
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param channel: SimplexDetail
+@param rows: List<EditRow>
+
+!{val retiredAt = channel.retiredAt}
+!{val f = channel.fields}
+@template.layout(title = f.name, active = "pool", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <div class="small mb-1"><a href="/pool" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Pool</a></div>
+            <h1>${f.name}
+                @if(channel.manual)<span class="badge text-bg-light border align-middle fs-6">added by you</span>
+                @elseif(channel.owned)<span class="badge text-bg-light border align-middle fs-6">mine</span>@endif
+                @if(channel.hidden)<span class="badge text-bg-secondary align-middle fs-6">hidden</span>@endif
+            </h1>
+            <p class="lead-text">${channel.mhz} MHz ${f.mode} simplex</p>
+        </div>
+        <div class="actions">
+            @if(channel.manual)
+                <form method="post" action="/pool/simplex/${channel.id}/delete" hx-post="/pool/simplex/${channel.id}/delete"
+                      hx-confirm="Delete ${f.name}, which you added?" data-confirm-label="Delete">
+                    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+                </form>
+            @else
+                <form method="post" action="/pool/simplex/${channel.id}/hide" hx-post="/pool/simplex/${channel.id}/hide">
+                    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                    <input type="hidden" name="hidden" value="${(!channel.hidden).toString()}">
+                    @if(channel.hidden)
+                        <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-eye me-1"></i>Show in my pool</button>
+                    @else
+                        <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-eye-slash me-1"></i>Hide from my pool</button>
+                    @endif
+                </form>
+            @endif
+        </div>
+    </div>
+    @if(channel.hidden)
+        <div class="alert alert-secondary"><i class="bi bi-eye-slash me-1"></i>Hidden: it stays out of your pool lists and codeplugs until you show it again.</div>
+    @endif
+    @if(retiredAt != null)
+        <div class="alert alert-secondary"><i class="bi bi-archive me-1"></i>Retired @template.ui.time(instant = retiredAt): no source reports it any more.</div>
+    @endif
+    @if(channel.conflicts.isNotEmpty())
+        <div class="alert alert-warning">
+            <div class="fw-semibold"><i class="bi bi-exclamation-triangle me-1"></i>Sources disagree; the higher-priority source's value is used unless you edit it.</div>
+            <ul class="mb-0 mt-1">
+                @for(c in channel.conflicts)
+                    <li>${c.describe()}</li>
+                @endfor
+            </ul>
+        </div>
+    @endif
+    <div class="row g-4">
+        <div class="col-xl-5">
+            @template.catalog.simplexEdit(page = page, channel = channel, rows = rows)
+        </div>
+        @if(!channel.manual)
+            <div class="col-xl-7">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-cloud-arrow-up"></i>Reported by</div>
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead><tr><th>Source</th><th>Priority</th><th>Name</th><th>Last seen</th></tr></thead>
+                            <tbody>
+                            @for(p in channel.provenance)
+                                <tr class="${if (p.active) "" else "retired"}">
+                                    <td>${p.sourceName}@if(!p.active)<span class="badge text-bg-secondary ms-1">retired</span>@endif</td>
+                                    <td>${p.priority}</td>
+                                    <td>${p.fields.name}</td>
+                                    <td class="small text-nowrap">@template.ui.time(instant = p.lastSeenAt, relative = true)</td>
+                                </tr>
+                            @endfor
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        @endif
+    </div>
+`)

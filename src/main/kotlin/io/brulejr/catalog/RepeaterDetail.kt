@@ -24,17 +24,30 @@ package io.brulejr.catalog
 
 import java.time.Instant
 
-/** One repeater with every source's record of it, their talkgroup plans, and their disagreements. */
+/**
+ * One repeater as the viewer sees it ([fields]: the merged values with their edits) beside the
+ * merged values ([merged]), with every source's record, the sources' talkgroup plans ([plans]),
+ * the plan in use for the viewer ([plan]) and the sources' disagreements.
+ */
 data class RepeaterDetail(
     val id: Long,
     val owned: Boolean,
+    val manual: Boolean,
+    val merged: RepeaterFields,
     val fields: RepeaterFields,
+    val edits: Map<String, String?>,
+    val hidden: Boolean,
+    val planEdited: Boolean,
     val retiredAt: Instant?,
     val updatedAt: Instant,
     val provenance: List<Provenance<RepeaterFields>>,
     val plans: List<PlanEntry>,
+    val plan: List<PlanEntry>,
     val conflicts: List<FieldConflict>,
 ) {
     val rxMhz: String get() = formatMhz(fields.rxHz)
     val txMhz: String get() = formatMhz(fields.txHz)
+
+    /** Whether the viewer's plan can hold talkgroups: DMR or mixed repeaters. */
+    val digital: Boolean get() = fields.mode != "FM"
 }

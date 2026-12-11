@@ -1,0 +1,43 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@param field: String
+@param label: String
+@param value: String
+@param error: String?
+@param help: String? = null
+
+<%-- A frequency in MHz on a form for a record added by hand. --%>
+<div class="row g-2 mb-2">
+    <label class="col-sm-4 col-form-label" for="f-${field}">${label}</label>
+    <div class="col-sm-8">
+        <div class="input-group">
+            <input id="f-${field}" name="f.${field}" value="${value}" inputmode="decimal" required placeholder="448.575"
+                   class="form-control freq ${if (error != null) "is-invalid" else ""}">
+            <span class="input-group-text">MHz</span>
+        </div>
+        @if(error != null)
+            <div class="invalid-feedback d-block">${label} ${error}</div>
+        @elseif(help != null)
+            <div class="form-text">${help}</div>
+        @endif
+    </div>
+</div>

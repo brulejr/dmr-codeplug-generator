@@ -1,0 +1,24 @@
+info:
+  name: Hide Repeater
+  type: http
+  seq: 7
+
+http:
+  method: PUT
+  url: "{{dmr_codeplug_generator_url}}/api/pool/repeaters/{{repeater_id}}/hidden"
+  body:
+    type: json
+    data: |-
+      {
+        "hidden": true
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
