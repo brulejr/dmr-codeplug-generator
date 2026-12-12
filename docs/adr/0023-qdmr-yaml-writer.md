@@ -62,3 +62,9 @@ the details below were taken from the qdmr v0.15.1 sources (`lib/channel.hh`,
   files and goldens tied to one qdmr release's set of keys.
 - Using the IR's stable ids as qdmr ids: valid, but long and unlike what qdmr writes.
 - Quoting names only when YAML needs it: shorter, but a missed rule is a broken file.
+
+## Amendments
+
+- 2026-12-11, step 2b (ADR-0025): contacts are written to `callsign-db.json` with a
+  `README.txt`, replacing the `CONTACTS_NOT_WRITTEN` entry, and a `dm32uv` profile for the
+  Baofeng DM-32UV joins `qdmr-generic`.

@@ -92,5 +92,39 @@
                checked="${form.includeSimplex}">
         <label class="form-check-label" for="recipe-simplex">Simplex channels from these sources</label>
     </div>
+    <fieldset class="mb-3 border-top pt-3">
+        <legend class="form-label fw-semibold fs-6">DMR contacts</legend>
+        <div class="form-check mb-2">
+            <input class="form-check-input ${if (errors["contactsEnabled"] != null) "is-invalid" else ""}" type="checkbox"
+                   name="contactsEnabled" value="true" id="recipe-contacts" checked="${form.contactsEnabled}">
+            <label class="form-check-label" for="recipe-contacts">Include RadioID's user list, so the radio shows callers' names</label>
+            @if(errors["contactsEnabled"] != null)<div class="invalid-feedback">${errors["contactsEnabled"]}</div>@endif
+        </div>
+        <div class="row g-3">
+            <div class="col-sm-6">
+                <label for="recipe-contact-countries" class="form-label">Countries</label>
+                <input id="recipe-contact-countries" name="contactCountries" value="${form.contactCountries ?: ""}"
+                       placeholder="Any, or e.g. United States, Canada"
+                       class="form-control ${if (errors["contactCountries"] != null) "is-invalid" else ""}">
+                @if(errors["contactCountries"] != null)<div class="invalid-feedback">${errors["contactCountries"]}</div>@endif
+            </div>
+            <div class="col-sm-6">
+                <label for="recipe-contact-regions" class="form-label">Regions</label>
+                <input id="recipe-contact-regions" name="contactRegions" value="${form.contactRegions ?: ""}"
+                       placeholder="Any, or e.g. Vermont, New Hampshire"
+                       class="form-control ${if (errors["contactRegions"] != null) "is-invalid" else ""}">
+                @if(errors["contactRegions"] != null)<div class="invalid-feedback">${errors["contactRegions"]}</div>@endif
+            </div>
+            <div class="col-sm-6">
+                <label for="recipe-contact-limit" class="form-label">At most</label>
+                <input id="recipe-contact-limit" name="contactLimit" value="${form.contactLimit ?: ""}" inputmode="numeric"
+                       placeholder="Radio's maximum"
+                       class="form-control ${if (errors["contactLimit"] != null) "is-invalid" else ""}">
+                @if(errors["contactLimit"] != null)<div class="invalid-feedback">${errors["contactLimit"]}</div>@endif
+            </div>
+            <div class="col-12 form-text mt-1">Names as RadioID spells them, ignoring case: <code>United States</code>,
+                <code>Vermont</code>. When more match than fit, the lowest DMR IDs are kept.</div>
+        </div>
+    </fieldset>
     <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>${submitLabel}</button>
 </form>

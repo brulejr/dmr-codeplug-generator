@@ -23,6 +23,7 @@
 package io.brulejr.recipe
 
 import io.brulejr.catalog.CatalogService
+import io.brulejr.contacts.ContactsService
 import io.brulejr.ingest.IngestService
 import io.brulejr.plugin.PluginService
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -45,9 +46,10 @@ class RecipeConfiguration {
         pluginService: PluginService,
         ingestService: IngestService,
         catalogService: CatalogService,
+        contactsService: ContactsService,
         recipeDatafill: RecipeDatafill,
         clock: Clock,
-    ): RecipeService = RecipeService(recipeRepository, pluginService, ingestService, catalogService, recipeDatafill, clock)
+    ): RecipeService = RecipeService(recipeRepository, pluginService, ingestService, catalogService, contactsService, recipeDatafill, clock)
 
     @Bean
     fun recipeHealthIndicator(recipeService: RecipeService): RecipeHealthIndicator = RecipeHealthIndicator(recipeService)

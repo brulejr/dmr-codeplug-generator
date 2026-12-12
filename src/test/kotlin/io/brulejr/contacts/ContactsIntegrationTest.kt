@@ -46,7 +46,7 @@ class ContactsIntegrationTest {
         mockMvc.get("/api/contacts/cache") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
             jsonPath("$[0].pluginId") { value("source-radioid-contacts") }
-            jsonPath("$[0].url") { value("https://radioid.net/static/user.csv") }
+            jsonPath("$[0].url") { value("http://127.0.0.1:9/user.csv") }
             jsonPath("$[0].present") { value(false) }
             jsonPath("$[0].fresh") { value(false) }
         }

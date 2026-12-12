@@ -57,6 +57,23 @@
                 <div class="card-body">
                     <p>Selects <strong>${preview.repeaters}</strong> repeaters and <strong>${preview.simplex}</strong> simplex
                         channels from your pool now, with ${preview.talkgroups} talkgroups.</p>
+                    @if(preview.contacts != null)
+                        !{val contacts = preview.contacts!!}
+                        <p class="small mb-2"><i class="bi bi-person-lines-fill me-1"></i>Contacts from
+                            ${if (contacts.countries.isEmpty()) "every country" else contacts.countries.joinToString(", ")}@if(contacts.regions.isNotEmpty())
+                            (${contacts.regions.joinToString(", ")})@endif,
+                            @if(contacts.cap != null)up to ${"%,d".format(contacts.cap)}@if(contacts.cappedByDevice), the radio's limit@endif@else
+                            no limit@endif.
+                            !{val downloadedAt = contacts.cache?.downloadedAt}
+                            @if(contacts.cache == null)
+                                <span class="text-danger">The contact source is not loaded.</span>
+                            @elseif(downloadedAt != null)
+                                <span class="text-body-secondary">List downloaded @template.ui.time(instant = downloadedAt, relative = true).</span>
+                            @else
+                                <span class="text-body-secondary">Not downloaded yet: the first generation fetches it.</span>
+                            @endif
+                        </p>
+                    @endif
                     @if(preview.leftOut.isNotEmpty())
                         <details class="mb-3 small">
                             <summary class="text-warning-emphasis">${preview.leftOut.size} left out or cut down</summary>

@@ -28,6 +28,9 @@ package io.brulejr.recipe
  *
  * @property target the target plugin and device profile, `target-qdmr/qdmr-generic`
  * @property regions regions separated by commas
+ * @property contactCountries the contacts' countries, separated by commas, as the contact source spells them
+ * @property contactRegions the contacts' regions, separated by commas
+ * @property contactLimit at most how many contacts, as typed; blank for as many as the radio holds
  */
 data class RecipeForm(
     val name: String = "",
@@ -37,8 +40,18 @@ data class RecipeForm(
     val country: String? = null,
     val regions: String? = null,
     val includeSimplex: Boolean = false,
+    val contactsEnabled: Boolean = false,
+    val contactCountries: String? = null,
+    val contactRegions: String? = null,
+    val contactLimit: String? = null,
 ) {
-    fun regionList(): List<String> = regions.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+    fun regionList(): List<String> = list(regions)
+
+    fun contactCountryList(): List<String> = list(contactCountries)
+
+    fun contactRegionList(): List<String> = list(contactRegions)
+
+    private fun list(text: String?): List<String> = text.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
 
     companion object {
         val NEW = RecipeForm(includeManual = true, includeSimplex = true)
@@ -51,6 +64,10 @@ data class RecipeForm(
             country = recipe.spec.selection.country,
             regions = recipe.spec.selection.regions.joinToString(", "),
             includeSimplex = recipe.spec.selection.includeSimplex,
+            contactsEnabled = recipe.spec.contacts.enabled,
+            contactCountries = recipe.spec.contacts.countries.joinToString(", "),
+            contactRegions = recipe.spec.contacts.regions.joinToString(", "),
+            contactLimit = recipe.spec.contacts.limit?.toString(),
         )
     }
 }

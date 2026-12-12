@@ -23,6 +23,7 @@
 package io.brulejr.generation
 
 import io.brulejr.account.Account
+import io.brulejr.contacts.ContactsService
 import io.brulejr.plugin.ParameterResult
 import io.brulejr.plugin.PluginService
 import io.brulejr.pluginapi.StableIds
@@ -32,15 +33,20 @@ import io.brulejr.pluginapi.ir.RadioSettings
 import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportSink
+import io.brulejr.pluginapi.report.ReportStage
+import io.brulejr.pluginapi.report.Severity
+import io.brulejr.pluginapi.target.ArtifactSink
 import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.pluginapi.target.TargetContext
+import io.brulejr.pluginapi.target.TargetPlugin
+import io.brulejr.pluginapi.target.WriteReport
 import io.brulejr.pluginapi.transform.TransformContext
 import io.brulejr.pluginapi.transform.TransformPlugin
 import io.brulejr.recipe.Recipe
+import io.brulejr.recipe.RecipeContacts
 import io.brulejr.recipe.RecipeService
 import org.slf4j.LoggerFactory
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
-import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -60,6 +66,7 @@ class GenerationService(
     private val repository: GenerationRepository,
     private val recipeService: RecipeService,
     private val pluginService: PluginService,
+    private val contactsService: ContactsService,
     private val packager: ArtifactPackager,
     private val progress: GenerationProgress,
     private val executor: ExecutorService,
@@ -149,6 +156,7 @@ class GenerationService(
             log.info("Generation {} of recipe {} wrote {}", runId, recipe.id, path.fileName)
         } catch (e: Exception) {
             log.warn("Generation {} of recipe {} failed", runId, recipe.id, e)
+            runCatching { deleteTree(datafill.artifactDir.resolve(runId.toString())) }
             repository.fail(runId, e.message ?: e.javaClass.simpleName, Instant.now(clock))
         } finally {
             slots.release()
@@ -173,16 +181,28 @@ class GenerationService(
         val ir = transform(expansion.ir, recipe, profile, entries) { selection.candidates.candidate(it) }
 
         progress.publish(runId, ProgressEvent("write", "Writing the codeplug for ${target.descriptor.name}", 70))
-        val files = linkedMapOf<String, ByteArrayOutputStream>()
+        val runDir = datafill.artifactDir.resolve(runId.toString())
+        val staging = runDir.resolve(STAGING)
+        val files = linkedMapOf<String, Path>()
+        val sink = ArtifactSink { name ->
+            ArtifactPackager.checkFileName(name)
+            val file = staging.resolve(name)
+            Files.createDirectories(file.parent)
+            files[name] = file
+            Files.newOutputStream(file)
+        }
         val context = object : TargetContext {
             override val params = ParameterValues()
             override val deviceProfile = profile
             override val report = ReportSink { entries += it }
         }
-        val written = target.write(ir, emptySequence(), { name ->
-            ArtifactPackager.checkFileName(name)
-            ByteArrayOutputStream().also { files[name] = it }
-        }, context)
+        val contacts = recipe.spec.contacts
+        val written = if (contacts.enabled) {
+            progress.publish(runId, ProgressEvent("write", "Writing the codeplug and streaming contacts", 70))
+            writeWithContacts(target, ir, sink, context, contacts, profile, entries)
+        } else {
+            target.write(ir, emptySequence(), sink, context)
+        }
 
         progress.publish(runId, ProgressEvent("package", "Packing the ZIP", 90))
         val finishedAt = Instant.now(clock)
@@ -205,9 +225,54 @@ class GenerationService(
             entries = entries.toList(),
         )
         val zipName = "${StableIds.slug(recipe.name)}-${target.descriptor.id}-${STAMP.format(finishedAt)}.zip"
-        val zip = packager.pack(datafill.artifactDir.resolve(runId.toString()), zipName, files.mapValues { it.value.toByteArray() }, report)
+        val zip = packager.pack(runDir, zipName, files, report)
+        deleteTree(staging)
         repository.succeed(runId, zip.toString(), counts, finishedAt)
         return zip
+    }
+
+    /**
+     * Streams the recipe's contacts from the contact cache into the target, cut at the smaller
+     * of the recipe's limit and the radio's (ADR-0025). Nothing is kept in memory or the database.
+     */
+    private fun writeWithContacts(
+        target: TargetPlugin,
+        ir: CodeplugIR,
+        sink: ArtifactSink,
+        context: TargetContext,
+        contacts: RecipeContacts,
+        profile: DeviceProfile,
+        entries: MutableList<ReportEntry>,
+    ): WriteReport {
+        val deviceMax = profile.limits.maxContacts
+        val cap = contacts.cap(deviceMax)
+        var passed = 0
+        var cut = false
+        val result = contactsService.stream(contacts.pluginId, contacts.filter(deviceMax), { entries += it }) { stream ->
+            val limited = stream.takeWhile { _ ->
+                if (cap == null || passed < cap) {
+                    passed++
+                    true
+                } else {
+                    cut = true
+                    false
+                }
+            }
+            target.write(ir, limited, sink, context)
+        }
+        if (cut && contacts.cappedByDevice(deviceMax)) {
+            entries += ReportEntry(
+                Severity.WARN, ReportStage.WRITE, "CONTACTS_CAPPED", "$passed contacts",
+                "more contacts match than ${profile.name} holds; the ${"%,d".format(passed)} lowest DMR IDs were kept",
+            )
+        }
+        if (passed == 0) {
+            entries += ReportEntry(
+                Severity.WARN, ReportStage.SELECT, "CONTACTS_NONE", contacts.pluginId,
+                "no contact matches the recipe's countries and regions",
+            )
+        }
+        return result
     }
 
     private fun transform(
@@ -255,6 +320,7 @@ class GenerationService(
     }
 
     private companion object {
+        const val STAGING = "staging"
         val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm").withZone(ZoneOffset.UTC)
     }
 }

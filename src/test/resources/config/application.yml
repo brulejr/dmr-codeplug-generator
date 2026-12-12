@@ -10,5 +10,9 @@ dmr:
     upload-dir: build/test-uploads
   contacts:
     cache-dir: build/test-contacts
+  plugins:
+    source-radioid-contacts:
+      # Nowhere: tests never download from RadioID.
+      url: http://127.0.0.1:9/user.csv
   generation:
     artifact-dir: build/test-artifacts

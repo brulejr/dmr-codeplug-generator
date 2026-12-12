@@ -34,6 +34,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.yaml.snakeyaml.Yaml
 import java.io.ByteArrayOutputStream
@@ -83,14 +84,50 @@ class QdmrTargetPluginTest {
     }
 
     @Test
-    fun `contacts are not written into the codeplug and the report says so`() {
-        val contacts = sequenceOf(PrivateContact(1234568, "N0CALM"), PrivateContact(1234569, "N0CALN"))
+    fun `contacts go to the call-sign database, matching its golden, with a README`() {
+        val files = linkedMapOf<String, ByteArrayOutputStream>()
+        val contacts = sequenceOf(
+            PrivateContact(1234501, "N0CALL", "Alex Sample", "Sampleton", "Vermont", "United States"),
+            PrivateContact(1234502, "N1CALL", "Bo \"Quote\" O\\Neil", null, "Québec", "Canada"),
+            PrivateContact(1234503, "N2CALL"),
+        )
 
-        val (_, entries) = run(QdmrSamples.MINIMAL, contacts)
+        val report = plugin.write(QdmrSamples.MINIMAL, contacts, { name -> ByteArrayOutputStream().also { files[name] = it } }, context(mutableListOf()))
 
-        entries shouldHaveSize 1
-        entries.single().code shouldBe "CONTACTS_NOT_WRITTEN"
-        entries.single().subject shouldBe "2 contacts"
+        report.files shouldContainExactly listOf("codeplug.yaml", "callsign-db.json", "README.txt")
+        report.counts["contacts"] shouldBe 3
+        val db = files.getValue("callsign-db.json").toString(Charsets.UTF_8)
+        db shouldBe javaClass.getResource("/golden/callsign-db.json")!!.readText()
+        val users = (org.yaml.snakeyaml.Yaml().load<Map<String, Any?>>(db)["users"] as List<*>).map { it as Map<*, *> }
+        users.map { it["callsign"] } shouldContainExactly listOf("N0CALL", "N1CALL", "N2CALL")
+        users[1]["fname"] shouldBe "Bo \"Quote\" O\\Neil"
+        val readme = files.getValue("README.txt").toString(Charsets.UTF_8)
+        readme shouldContain "dmrconf write-db --radio=<radio> --database=callsign-db.json"
+        readme shouldContain "3 contacts"
+    }
+
+    @Test
+    fun `the DM-32UV profile holds 50,000 contacts and names its radio in the README`() {
+        QdmrTargetPlugin.DM32UV.limits.maxContacts shouldBe 50_000
+        plugin.deviceProfiles.map { it.id } shouldContainExactly listOf("qdmr-generic", "dm32uv")
+        val files = linkedMapOf<String, ByteArrayOutputStream>()
+
+        plugin.write(
+            QdmrSamples.MINIMAL, sequenceOf(PrivateContact(1234501, "N0CALL")),
+            { name -> ByteArrayOutputStream().also { files[name] = it } }, context(mutableListOf(), QdmrTargetPlugin.DM32UV),
+        )
+
+        files.getValue("README.txt").toString(Charsets.UTF_8) shouldContain "dmrconf write-db --radio=dm32uv --database=callsign-db.json"
+    }
+
+    @Test
+    fun `without contacts only the codeplug is written`() {
+        val files = linkedMapOf<String, ByteArrayOutputStream>()
+
+        val report = plugin.write(QdmrSamples.MINIMAL, emptySequence(), { name -> ByteArrayOutputStream().also { files[name] = it } }, context(mutableListOf()))
+
+        files.keys shouldContainExactly setOf("codeplug.yaml")
+        report.counts.containsKey("contacts") shouldBe false
     }
 
     @Test
@@ -109,8 +146,8 @@ class QdmrTargetPluginTest {
 
     @Test
     fun `the generic device profile has no limits`() {
-        plugin.deviceProfiles.map(DeviceProfile::id) shouldContainExactly listOf("qdmr-generic")
-        plugin.deviceProfiles.single().limits.maxChannels shouldBe null
+        QdmrTargetPlugin.GENERIC.limits.maxChannels shouldBe null
+        QdmrTargetPlugin.GENERIC.limits.maxContacts shouldBe null
     }
 
     private fun golden(ir: CodeplugIR, name: String) {
@@ -134,9 +171,9 @@ class QdmrTargetPluginTest {
             plugin.write(ir, contacts, { ByteArrayOutputStream() }, context(entries)) to entries
         }
 
-    private fun context(entries: MutableList<ReportEntry>) = object : TargetContext {
+    private fun context(entries: MutableList<ReportEntry>, profile: DeviceProfile = QdmrTargetPlugin.GENERIC) = object : TargetContext {
         override val params = ParameterValues()
-        override val deviceProfile = QdmrTargetPlugin.GENERIC
+        override val deviceProfile = profile
         override val report = ReportSink { entries += it }
     }
 

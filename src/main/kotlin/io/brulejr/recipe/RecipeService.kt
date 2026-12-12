@@ -23,8 +23,9 @@
 package io.brulejr.recipe
 
 import io.brulejr.account.Account
-import io.brulejr.catalog.CatalogService
 import io.brulejr.catalog.CandidateSelection
+import io.brulejr.catalog.CatalogService
+import io.brulejr.contacts.ContactsService
 import io.brulejr.ingest.IngestService
 import io.brulejr.ingest.SourceListing
 import io.brulejr.plugin.PluginService
@@ -39,6 +40,7 @@ class RecipeService(
     private val pluginService: PluginService,
     private val ingestService: IngestService,
     private val catalogService: CatalogService,
+    private val contactsService: ContactsService,
     private val datafill: RecipeDatafill,
     private val clock: Clock,
 ) {
@@ -86,6 +88,21 @@ class RecipeService(
             simplex = selection.candidates.simplex.size,
             talkgroups = selection.candidates.talkgroups.size,
             leftOut = selection.report.map { "${it.subject}: ${it.detail}" },
+            contacts = contactsPreview(recipe),
+        )
+    }
+
+    /** What the recipe's contacts section will do; null when it is off. */
+    private fun contactsPreview(recipe: Recipe): RecipeContactsPreview? {
+        val contacts = recipe.spec.contacts
+        if (!contacts.enabled) return null
+        val deviceMax = runCatching { target(recipe).second.limits.maxContacts }.getOrNull()
+        return RecipeContactsPreview(
+            countries = contacts.countries,
+            regions = contacts.regions,
+            cap = contacts.cap(deviceMax),
+            cappedByDevice = contacts.cappedByDevice(deviceMax),
+            cache = contactsService.status().firstOrNull { it.pluginId == contacts.pluginId },
         )
     }
 
@@ -116,6 +133,12 @@ class RecipeService(
         if (!visible.containsAll(form.sourceIds)) put("sourceIds", "Choose only sources you can see.")
         if ((form.country?.trim()?.length ?: 0) > MAX_PLACE) put("country", "Use at most $MAX_PLACE characters.")
         if (form.regionList().any { it.length > MAX_PLACE }) put("regions", "Each region can have at most $MAX_PLACE characters.")
+        if (form.contactsEnabled && pluginService.contactSources().isEmpty()) put("contactsEnabled", "No contact source is loaded.")
+        if (form.contactCountryList().any { it.length > MAX_PLACE }) put("contactCountries", "Each country can have at most $MAX_PLACE characters.")
+        if (form.contactRegionList().any { it.length > MAX_PLACE }) put("contactRegions", "Each region can have at most $MAX_PLACE characters.")
+        if (!form.contactLimit.isNullOrBlank() && contactLimit(form) == null) {
+            put("contactLimit", "Give a whole number from 1 to ${"%,d".format(MAX_CONTACT_LIMIT)}, or leave it empty.")
+        }
     }
 
     /** The form's selection; the expansion options and transforms of [previous] are kept. */
@@ -127,12 +150,25 @@ class RecipeService(
             regions = form.regionList(),
             includeSimplex = form.includeSimplex,
         ),
+        contacts = RecipeContacts(
+            enabled = form.contactsEnabled,
+            pluginId = previous?.contacts?.pluginId?.takeIf { id -> pluginService.contactSources().any { it.descriptor.id == id } }
+                ?: pluginService.contactSources().firstOrNull()?.descriptor?.id
+                ?: RecipeContacts.DEFAULT_PLUGIN,
+            countries = form.contactCountryList(),
+            regions = form.contactRegionList(),
+            limit = contactLimit(form),
+        ),
     )
+
+    private fun contactLimit(form: RecipeForm): Int? =
+        form.contactLimit?.trim()?.replace(",", "")?.toIntOrNull()?.takeIf { it in 1..MAX_CONTACT_LIMIT }
 
     private fun split(target: String): Pair<String, String> = target.substringBefore('/') to target.substringAfter('/')
 
     private companion object {
         const val MAX_NAME = 100
         const val MAX_PLACE = 100
+        const val MAX_CONTACT_LIMIT = 1_000_000
     }
 }

@@ -23,4 +23,10 @@
 package io.brulejr.recipe
 
 /** What a recipe selects from the pool now: candidate counts and records left out. */
-data class RecipePreview(val repeaters: Int, val simplex: Int, val talkgroups: Int, val leftOut: List<String>)
+data class RecipePreview(
+    val repeaters: Int,
+    val simplex: Int,
+    val talkgroups: Int,
+    val leftOut: List<String>,
+    val contacts: RecipeContactsPreview? = null,
+)
