@@ -103,3 +103,22 @@ change the fit makes must be in the report.
   cuts instead.
 - **Rank by distance from a home point** when cutting channels: the feed has no
   coordinates. Deferred until a source provides them (RepeaterBook, M7).
+
+## Amendments
+
+- 2026-12-12, step 4a (implementation):
+  - **Name shortening refined.** The golden test showed that cutting the end of a long
+    channel name removes its talkgroup, the part that tells channels apart, so every
+    channel of a repeater ended with the same name. Shortening now runs: vowels after
+    the first letter of each word, from the last word back; then every word but the last
+    cut to three letters, from the first on, leaving words with digits whole; then
+    spaces, from the right; then the end. The last word is kept longest.
+  - The fit is `DeviceFitter` in the `generation` feature, run per target after the
+    transform chain, with the progress step "Fitting to <radio>". Splits and renames are
+    `INFO` entries; drops are `WARN`. Zones and RX group lists left with no channels or
+    talkgroups are dropped too (`FIT_ZONES`, `FIT_RX_GROUP_LISTS`), as qdmr refuses an
+    RX group list without talkgroups.
+  - The goldens are `src/test/resources/golden/fit/`: one made-up recipe (a repeater with
+    40 talkgroups on both timeslots, an FM repeater, a simplex channel) for the generic
+    profile, unchanged, and for the DM-32UV: two zones, a 32-talkgroup RX group list and
+    shorter names.

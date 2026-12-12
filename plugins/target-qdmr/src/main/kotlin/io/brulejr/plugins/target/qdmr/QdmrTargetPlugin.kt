@@ -101,17 +101,29 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
         /** Any radio qdmr supports; qdmr itself checks the radio's limits when it writes. */
         val GENERIC = DeviceProfile(id = "qdmr-generic", name = "Any radio qdmr supports")
 
-        /** The Baofeng DM-32UV, with the limits qdmr 0.15.1 sets for it (ADR-0025). */
+        /**
+         * The Baofeng DM-32UV, with the limits of qdmr 0.15.1's DM-32UV codeplug layout
+         * (`dm32uv_codeplug.hh`; ADR-0025, ADR-0029). qdmr's limit table allows 31 channels
+         * per scan list where the layout holds 15; the layout's 15 is used.
+         */
         val DM32UV = DeviceProfile(
             id = "dm32uv",
             name = "Baofeng DM-32UV",
             limits = DeviceLimits(
                 maxChannels = 4000,
-                channelNameLength = 16,
-                maxTalkgroups = 800,
-                talkgroupNameLength = 16,
+                maxZones = 250,
+                maxChannelsPerZone = 64,
+                maxScanLists = 31,
+                maxChannelsPerScanList = 15,
+                maxRxGroupLists = 32,
                 maxTalkgroupsPerRxGroupList = 32,
+                maxTalkgroups = 800,
                 maxContacts = 50_000,
+                channelNameLength = 16,
+                zoneNameLength = 16,
+                scanListNameLength = 11,
+                rxGroupListNameLength = 11,
+                talkgroupNameLength = 16,
             ),
         )
 

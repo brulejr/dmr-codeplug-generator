@@ -1,0 +1,1050 @@
+---
+version: 0.15.1
+settings:
+  introLine1: "N0CALL"
+  introLine2: ""
+  micLevel: 3
+  speech: false
+  power: High
+  squelch: 1
+  vox: 0
+  defaultID: id1
+radioIDs:
+  - dmr: {id: id1, name: "N0CALL", number: 1234567}
+contacts:
+  - dmr: {id: cont1, name: "Made Up Tlkgrp 1", ring: false, type: GroupCall, number: 3101}
+  - dmr: {id: cont2, name: "Made Up Tlkgrp 2", ring: false, type: GroupCall, number: 3102}
+  - dmr: {id: cont3, name: "Made Up Tlkgrp 3", ring: false, type: GroupCall, number: 3103}
+  - dmr: {id: cont4, name: "Made Up Tlkgrp 4", ring: false, type: GroupCall, number: 3104}
+  - dmr: {id: cont5, name: "Made Up Tlkgrp 5", ring: false, type: GroupCall, number: 3105}
+  - dmr: {id: cont6, name: "Made Up Tlkgrp 6", ring: false, type: GroupCall, number: 3106}
+  - dmr: {id: cont7, name: "Made Up Tlkgrp 7", ring: false, type: GroupCall, number: 3107}
+  - dmr: {id: cont8, name: "Made Up Tlkgrp 8", ring: false, type: GroupCall, number: 3108}
+  - dmr: {id: cont9, name: "Made Up Tlkgrp 9", ring: false, type: GroupCall, number: 3109}
+  - dmr: {id: cont10, name: "Md Up Tlkgrp 10", ring: false, type: GroupCall, number: 3110}
+  - dmr: {id: cont11, name: "Md Up Tlkgrp 11", ring: false, type: GroupCall, number: 3111}
+  - dmr: {id: cont12, name: "Md Up Tlkgrp 12", ring: false, type: GroupCall, number: 3112}
+  - dmr: {id: cont13, name: "Md Up Tlkgrp 13", ring: false, type: GroupCall, number: 3113}
+  - dmr: {id: cont14, name: "Md Up Tlkgrp 14", ring: false, type: GroupCall, number: 3114}
+  - dmr: {id: cont15, name: "Md Up Tlkgrp 15", ring: false, type: GroupCall, number: 3115}
+  - dmr: {id: cont16, name: "Md Up Tlkgrp 16", ring: false, type: GroupCall, number: 3116}
+  - dmr: {id: cont17, name: "Md Up Tlkgrp 17", ring: false, type: GroupCall, number: 3117}
+  - dmr: {id: cont18, name: "Md Up Tlkgrp 18", ring: false, type: GroupCall, number: 3118}
+  - dmr: {id: cont19, name: "Md Up Tlkgrp 19", ring: false, type: GroupCall, number: 3119}
+  - dmr: {id: cont20, name: "Md Up Tlkgrp 20", ring: false, type: GroupCall, number: 3120}
+  - dmr: {id: cont21, name: "Md Up Tlkgrp 21", ring: false, type: GroupCall, number: 3121}
+  - dmr: {id: cont22, name: "Md Up Tlkgrp 22", ring: false, type: GroupCall, number: 3122}
+  - dmr: {id: cont23, name: "Md Up Tlkgrp 23", ring: false, type: GroupCall, number: 3123}
+  - dmr: {id: cont24, name: "Md Up Tlkgrp 24", ring: false, type: GroupCall, number: 3124}
+  - dmr: {id: cont25, name: "Md Up Tlkgrp 25", ring: false, type: GroupCall, number: 3125}
+  - dmr: {id: cont26, name: "Md Up Tlkgrp 26", ring: false, type: GroupCall, number: 3126}
+  - dmr: {id: cont27, name: "Md Up Tlkgrp 27", ring: false, type: GroupCall, number: 3127}
+  - dmr: {id: cont28, name: "Md Up Tlkgrp 28", ring: false, type: GroupCall, number: 3128}
+  - dmr: {id: cont29, name: "Md Up Tlkgrp 29", ring: false, type: GroupCall, number: 3129}
+  - dmr: {id: cont30, name: "Md Up Tlkgrp 30", ring: false, type: GroupCall, number: 3130}
+  - dmr: {id: cont31, name: "Md Up Tlkgrp 31", ring: false, type: GroupCall, number: 3131}
+  - dmr: {id: cont32, name: "Md Up Tlkgrp 32", ring: false, type: GroupCall, number: 3132}
+  - dmr: {id: cont33, name: "Md Up Tlkgrp 33", ring: false, type: GroupCall, number: 3133}
+  - dmr: {id: cont34, name: "Md Up Tlkgrp 34", ring: false, type: GroupCall, number: 3134}
+  - dmr: {id: cont35, name: "Md Up Tlkgrp 35", ring: false, type: GroupCall, number: 3135}
+  - dmr: {id: cont36, name: "Md Up Tlkgrp 36", ring: false, type: GroupCall, number: 3136}
+  - dmr: {id: cont37, name: "Md Up Tlkgrp 37", ring: false, type: GroupCall, number: 3137}
+  - dmr: {id: cont38, name: "Md Up Tlkgrp 38", ring: false, type: GroupCall, number: 3138}
+  - dmr: {id: cont39, name: "Md Up Tlkgrp 39", ring: false, type: GroupCall, number: 3139}
+  - dmr: {id: cont40, name: "Md Up Tlkgrp 40", ring: false, type: GroupCall, number: 3140}
+groupLists:
+  - {id: grp1, name: "Smp Hlltp", contacts: [cont1, cont2, cont3, cont4, cont5, cont6, cont7, cont8, cont9, cont10, cont11, cont12, cont13, cont14, cont15, cont16, cont17, cont18, cont19, cont20, cont21, cont22, cont23, cont24, cont25, cont26, cont27, cont28, cont29, cont30, cont31, cont32]}
+channels:
+  - fm:
+      id: ch1
+      name: "National Calling"
+      rxFrequency: 146.52 MHz
+      txFrequency: 146.52 MHz
+      rxOnly: false
+      power: High
+      admit: Always
+      rxTone: ~
+      txTone: ~
+      bandwidth: Wide
+  - dmr:
+      id: ch2
+      name: "Smp Hll MdUpTlk1"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont1
+  - dmr:
+      id: ch3
+      name: "Smp Hll MdUpTlk1"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont1
+  - dmr:
+      id: ch4
+      name: "Smp HllMdUpTlk10"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont10
+  - dmr:
+      id: ch5
+      name: "Smp HllMdUpTlk10"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont10
+  - dmr:
+      id: ch6
+      name: "Smp HllMdUpTlk11"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont11
+  - dmr:
+      id: ch7
+      name: "Smp HllMdUpTlk11"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont11
+  - dmr:
+      id: ch8
+      name: "Smp HllMdUpTlk12"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont12
+  - dmr:
+      id: ch9
+      name: "Smp HllMdUpTlk12"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont12
+  - dmr:
+      id: ch10
+      name: "Smp HllMdUpTlk13"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont13
+  - dmr:
+      id: ch11
+      name: "Smp HllMdUpTlk13"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont13
+  - dmr:
+      id: ch12
+      name: "Smp HllMdUpTlk14"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont14
+  - dmr:
+      id: ch13
+      name: "Smp HllMdUpTlk14"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont14
+  - dmr:
+      id: ch14
+      name: "Smp HllMdUpTlk15"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont15
+  - dmr:
+      id: ch15
+      name: "Smp HllMdUpTlk15"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont15
+  - dmr:
+      id: ch16
+      name: "Smp HllMdUpTlk16"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont16
+  - dmr:
+      id: ch17
+      name: "Smp HllMdUpTlk16"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont16
+  - dmr:
+      id: ch18
+      name: "Smp HllMdUpTlk17"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont17
+  - dmr:
+      id: ch19
+      name: "Smp HllMdUpTlk17"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont17
+  - dmr:
+      id: ch20
+      name: "Smp HllMdUpTlk18"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont18
+  - dmr:
+      id: ch21
+      name: "Smp HllMdUpTlk18"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont18
+  - dmr:
+      id: ch22
+      name: "Smp HllMdUpTlk19"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont19
+  - dmr:
+      id: ch23
+      name: "Smp HllMdUpTlk19"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont19
+  - dmr:
+      id: ch24
+      name: "Smp Hll MdUpTlk2"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont2
+  - dmr:
+      id: ch25
+      name: "Smp Hll MdUpTlk2"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont2
+  - dmr:
+      id: ch26
+      name: "Smp HllMdUpTlk20"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont20
+  - dmr:
+      id: ch27
+      name: "Smp HllMdUpTlk20"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont20
+  - dmr:
+      id: ch28
+      name: "Smp HllMdUpTlk21"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont21
+  - dmr:
+      id: ch29
+      name: "Smp HllMdUpTlk21"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont21
+  - dmr:
+      id: ch30
+      name: "Smp HllMdUpTlk22"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont22
+  - dmr:
+      id: ch31
+      name: "Smp HllMdUpTlk22"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont22
+  - dmr:
+      id: ch32
+      name: "Smp HllMdUpTlk23"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont23
+  - dmr:
+      id: ch33
+      name: "Smp HllMdUpTlk23"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont23
+  - dmr:
+      id: ch34
+      name: "Smp HllMdUpTlk24"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont24
+  - dmr:
+      id: ch35
+      name: "Smp HllMdUpTlk24"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont24
+  - dmr:
+      id: ch36
+      name: "Smp HllMdUpTlk25"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont25
+  - dmr:
+      id: ch37
+      name: "Smp HllMdUpTlk25"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont25
+  - dmr:
+      id: ch38
+      name: "Smp HllMdUpTlk26"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont26
+  - dmr:
+      id: ch39
+      name: "Smp HllMdUpTlk26"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont26
+  - dmr:
+      id: ch40
+      name: "Smp HllMdUpTlk27"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont27
+  - dmr:
+      id: ch41
+      name: "Smp HllMdUpTlk27"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont27
+  - dmr:
+      id: ch42
+      name: "Smp HllMdUpTlk28"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont28
+  - dmr:
+      id: ch43
+      name: "Smp HllMdUpTlk28"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont28
+  - dmr:
+      id: ch44
+      name: "Smp HllMdUpTlk29"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont29
+  - dmr:
+      id: ch45
+      name: "Smp HllMdUpTlk29"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont29
+  - dmr:
+      id: ch46
+      name: "Smp Hll MdUpTlk3"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont3
+  - dmr:
+      id: ch47
+      name: "Smp Hll MdUpTlk3"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont3
+  - dmr:
+      id: ch48
+      name: "Smp HllMdUpTlk30"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont30
+  - dmr:
+      id: ch49
+      name: "Smp HllMdUpTlk30"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont30
+  - dmr:
+      id: ch50
+      name: "Smp HllMdUpTlk31"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont31
+  - dmr:
+      id: ch51
+      name: "Smp HllMdUpTlk31"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont31
+  - dmr:
+      id: ch52
+      name: "Smp HllMdUpTlk32"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont32
+  - dmr:
+      id: ch53
+      name: "Smp HllMdUpTlk32"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont32
+  - dmr:
+      id: ch54
+      name: "Smp HllMdUpTlk33"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont33
+  - dmr:
+      id: ch55
+      name: "Smp HllMdUpTlk33"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont33
+  - dmr:
+      id: ch56
+      name: "Smp HllMdUpTlk34"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont34
+  - dmr:
+      id: ch57
+      name: "Smp HllMdUpTlk34"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont34
+  - dmr:
+      id: ch58
+      name: "Smp HllMdUpTlk35"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont35
+  - dmr:
+      id: ch59
+      name: "Smp HllMdUpTlk35"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont35
+  - dmr:
+      id: ch60
+      name: "Smp HllMdUpTlk36"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont36
+  - dmr:
+      id: ch61
+      name: "Smp HllMdUpTlk36"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont36
+  - dmr:
+      id: ch62
+      name: "Smp HllMdUpTlk37"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont37
+  - dmr:
+      id: ch63
+      name: "Smp HllMdUpTlk37"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont37
+  - dmr:
+      id: ch64
+      name: "Smp HllMdUpTlk38"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont38
+  - dmr:
+      id: ch65
+      name: "Smp HllMdUpTlk38"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont38
+  - dmr:
+      id: ch66
+      name: "Smp HllMdUpTlk39"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont39
+  - dmr:
+      id: ch67
+      name: "Smp HllMdUpTlk39"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont39
+  - dmr:
+      id: ch68
+      name: "Smp Hll MdUpTlk4"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont4
+  - dmr:
+      id: ch69
+      name: "Smp Hll MdUpTlk4"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont4
+  - dmr:
+      id: ch70
+      name: "Smp HllMdUpTlk40"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont40
+  - dmr:
+      id: ch71
+      name: "Smp HllMdUpTlk40"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont40
+  - dmr:
+      id: ch72
+      name: "Smp Hll MdUpTlk5"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont5
+  - dmr:
+      id: ch73
+      name: "Smp Hll MdUpTlk5"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont5
+  - dmr:
+      id: ch74
+      name: "Smp Hll MdUpTlk6"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont6
+  - dmr:
+      id: ch75
+      name: "Smp Hll MdUpTlk6"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont6
+  - dmr:
+      id: ch76
+      name: "Smp Hll MdUpTlk7"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont7
+  - dmr:
+      id: ch77
+      name: "Smp Hll MdUpTlk7"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont7
+  - dmr:
+      id: ch78
+      name: "Smp Hll MdUpTlk8"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont8
+  - dmr:
+      id: ch79
+      name: "Smp Hll MdUpTlk8"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont8
+  - dmr:
+      id: ch80
+      name: "Smp Hll MdUpTlk9"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS1
+      groupList: grp1
+      contact: cont9
+  - dmr:
+      id: ch81
+      name: "Smp Hll MdUpTlk9"
+      rxFrequency: 442.1125 MHz
+      txFrequency: 447.1125 MHz
+      rxOnly: false
+      power: High
+      admit: ColorCode
+      colorCode: 1
+      timeSlot: TS2
+      groupList: grp1
+      contact: cont9
+  - fm:
+      id: ch82
+      name: "Testville Valley"
+      rxFrequency: 146.94 MHz
+      txFrequency: 146.34 MHz
+      rxOnly: false
+      power: High
+      admit: Always
+      rxTone: {ctcss: 100.0 Hz}
+      txTone: {ctcss: 100.0 Hz}
+      bandwidth: Wide
+zones:
+  - id: zone1
+    name: "Made Up Recipe 1"
+    A: [ch1, ch2, ch3, ch4, ch5, ch6, ch7, ch8, ch9, ch10, ch11, ch12, ch13, ch14, ch15, ch16, ch17, ch18, ch19, ch20, ch21, ch22, ch23, ch24, ch25, ch26, ch27, ch28, ch29, ch30, ch31, ch32, ch33, ch34, ch35, ch36, ch37, ch38, ch39, ch40, ch41, ch42, ch43, ch44, ch45, ch46, ch47, ch48, ch49, ch50, ch51, ch52, ch53, ch54, ch55, ch56, ch57, ch58, ch59, ch60, ch61, ch62, ch63, ch64]
+    B: []
+  - id: zone2
+    name: "Made Up Recipe 2"
+    A: [ch65, ch66, ch67, ch68, ch69, ch70, ch71, ch72, ch73, ch74, ch75, ch76, ch77, ch78, ch79, ch80, ch81, ch82]
+    B: []
+scanLists: []
+...

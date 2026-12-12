@@ -204,7 +204,12 @@ class GenerationService(
         entries += expansion.report
 
         progress.publish(runId, ProgressEvent("transform", "Running the transform chain", 50))
-        val ir = transform(expansion.ir, recipe, profile, entries) { selection.candidates.candidate(it) }
+        val transformed = transform(expansion.ir, recipe, profile, entries) { selection.candidates.candidate(it) }
+
+        progress.publish(runId, ProgressEvent("fit", "Fitting to ${profile.name}", 60))
+        val fitted = DeviceFitter(profile).fit(transformed)
+        entries += fitted.report
+        val ir = fitted.ir
 
         progress.publish(runId, ProgressEvent("write", "Writing the codeplug for ${target.descriptor.name}", 70))
         val runDir = datafill.artifactDir.resolve(runId.toString())

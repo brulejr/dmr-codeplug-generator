@@ -64,7 +64,7 @@
                     <table class="table table-striped mb-0">
                         <thead><tr><th>Severity</th><th>Stage</th><th>Code</th><th>Subject</th><th>Detail</th></tr></thead>
                         <tbody>
-                        @for(entry in report.entries)
+                        @for(entry in report.shownEntries())
                             <tr>
                                 <td>
                                     @if(entry.severity == Severity.ERROR)<span class="badge text-bg-danger">error</span>
@@ -80,6 +80,11 @@
                         </tbody>
                     </table>
                 </div>
+                !{val hidden = report.hiddenCounts()}
+                @if(hidden.isNotEmpty())
+                    <div class="card-footer small text-body-secondary">Only the first ${GenerationReport.SHOWN_PER_CODE} entries of each code are shown:
+                        ${hidden.entries.joinToString(", ") { "${it.key} has ${it.value} more" }}. The ZIP's <code>report.json</code> holds them all.</div>
+                @endif
             @endif
         </div>
     @endif
