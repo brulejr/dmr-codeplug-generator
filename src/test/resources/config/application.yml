@@ -13,6 +13,9 @@ dmr:
   contacts:
     cache-dir: build/test-contacts
   plugins:
+    source-radioid-repeaters:
+      # Nowhere: tests serve RadioID's list themselves.
+      url: http://127.0.0.1:9/rptrs.json
     source-brandmeister-talkgroups:
       # Nowhere: tests serve BrandMeister's list themselves.
       url: http://127.0.0.1:9/v2/talkgroup

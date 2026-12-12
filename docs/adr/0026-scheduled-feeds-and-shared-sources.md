@@ -119,3 +119,22 @@ Research (2026-12-11, read-only requests with a generic User-Agent):
     the list stops naming are kept: repeater plans may still use them.
   - A source's page shows its plugin's credit, here "Talkgroups from BrandMeister" linking
     to brandmeister.network (RadioID's follows in 3d).
+- 2026-12-12, step 3d (implementation; no decision changes):
+  - `source-radioid-repeaters` reads `https://radioid.net/static/rptrs.json`
+    (`dmr.plugins.source-radioid-repeaters.url`). Its **Countries** (default
+    `United States`) and **Regions** settings take codes or names, compared after
+    normalizing both sides (ADR-0027).
+  - RadioID's oddities: the offset is read in its spellings (`+5.000`, `-7.6`, `-.6`,
+    `-0,600`, `+600khz`, `+5 MHz`); a value over 50 MHz is the input frequency itself. A
+    repeater without a usable frequency, offset or color code (0 to 15) is left out with a
+    warning, since a DMR repeater needs its color code. Network text longer than 40
+    characters is a description, not a network, and is stored as none.
+  - Names follow the CPEditor import: `<city> <band> DMR`, such as `Hartford UHF DMR`.
+  - Static talkgroups become the plan on the repeater's own network. On BrandMeister they
+    join the talkgroups the BrandMeister feed names, by number, whichever feed runs first;
+    on other networks (NEDECN, DMR-MARC, …) RadioID's description names the talkgroup.
+    A repeater with no network gets no plan.
+  - Real run (2026-12-12, on a copy of the dev database): 4,971 US repeaters, 3,303
+    talkgroups and 12,697 plan entries in a few seconds, with 29 warnings for broken
+    entries; a `VT` recipe over all sources then selected 21 repeaters from RadioID beside
+    the owner's 11 (which have no callsigns, so they do not merge).
