@@ -55,6 +55,7 @@
         })();
     </script>
     <script defer src="/webjars/htmx.org/dist/htmx.min.js"></script>
+    <script defer src="/webjars/htmx.org/dist/ext/hx-sse.js"></script>
     <script defer src="/webjars/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script defer src="/assets/console.js"></script>
 </head>
@@ -87,6 +88,11 @@
                 <i class="bi bi-broadcast-pin"></i><span>Pool</span></a>
             <a href="/sources" class="nav-link ${if (active == "sources") "active" else ""}">
                 <i class="bi bi-cloud-arrow-up"></i><span>Sources</span></a>
+            <div class="console-nav-label">Codeplugs</div>
+            <a href="/recipes" class="nav-link ${if (active == "recipes") "active" else ""}">
+                <i class="bi bi-journal-text"></i><span>Recipes</span></a>
+            <a href="/generations" class="nav-link ${if (active == "generations") "active" else ""}">
+                <i class="bi bi-cpu"></i><span>Generations</span></a>
             <div class="console-nav-label">Account</div>
             <a href="/profile" class="nav-link ${if (active == "profile") "active" else ""}">
                 <i class="bi bi-person-vcard"></i><span>Profile</span></a>

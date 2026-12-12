@@ -1,0 +1,120 @@
+/*
+ * Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package io.brulejr.generation
+
+import io.brulejr.account.Account
+import io.brulejr.account.AccountService
+import io.brulejr.account.LoginIdentity
+import io.brulejr.web.PageContext
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.security.core.Authentication
+import org.springframework.security.web.csrf.CsrfToken
+import org.springframework.stereotype.Controller
+import org.springframework.ui.Model
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
+
+@Controller
+class GenerationViewController(
+    private val generationService: GenerationService,
+    private val accountService: AccountService,
+) {
+
+    /** Starts a run and opens its page; when it cannot start, the recipe page shows why. */
+    @PostMapping("/recipes/{id}/generations")
+    fun start(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String = try {
+        val run = generationService.start(viewer(authentication), id)
+        redirect(htmx, response, "/generations/${run.id}")
+    } catch (e: GenerationRefusedException) {
+        if (htmx == null) {
+            "redirect:" + if (e.needsProfile) "/profile" else "/recipes/$id"
+        } else {
+            model.addAttribute("message", e.message)
+            model.addAttribute("needsProfile", e.needsProfile)
+            "generation/refused"
+        }
+    }
+
+    /** A recipe's recent runs, for its page. */
+    @GetMapping("/recipes/{id}/generations")
+    fun recipeRuns(authentication: Authentication, @PathVariable id: Long, model: Model): String {
+        model.addAttribute("runs", generationService.runsOf(viewer(authentication), id))
+        model.addAttribute("showRecipe", false)
+        return "generation/runList"
+    }
+
+    @GetMapping("/generations")
+    fun runs(authentication: Authentication, csrf: CsrfToken, model: Model): String {
+        model.addAttribute("page", PageContext.of(authentication, csrf))
+        model.addAttribute("runs", generationService.runs(viewer(authentication)))
+        model.addAttribute("retentionDays", generationService.datafill().retention.toDays())
+        return "generation/generations"
+    }
+
+    @GetMapping("/generations/{id}")
+    fun run(authentication: Authentication, csrf: CsrfToken, @PathVariable id: Long, model: Model): String {
+        panelModel(authentication, id, model)
+        model.addAttribute("page", PageContext.of(authentication, csrf))
+        return "generation/generation"
+    }
+
+    @GetMapping("/generations/{id}/panel")
+    fun panel(authentication: Authentication, @PathVariable id: Long, model: Model): String {
+        panelModel(authentication, id, model)
+        return "generation/panel"
+    }
+
+    @GetMapping("/generations/{id}/events", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    fun events(authentication: Authentication, @PathVariable id: Long): SseEmitter =
+        generationService.events(viewer(authentication), id)
+
+    @ExceptionHandler(NoSuchElementException::class)
+    fun notFound(response: HttpServletResponse) = response.sendError(HttpStatus.NOT_FOUND.value())
+
+    private fun panelModel(authentication: Authentication, id: Long, model: Model) {
+        val run = generationService.run(viewer(authentication), id)
+        model.addAttribute("run", run)
+        model.addAttribute("report", generationService.report(run))
+    }
+
+    /** htmx follows `HX-Redirect`; a plain form post gets an ordinary redirect. */
+    private fun redirect(htmx: String?, response: HttpServletResponse, to: String): String {
+        if (htmx == null) return "redirect:$to"
+        response.setHeader("HX-Redirect", to)
+        return "ui/nothing"
+    }
+
+    private fun viewer(authentication: Authentication): Account = accountService.currentAccount(LoginIdentity.of(authentication))
+}

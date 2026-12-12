@@ -23,6 +23,19 @@
 package io.brulejr.catalog
 
 import io.brulejr.pluginapi.source.SourceBatch
+import io.brulejr.pluginapi.StableIds
+import io.brulejr.pluginapi.candidate.CandidateRepeater
+import io.brulejr.pluginapi.candidate.CandidateSet
+import io.brulejr.pluginapi.candidate.CandidateSimplex
+import io.brulejr.pluginapi.candidate.CandidateTalkgroup
+import io.brulejr.pluginapi.candidate.TalkgroupPlanEntry
+import io.brulejr.pluginapi.radio.RepeaterMode
+import io.brulejr.pluginapi.radio.SimplexMode
+import io.brulejr.pluginapi.radio.Timeslot
+import io.brulejr.pluginapi.radio.Tone
+import io.brulejr.pluginapi.report.ReportEntry
+import io.brulejr.pluginapi.report.ReportStage
+import io.brulejr.pluginapi.report.Severity
 import java.time.Clock
 import java.time.Instant
 
@@ -161,6 +174,76 @@ class CatalogService(
             conflicts = conflicts(provenance, SimplexFields.COMPARED),
         )
     }
+
+    /**
+     * The candidates [query] selects from the viewer's pool, with their edits and the plan in
+     * use (ADR-0011, ADR-0024). A DMR record without a color code cannot become a channel: it
+     * is left out (a mixed repeater keeps its FM side) with a report entry.
+     */
+    fun candidates(viewerId: Long, query: CandidateQuery): CandidateSelection {
+        val report = mutableListOf<ReportEntry>()
+        val talkgroups = linkedMapOf<String, CandidateTalkgroup>()
+        val repeaters = repository.repeaterCandidates(viewerId, query).mapNotNull { row ->
+            var mode = RepeaterMode.valueOf(row.mode)
+            val subject = listOfNotNull(row.name, row.callsign).joinToString(" ")
+            if (mode != RepeaterMode.FM && row.colorCode == null) {
+                if (mode == RepeaterMode.DMR) {
+                    report += selectEntry("MISSING_COLOR_CODE", subject, "a DMR repeater without a color code is left out")
+                    return@mapNotNull null
+                }
+                report += selectEntry("MISSING_COLOR_CODE", subject, "no color code: only the FM channel is made")
+                mode = RepeaterMode.FM
+            }
+            val plan = if (mode == RepeaterMode.FM) emptyList() else planInUse(viewerId, row)
+            CandidateRepeater(
+                poolId = row.id,
+                callsign = row.callsign,
+                name = row.name,
+                rxHz = row.rxHz,
+                txHz = row.txHz,
+                mode = mode,
+                colorCode = if (mode == RepeaterMode.FM) null else row.colorCode,
+                rxTone = row.rxTone?.let(Tone::parse),
+                txTone = row.txTone?.let(Tone::parse),
+                location = row.location,
+                city = row.city,
+                region = row.region,
+                country = row.country,
+                network = row.network,
+                talkgroupPlan = plan.map { entry ->
+                    val talkgroup = talkgroups.getOrPut(StableIds.talkgroup(entry.network, entry.number)) {
+                        CandidateTalkgroup(entry.network, entry.number, entry.name)
+                    }
+                    TalkgroupPlanEntry(talkgroup.id, if (entry.timeslot == 1) Timeslot.TS1 else Timeslot.TS2)
+                }.distinct(),
+                sourceIds = row.sourceIds,
+            )
+        }
+        val simplex = if (!query.includeSimplex) emptyList() else repository.simplexCandidates(viewerId, query).mapNotNull { row ->
+            val mode = SimplexMode.valueOf(row.mode)
+            if (mode == SimplexMode.DMR && row.colorCode == null) {
+                report += selectEntry("MISSING_COLOR_CODE", row.name, "a DMR simplex channel without a color code is left out")
+                return@mapNotNull null
+            }
+            CandidateSimplex(
+                poolId = row.id,
+                name = row.name,
+                freqHz = row.freqHz,
+                mode = mode,
+                colorCode = if (mode == SimplexMode.FM) null else row.colorCode,
+                rxTone = row.rxTone?.let(Tone::parse),
+                txTone = row.txTone?.let(Tone::parse),
+                sourceIds = row.sourceIds,
+            )
+        }
+        return CandidateSelection(CandidateSet(repeaters, simplex, talkgroups.values.toList()), report)
+    }
+
+    private fun planInUse(viewerId: Long, row: RepeaterCandidateRow): List<PlanEntry> =
+        if (row.planEdited) edits.plan(viewerId, row.id) else sourcePlan(repository.plans(row.id))
+
+    private fun selectEntry(code: String, subject: String, detail: String) =
+        ReportEntry(Severity.WARN, ReportStage.SELECT, code, subject, detail)
 
     fun counts(): Map<String, Long> = repository.counts()
 

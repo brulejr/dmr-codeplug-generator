@@ -424,7 +424,7 @@ named users goes through the share tables (M6).
 | `simplex_channel_provenance`   | as `repeater_provenance`, with `simplex_channel_id`                                                                                                                                              |
 | `recipe`                       | `id`, `owner_id`, `name`, `target_plugin_id`, `device_profile_id`, `spec` JSONB (`selection`, `expansion`, `transforms`), `spec_version`                                                         |
 | `recipe_share`, `source_share` | `(item_id, account_id)` for read-only sharing (M6)                                                                                                                                               |
-| `generation_run`               | `id`, `recipe_id`, `owner_id`, `status`, `started_at`, `finished_at`, `recipe_snapshot` JSONB, `artifact_path`, `report_counts` JSONB                                                            |
+| `generation_run`               | `id`, `recipe_id`, `owner_id`, `recipe_name`, `status`, `started_at`, `finished_at`, `recipe_snapshot` JSONB, `artifact_path`, `report_counts` JSONB, `error`                                                            |
 
 ### 6.2 Merge and dedupe
 
@@ -579,7 +579,7 @@ checks by hand; the PR lists these under "Manual checks").
 | #   | Milestone                 | Status      |
 | --- | ------------------------- | ----------- |
 | 0   | Walking skeleton          | In progress (homelab login check pending) |
-| 1   | First end-to-end codeplug | In progress |
+| 1   | First end-to-end codeplug | In progress (qdmr and DM-32UV checks pending) |
 | 2   | Streamed contacts         | Not started |
 | 3   | Online feeds              | Not started |
 | 4   | Recipes and transforms    | Not started |
@@ -607,7 +607,7 @@ sample `home` feature.
 | 1d (done) | `source-cpeditor-import` plugin: reads CPEditor's own files for Radioddity radios, the JSON codeplug and the CSV channel export (detected by content), grouping per-talkgroup channels into repeaters by frequency pair and zone place, with talkgroup plans and talkgroups named from the contacts; parameters `network` (default BrandMeister) and `skipZones`; source parameter forms rendered from the plugin's descriptor (§9), a Settings card on the source page and `PUT /api/sources/{id}/params` (ADR-0021) | [auto] the JSON and CSV forms of one codeplug import to the same pool rows; [auto] parameter forms validate; [manual] the owner's DB25-D codeplug imports |
 | 1e (done) | pool editing (workflow step 2; ADR-0022): edit a repeater's or simplex channel's fields in the browser (callsign, name, color code, tones, position, place, network, status), kept as the user's own edit layer over the merged values; edited and source values shown side by side, undo per field; edit a repeater's talkgroup plan (owner, 2026-12-11); add a record by hand; hide a record from one's own pool | [auto] an edit survives a re-import of its source; [auto] edits are private to their user, also on shared rows; [auto] undo restores the merged value; [manual] add callsigns to imported repeaters in the browser |
 | 1f (done) | `target-qdmr` writing qdmr 0.15.x extensible YAML (ADR-0023); a generic qdmr device profile                                                                                                            | [auto] golden tests: digital and analog channels, zones, talkgroups, RX group lists; [manual] golden opens in qdmr 0.15.1 without errors             |
-| 1g   | minimal `recipe` (name, select by sources + country/region, target + profile) and `generation` (select, expand per ADR-0013, one zone, run async per §5.7, ZIP + report, download)          | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [auto] expansion rules of ADR-0013; [auto] refuses without callsign or DMR ID; [manual] that YAML opens in qdmr and writes to the DM-32UV |
+| 1g (done) | minimal `recipe` (ADR-0024) (name, select by sources + country/region, target + profile) and `generation` (select, expand per ADR-0013, one zone, run async per §5.7, ZIP + report, download)          | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [auto] expansion rules of ADR-0013; [auto] refuses without callsign or DMR ID; [manual] that YAML opens in qdmr and writes to the DM-32UV |
 
 ### M2–M7
 
@@ -695,3 +695,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D21 | How CPEditor codeplugs are read, and how source settings are edited | one plugin for JSON and CSV; repeaters by frequency pair and place; majority value with a warning; `skipZones`; forms rendered from parameter specs | 0021             |
 | D22 | How pool edits are kept and applied                               | per-user edit layer over merged rows, overlaid in SQL for lists; a plan edit is a whole plan; hand-added rows are `manual` and never matched | 0022             |
 | D23 | How the qdmr target writes its YAML | version 0.15.1; qdmr's short ids in IR order; only needed keys, the rest qdmr's defaults; every name quoted; zones fill list A; contacts reported, not written | 0023 |
+| D24 | Minimal recipes and generation runs | `recipe` and `generation` features; selection in the catalog; spec v1 selection fields; names `<repeater> <talkgroup>` until transform-core; SSE progress with a slow poll fallback; ZIP per run, daily purge | 0024 |

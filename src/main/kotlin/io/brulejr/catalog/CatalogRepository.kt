@@ -434,6 +434,83 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
             .optional().orElse(null)
 
     /** What [viewerId] can see in the pool: shared rows and their own. */
+    // --- selecting candidates for a generation (ADR-0011, ADR-0024) -----------------------
+
+    fun repeaterCandidates(viewerId: Long, query: CandidateQuery): List<RepeaterCandidateRow> {
+        val where = mutableListOf("r.retired_at IS NULL", "NOT r.hidden")
+        val params = mutableMapOf<String, Any>("viewer" to viewerId, "manual" to query.includeManual)
+        if (query.sourceIds.isEmpty()) {
+            where += "(NOT r.manual OR :manual)"
+        } else {
+            where += "(EXISTS (SELECT 1 FROM repeater_provenance p WHERE p.repeater_id = r.id AND p.retired_at IS NULL " +
+                "AND p.source_id IN (:sources)) OR (r.manual AND :manual))"
+            params["sources"] = query.sourceIds
+        }
+        query.country?.let { where += "lower(trim(r.country)) = :country"; params["country"] = it.trim().lowercase() }
+        if (query.regions.isNotEmpty()) {
+            where += "lower(trim(r.region)) IN (:regions)"
+            params["regions"] = query.regions.map { it.trim().lowercase() }
+        }
+        return jdbc.sql(
+            """
+            SELECT r.*, (SELECT array_agg(p.source_id ORDER BY p.source_id) FROM repeater_provenance p
+                         WHERE p.repeater_id = r.id AND p.retired_at IS NULL) AS source_ids
+            FROM $POOL_REPEATERS WHERE ${where.joinToString(" AND ")}
+            ORDER BY r.id
+            """,
+        ).params(params).query { rs, _ ->
+            RepeaterCandidateRow(
+                id = rs.getLong("id"),
+                callsign = rs.getString("callsign"),
+                name = rs.getString("name"),
+                rxHz = rs.getLong("rx_hz"),
+                txHz = rs.getLong("tx_hz"),
+                mode = rs.getString("mode"),
+                colorCode = rs.getObject("color_code")?.let { (it as Number).toInt() },
+                rxTone = rs.getString("rx_tone"),
+                txTone = rs.getString("tx_tone"),
+                location = location(rs),
+                city = rs.getString("city"),
+                region = rs.getString("region"),
+                country = rs.getString("country"),
+                network = rs.getString("network"),
+                planEdited = rs.getBoolean("plan_edited"),
+                sourceIds = ids(rs),
+            )
+        }.list()
+    }
+
+    fun simplexCandidates(viewerId: Long, query: CandidateQuery): List<SimplexCandidateRow> {
+        val where = mutableListOf("c.retired_at IS NULL", "NOT c.hidden")
+        val params = mutableMapOf<String, Any>("viewer" to viewerId, "manual" to query.includeManual)
+        if (query.sourceIds.isEmpty()) {
+            where += "(NOT c.manual OR :manual)"
+        } else {
+            where += "(EXISTS (SELECT 1 FROM simplex_channel_provenance p WHERE p.simplex_channel_id = c.id " +
+                "AND p.retired_at IS NULL AND p.source_id IN (:sources)) OR (c.manual AND :manual))"
+            params["sources"] = query.sourceIds
+        }
+        return jdbc.sql(
+            """
+            SELECT c.*, (SELECT array_agg(p.source_id ORDER BY p.source_id) FROM simplex_channel_provenance p
+                         WHERE p.simplex_channel_id = c.id AND p.retired_at IS NULL) AS source_ids
+            FROM $POOL_SIMPLEX WHERE ${where.joinToString(" AND ")}
+            ORDER BY c.id
+            """,
+        ).params(params).query { rs, _ ->
+            SimplexCandidateRow(
+                id = rs.getLong("id"),
+                name = rs.getString("name"),
+                freqHz = rs.getLong("freq_hz"),
+                mode = rs.getString("mode"),
+                colorCode = rs.getObject("color_code")?.let { (it as Number).toInt() },
+                rxTone = rs.getString("rx_tone"),
+                txTone = rs.getString("tx_tone"),
+                sourceIds = ids(rs),
+            )
+        }.list()
+    }
+
     fun counts(viewerId: Long): PoolCounts =
         jdbc.sql(
             """
@@ -483,6 +560,9 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
     /** The `source_names` array column; null when no source reports the row any more. */
     private fun names(rs: ResultSet): List<String> =
         (rs.getArray("source_names")?.array as Array<*>?)?.map { it.toString() }.orEmpty()
+
+    private fun ids(rs: ResultSet): List<Long> =
+        (rs.getArray("source_ids")?.array as Array<*>?)?.map { (it as Number).toLong() } ?: emptyList()
 
     private fun location(rs: ResultSet): GeoPoint? {
         val lat = rs.getObject("lat") as Double? ?: return null

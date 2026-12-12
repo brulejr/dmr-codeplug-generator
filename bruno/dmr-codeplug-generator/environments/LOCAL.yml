@@ -12,3 +12,7 @@ variables:
     value: '1'
   - name: simplex_id
     value: '1'
+  - name: recipe_id
+    value: '1'
+  - name: generation_id
+    value: '1'

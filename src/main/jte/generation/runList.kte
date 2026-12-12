@@ -1,0 +1,54 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.generation.GenerationRun
+@import io.brulejr.generation.GenerationStatus
+@param runs: List<GenerationRun>
+@param showRecipe: Boolean = true
+
+<%-- Generation runs, newest first, each opening its page. --%>
+<div id="generation-runs">
+    <div class="table-responsive">
+        <table class="table table-hover table-striped mb-0">
+            <thead><tr>@if(showRecipe)<th>Recipe</th>@endif<th>Status</th><th>Started</th><th>Channels</th><th>Warnings</th><th></th></tr></thead>
+            <tbody>
+            @for(run in runs)
+                <tr data-href="/generations/${run.id}">
+                    @if(showRecipe)<td><a class="fw-semibold text-decoration-none" href="/generations/${run.id}">${run.recipeName}</a></td>@endif
+                    <td>@template.generation.status(status = run.status)</td>
+                    <td class="small text-nowrap">@if(showRecipe)@template.ui.time(instant = run.startedAt, relative = true)@else<a class="text-decoration-none" href="/generations/${run.id}">@template.ui.time(instant = run.startedAt, relative = true)</a>@endif</td>
+                    <td>${run.counts["channels"]?.toString() ?: "—"}</td>
+                    <td>${run.counts["warnings"]?.toString() ?: "—"}</td>
+                    <td class="text-end">
+                        @if(run.status == GenerationStatus.SUCCEEDED)
+                            <a class="btn btn-sm btn-outline-primary" href="/api/generations/${run.id}/artifact" hx-boost="false"
+                               title="Download ${run.artifactName}"><i class="bi bi-download"></i></a>
+                        @endif
+                    </td>
+                </tr>
+            @endfor
+            </tbody>
+        </table>
+    </div>
+    @if(runs.isEmpty())
+        @template.ui.empty(icon = "bi-cpu", heading = "No generations yet", text = "Generate one from a recipe's page.")
+    @endif
+</div>

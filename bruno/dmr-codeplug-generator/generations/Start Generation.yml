@@ -1,0 +1,18 @@
+info:
+  name: Start Generation
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/generations"
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
