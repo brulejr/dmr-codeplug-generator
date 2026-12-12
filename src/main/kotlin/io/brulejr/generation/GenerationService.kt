@@ -200,7 +200,7 @@ class GenerationService(
         entries += selection.report
 
         progress.publish(runId, ProgressEvent("expand", "Making channels from ${selection.candidates.repeaters.size} repeaters", 30))
-        val expansion = Expander(recipe.name, settings).expand(selection.candidates)
+        val expansion = Expander(recipe.name, settings, recipe.spec.power(), recipe.spec.bandwidth()).expand(selection.candidates)
         entries += expansion.report
 
         progress.publish(runId, ProgressEvent("transform", "Running the transform chain", 50))

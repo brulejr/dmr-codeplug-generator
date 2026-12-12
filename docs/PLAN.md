@@ -583,7 +583,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 1   | First end-to-end codeplug | In progress (qdmr and DM-32UV checks pending) |
 | 2   | Streamed contacts         | In progress (2a, 2b done; DM-32UV contacts check pending) |
 | 3   | Online feeds              | In progress (3a–3f done; manual checks pending) |
-| 4   | Recipes and transforms    | In progress (4a–4c done) |
+| 4   | Recipes and transforms    | In progress (4a–4d done; qdmr and on-air check pending) |
 | 5   | The owner's other radios  | Not started |
 | 6   | Multi-user polish         | Not started |
 | 7   | Scrapers and RepeaterBook | Not started |
@@ -653,7 +653,7 @@ yet.
 | 4a (done) | fit to device (ADR-0029): core step after the transforms, per target; features, channels, talkgroups, RX group lists, zones (split), scan lists (split) and names (shortened, unique), each change a `fit` report entry; the DM-32UV profile gets qdmr 0.15.1's full limits; report pages show 200 entries per code | [auto] same recipe, generic and DM-32UV profiles, two outputs matching goldens with their reports; [auto] each limit's rule has a test; [auto] a fitted IR is always within the profile |
 | 4b (done) | `transform-core` module and the recipe editor's Transforms card (add, move, remove, parameters per plugin); first transform: Names (template, abbreviations, fitted to the device) | [auto] the chain runs in order with each step's parameters; [auto] bad parameters are refused when saving; [auto] Names goldens for two name lengths |
 | 4c (done) | Zones (site, city, region, network, band, one) and Scan lists (per zone, none) transforms; new recipes start with Zones, Names, Scan lists and Order | [auto] goldens per zone mode; [auto] each channel scans its zone's list |
-| 4d | Order transform; recipe settings for power and analog bandwidth; selection by network and mode | [auto] a one-repeater change gives a one-zone diff; [auto] power, bandwidth and filters reach the output; [manual] a DM-32UV codeplug from a real recipe loads in qdmr and works on air |
+| 4d (done; on-air check pending) | Order transform; recipe settings for power and analog bandwidth; selection by network and mode | [auto] a one-repeater change gives a one-zone diff; [auto] power, bandwidth and filters reach the output; [manual] a DM-32UV codeplug from a real recipe loads in qdmr and works on air |
 
 ### M2–M7
 

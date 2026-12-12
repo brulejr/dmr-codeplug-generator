@@ -83,7 +83,7 @@ dmr:
   recipe:
     max-recipes: 100
     # The transform chain a new recipe starts with; existing recipes keep theirs.
-    default-transforms: transform-zones, transform-names, transform-scan-lists
+    default-transforms: transform-zones, transform-names, transform-scan-lists, transform-order
   contacts:
     # Downloaded contact lists (RadioID's user.csv); the contacts-cache volume in containers.
     cache-dir: data/contacts-cache

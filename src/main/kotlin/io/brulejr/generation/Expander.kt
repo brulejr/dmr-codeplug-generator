@@ -52,7 +52,12 @@ import io.brulejr.pluginapi.report.Severity
  * after the recipe, channels ordered by name and then receive frequency. Power is high and FM
  * bandwidth wide until M4 makes them recipe options.
  */
-class Expander(private val zoneName: String, private val settings: RadioSettings) {
+class Expander(
+    private val zoneName: String,
+    private val settings: RadioSettings,
+    private val power: Power = POWER,
+    private val bandwidth: Bandwidth = BANDWIDTH,
+) {
 
     fun expand(candidates: CandidateSet): ExpansionResult {
         val report = mutableListOf<ReportEntry>()
@@ -83,7 +88,7 @@ class Expander(private val zoneName: String, private val settings: RadioSettings
                     name = "${repeater.name} ${talkgroup.name}",
                     rxHz = repeater.rxHz,
                     txHz = repeater.txHz,
-                    power = POWER,
+                    power = power,
                     colorCode = repeater.colorCode!!,
                     timeslot = entry.timeslot,
                     txTalkgroupId = talkgroup.id,
@@ -100,8 +105,8 @@ class Expander(private val zoneName: String, private val settings: RadioSettings
                     name = simplex.name,
                     rxHz = simplex.freqHz,
                     txHz = simplex.freqHz,
-                    power = POWER,
-                    bandwidth = BANDWIDTH,
+                    power = power,
+                    bandwidth = bandwidth,
                     rxTone = simplex.rxTone,
                     txTone = simplex.txTone,
                     provenance = Provenance(simplex.id, simplex.sourceIds),
@@ -132,8 +137,8 @@ class Expander(private val zoneName: String, private val settings: RadioSettings
         name = if (repeater.mode == RepeaterMode.MIXED) "${repeater.name} FM" else repeater.name,
         rxHz = repeater.rxHz,
         txHz = repeater.txHz,
-        power = POWER,
-        bandwidth = BANDWIDTH,
+        power = power,
+        bandwidth = bandwidth,
         rxTone = repeater.rxTone,
         txTone = repeater.txTone,
         provenance = Provenance(repeater.id, repeater.sourceIds),
@@ -144,7 +149,7 @@ class Expander(private val zoneName: String, private val settings: RadioSettings
         name = simplex.name,
         rxHz = simplex.freqHz,
         txHz = simplex.freqHz,
-        power = POWER,
+        power = power,
         colorCode = simplex.colorCode!!,
         timeslot = Timeslot.TS1,
         txTalkgroupId = talkgroup.id,

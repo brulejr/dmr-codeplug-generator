@@ -123,6 +123,48 @@
                checked="${form.includeSimplex}">
         <label class="form-check-label" for="recipe-simplex">Simplex channels from these sources</label>
     </div>
+    <div class="row g-3 mb-3">
+        <div class="col-sm-7">
+            <label for="recipe-networks" class="form-label fw-semibold">Networks</label>
+            <input id="recipe-networks" name="networks" value="${form.networks ?: ""}" placeholder="Any, or e.g. BrandMeister"
+                   class="form-control ${if (errors["networks"] != null) "is-invalid" else ""}">
+            @if(errors["networks"] != null)<div class="invalid-feedback">${errors["networks"]}</div>@endif
+        </div>
+        <div class="col-sm-5">
+            <div class="form-label fw-semibold">Modes</div>
+            @for(mode in io.brulejr.recipe.RecipeForm.MODES)
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input ${if (errors["modes"] != null) "is-invalid" else ""}" type="checkbox" name="modes"
+                           value="${mode}" id="recipe-mode-${mode}" checked="${mode in form.modes}">
+                    <label class="form-check-label" for="recipe-mode-${mode}">${mode}</label>
+                </div>
+            @endfor
+            @if(errors["modes"] != null)<div class="text-danger small">${errors["modes"]}</div>@endif
+        </div>
+        <div class="col-12 form-text mt-1">Networks apply to DMR repeaters; an FM-only repeater has none and stays. A mixed
+            repeater gives only the modes ticked; none ticked means both.</div>
+    </div>
+    <div class="row g-3 mb-3">
+        <div class="col-sm-6">
+            <label for="recipe-power" class="form-label fw-semibold">Power</label>
+            <select id="recipe-power" name="power" class="form-select ${if (errors["power"] != null) "is-invalid" else ""}">
+                @for(option in listOf("HIGH" to "High", "MID" to "Medium", "LOW" to "Low"))
+                    <option value="${option.first}" selected="${(form.power ?: "HIGH") == option.first}">${option.second}</option>
+                @endfor
+            </select>
+            @if(errors["power"] != null)<div class="invalid-feedback">${errors["power"]}</div>@endif
+        </div>
+        <div class="col-sm-6">
+            <label for="recipe-bandwidth" class="form-label fw-semibold">FM bandwidth</label>
+            <select id="recipe-bandwidth" name="bandwidth" class="form-select ${if (errors["bandwidth"] != null) "is-invalid" else ""}">
+                @for(option in listOf("WIDE" to "Wide (25 kHz)", "NARROW" to "Narrow (12.5 kHz)"))
+                    <option value="${option.first}" selected="${(form.bandwidth ?: "WIDE") == option.first}">${option.second}</option>
+                @endfor
+            </select>
+            @if(errors["bandwidth"] != null)<div class="invalid-feedback">${errors["bandwidth"]}</div>@endif
+        </div>
+        <div class="col-12 form-text mt-1">For every channel; each radio maps them to its own power levels.</div>
+    </div>
     <fieldset class="mb-3 border-top pt-3">
         <legend class="form-label fw-semibold fs-6">DMR contacts</legend>
         <div class="form-check mb-2">

@@ -42,12 +42,18 @@ data class RecipeForm(
     val country: String? = null,
     val regions: String? = null,
     val includeSimplex: Boolean = false,
+    val networks: String? = null,
+    val modes: List<String> = emptyList(),
+    val power: String? = null,
+    val bandwidth: String? = null,
     val contactsEnabled: Boolean = false,
     val contactCountries: String? = null,
     val contactRegions: String? = null,
     val contactLimit: String? = null,
 ) {
     fun regionList(): List<String> = list(regions)
+
+    fun networkList(): List<String> = list(networks)
 
     fun contactCountryList(): List<String> = list(contactCountries)
 
@@ -56,7 +62,9 @@ data class RecipeForm(
     private fun list(text: String?): List<String> = text.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
 
     companion object {
-        val NEW = RecipeForm(includeManual = true, includeSimplex = true)
+        val MODES = listOf("DMR", "FM")
+
+        val NEW = RecipeForm(includeManual = true, includeSimplex = true, modes = MODES)
 
         fun of(recipe: Recipe) = RecipeForm(
             name = recipe.name,
@@ -66,6 +74,10 @@ data class RecipeForm(
             country = recipe.spec.selection.country,
             regions = recipe.spec.selection.regions.joinToString(", ") { Places.shortRegion(it)!! },
             includeSimplex = recipe.spec.selection.includeSimplex,
+            networks = recipe.spec.selection.networks.joinToString(", "),
+            modes = recipe.spec.selection.modes.ifEmpty { MODES },
+            power = recipe.spec.power().name,
+            bandwidth = recipe.spec.bandwidth().name,
             contactsEnabled = recipe.spec.contacts.enabled,
             contactCountries = recipe.spec.contacts.countries.joinToString(", "),
             contactRegions = recipe.spec.contacts.regions.joinToString(", ") { Places.shortRegion(it)!! },

@@ -149,11 +149,11 @@ class TransformChainIntegrationTest(
     }
 
     @Test
-    fun `a new recipe starts with Zones, Names and Scan lists, giving a zone and a scan list per site`() {
+    fun `a new recipe starts with Zones, Names, Scan lists and Order, giving a zone and a scan list per site`() {
         val alice = user()
         val id = recipe(alice, keepDefaults = true)
         transforms(alice, id).map { it["pluginId"].asString() } shouldContainExactly
-            listOf("transform-zones", "transform-names", "transform-scan-lists")
+            listOf("transform-zones", "transform-names", "transform-scan-lists", "transform-order")
         val yaml = codeplug(alice, id)
         channelNames(alice, id) shouldContainExactlyInAnyOrder listOf("TG 91", "TG 3100")
         yaml shouldContain "name: \"VT Sampleton\""

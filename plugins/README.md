@@ -12,8 +12,8 @@ One Gradle subproject per plugin (ADR-0001, PLAN.md §5.4):
   radio qdmr supports (ADR-0023).
 - `transform-core`: the core transforms run by a recipe's transform chain; so far
   `transform-zones` (zones by site, city, region, network or band), `transform-names`
-  (channel names from templates) and `transform-scan-lists` (a scan list per zone)
-  (ADR-0029).
+  (channel names from templates), `transform-scan-lists` (a scan list per zone) and
+  `transform-order` (stable sorting) (ADR-0029).
 
 To add one, `plugins/<id>/`:
 

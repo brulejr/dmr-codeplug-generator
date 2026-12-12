@@ -22,9 +22,12 @@
 
 package io.brulejr.recipe
 
+import io.brulejr.pluginapi.radio.Bandwidth
+import io.brulejr.pluginapi.radio.Power
+
 /**
  * A recipe's spec, stored as JSONB (ADR-0009, ADR-0011). `expansion` holds the expansion
- * options M4 adds; M1 has none. The transform chain is empty until `transform-core` exists.
+ * options (ADR-0029), `power` and `bandwidth`. `transforms` is the chain run on every generation.
  * `contacts` chooses the DMR contacts streamed into the output (ADR-0025).
  */
 data class RecipeSpec(
@@ -33,7 +36,18 @@ data class RecipeSpec(
     val transforms: List<TransformStep> = emptyList(),
     val contacts: RecipeContacts = RecipeContacts(),
 ) {
+    /** The transmit power of every channel (`expansion.power`), high unless set. */
+    fun power(): Power = expansion[POWER]?.let { value -> POWERS.firstOrNull { it.name == value } } ?: Power.HIGH
+
+    /** The bandwidth of FM channels (`expansion.bandwidth`), wide unless set. */
+    fun bandwidth(): Bandwidth = expansion[BANDWIDTH]?.let { value -> Bandwidth.entries.firstOrNull { it.name == value } } ?: Bandwidth.WIDE
+
     companion object {
         const val VERSION = 1
+        const val POWER = "power"
+        const val BANDWIDTH = "bandwidth"
+
+        /** The powers a recipe offers (ADR-0029); radios map them to their own levels. */
+        val POWERS = listOf(Power.HIGH, Power.MID, Power.LOW)
     }
 }

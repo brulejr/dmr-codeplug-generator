@@ -81,4 +81,4 @@ a transform.
 - **Scan lists** (`transform-scan-lists`): one per zone, or none; user-defined later.
   Done in step 4c.
 - **Order** (`transform-order`): stable ordering, so that small data changes give small
-  codeplug diffs.
+  codeplug diffs. Done in step 4d.
