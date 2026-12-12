@@ -582,7 +582,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 0   | Walking skeleton          | In progress (homelab login check pending) |
 | 1   | First end-to-end codeplug | In progress (qdmr and DM-32UV checks pending) |
 | 2   | Streamed contacts         | In progress (2a, 2b done; DM-32UV contacts check pending) |
-| 3   | Online feeds              | Not started |
+| 3   | Online feeds              | Planned (steps 3a–3d) |
 | 4   | Recipes and transforms    | Not started |
 | 5   | The owner's other radios  | Not started |
 | 6   | Multi-user polish         | Not started |
@@ -622,6 +622,22 @@ key, refreshed daily.
 | 2a (done) | `contacts` feature: shared file cache on the `contacts-cache` volume (TTL, one download at a time, stale fallback with a warning; ADR-0003), User-Agent with the contact URL (§7); `ContactSourcePlugin` reads a declared download (ADR-0025); `source-radioid-contacts` streaming `user.csv` with country, region and limit filters; health and info for the cache | [auto] recorded-response tests: download, cache hit, stale fallback, no file; [auto] filters; [auto] heap budget test: 300,000 rows read in a small fixed heap |
 | 2b (done) | recipe `contacts` section (off by default; countries, regions, limit) in the form, API and preview; generation streams the filtered contacts into the target; `target-qdmr` writes `callsign-db.json` and `README.txt` with the `dmrconf write-db` command; DM-32UV device profile (50,000 contacts) and `CONTACTS_CAPPED`; report counts | [auto] contacts in the output, none in the database; [auto] cap by profile and recipe; [auto] golden `callsign-db.json`; [manual] contacts on the DM-32UV via `dmrconf write-db` |
 
+### M3 Online feeds
+
+Research (ADR-0026): RadioID's `rptrs.json` (6 MB, daily, no key) lists 11,367 DMR
+repeaters with each one's static BrandMeister talkgroups; BrandMeister's API lists every
+talkgroup's name without a key. Places and networks are normalized first (ADR-0027).
+
+| Step | Delivers | Exit criteria |
+| ---- | -------- | ------------- |
+| 3a   | place and network normalizer in `plugin-api` (ISO 3166-1 countries, ISO 3166-2 regions for the US and Canada, network aliases; ADR-0027), applied at ingest and to pool edits; recipe and contact filters accept any spelling; existing data normalized by a migration; pages show short regions | [auto] normalizer cases; [auto] `VT`, `Vermont` and `US-VT` select the same repeaters; [auto] the migration normalizes existing rows |
+| 3b   | feed runs (ADR-0026): `SourceHttp` with the §7 User-Agent; shared sources created and managed by admins only; "Run now"; cron schedules per source (default daily 06:00 UTC); one run per source at a time; run history with trigger and starter; dashboard and health show shared feeds' last runs | [auto] recorded-response test of a feed run through `SourceHttp`; [auto] a schedule starts a run; [auto] re-run merges without duplicates, misses retire after `retire-after-runs`; [auto] operators cannot create, run or change shared sources |
+| 3c   | `source-brandmeister-talkgroups`: every BrandMeister talkgroup and its name | [auto] recorded-response test; [auto] re-run updates names without duplicates |
+| 3d   | `source-radioid-repeaters`: `rptrs.json` filtered by Countries (default United States) and Regions; tx from the offset; network normalized; static BrandMeister plans by timeslot; credit link | [auto] recorded-response test; [auto] filters; [auto] plans and talkgroups join the BrandMeister talkgroups by number; [manual] local stack: shared RadioID and BrandMeister sources on a schedule a few minutes ahead run on time, and a `VT` recipe picks up their repeaters |
+
+The homelab check of scheduled runs moves to the hamsrv00 deployment (owner,
+2026-12-11), with the Authelia login check.
+
 ### M2–M7
 
 Each is broken into steps by the planning pass at its start, recorded here before
@@ -630,7 +646,7 @@ coding.
 | #   | Delivers                                                                                                                                  | Exit criteria                                                                                                                                  |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2   | Streamed contacts: steps above (ADR-0025) | see steps 2a and 2b |
-| 3   | BrandMeister talkgroups, RadioID repeaters, scheduled ingest, run history                                                                 | [auto] recorded-response tests; [auto] re-run merges without duplicates; [manual] pool refreshes on schedule on the homelab                    |
+| 3   | Online feeds: steps above (ADR-0026, ADR-0027) | see steps 3a to 3d |
 | 4   | `transform-core` plugins (see `SOURCES-AND-TARGETS.md`), full recipe editor, device profiles with fit + report                            | [auto] same recipe, two device profiles, two correct outputs with reports (goldens); [manual] DM-32UV codeplug from a real recipe works on air |
 | 5   | Research the GD-168 and DB25-D CPS import formats (record in `SOURCES-AND-TARGETS.md`), then one target plugin each, with device profiles | [auto] goldens; [manual] goldens imported into each CPS and written to each radio                                                              |
 | 6   | Sharing, admin screens (plugins, schedules, users), artifact retention                                                                    | [auto] second user cannot see first user's private data; [auto] retention purge                                                                |
@@ -710,3 +726,5 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D23 | How the qdmr target writes its YAML | version 0.15.1; qdmr's short ids in IR order; only needed keys, the rest qdmr's defaults; every name quoted; zones fill list A; contacts reported, not written | 0023 |
 | D24 | Minimal recipes and generation runs | `recipe` and `generation` features; selection in the catalog; spec v1 selection fields; names `<repeater> <talkgroup>` until transform-core; SSE progress with a slow poll fallback; ZIP per run, daily purge | 0024 |
 | D25 | How contacts are fetched, filtered and written for qdmr | RadioID `user.csv` cached by the `contacts` feature; plugins parse a declared download; recipe filters with device caps; `callsign-db.json` + README in the ZIP; User-Agent with the repo URL | 0025 |
+| D26 | How online feeds run, and who manages shared sources | core `SourceHttp` with the §7 User-Agent; admin-only shared sources; Run now and cron schedules (daily 06:00 UTC); BrandMeister talkgroups and RadioID repeaters by country | 0026 |
+| D27 | How places and networks are normalized | ISO 3166-1 countries; ISO 3166-2 regions for the US and Canada; network aliases; at ingest, in filters, and once for existing data | 0027 |
