@@ -21,6 +21,7 @@
 --%>
 @import io.brulejr.generation.GenerationReport
 @import io.brulejr.generation.GenerationRun
+@import io.brulejr.generation.GenerationStatus
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param run: GenerationRun
@@ -34,6 +35,16 @@
             <p class="lead-text">Started @template.ui.time(instant = run.startedAt)
                 @if(run.recipeId != null)from <a href="/recipes/${run.recipeId}">its recipe</a>@endif.</p>
         </div>
+        @if(run.status != GenerationStatus.QUEUED && run.status != GenerationStatus.RUNNING)
+            <div class="actions">
+                <form method="post" action="/generations/${run.id}/delete" hx-post="/generations/${run.id}/delete"
+                      hx-confirm="Delete this generation and its ZIP?" data-confirm-label="Delete">
+                    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                    <input type="hidden" name="back" value="list">
+                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+                </form>
+            </div>
+        @endif
     </div>
     @template.generation.panel(run = run, report = report)
 `)

@@ -1,0 +1,18 @@
+info:
+  name: Delete Generation
+  type: http
+  seq: 8
+
+http:
+  method: DELETE
+  url: "{{dmr_codeplug_generator_url}}/api/generations/{{generation_id}}"
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

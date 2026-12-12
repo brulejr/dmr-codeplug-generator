@@ -34,6 +34,6 @@
         </div>
     </div>
     <div class="card">
-        @template.generation.runList(runs = runs)
+        @template.generation.runList(page = page, runs = runs)
     </div>
 `)

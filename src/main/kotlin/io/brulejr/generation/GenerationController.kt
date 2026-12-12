@@ -33,11 +33,13 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.Authentication
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 /** Generations of a user's recipes: start one, follow it, fetch its report and ZIP. */
@@ -73,6 +75,14 @@ class GenerationController(
             .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(path.fileName.toString()).build().toString())
             .body(FileSystemResource(path))
     }
+
+    /** Deletes a finished generation and its ZIP; 409 while it runs. */
+    @DeleteMapping("/generations/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun delete(authentication: Authentication, @PathVariable id: Long) = generationService.delete(viewer(authentication), id)
+
+    @ExceptionHandler(GenerationBusyException::class)
+    fun busy(e: GenerationBusyException): ResponseEntity<Any> = ResponseEntity.status(HttpStatus.CONFLICT).body(mapOf("error" to e.message))
 
     @ExceptionHandler(NoSuchElementException::class)
     fun notFound(): ResponseEntity<Any> = ResponseEntity.notFound().build()
