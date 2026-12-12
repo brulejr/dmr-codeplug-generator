@@ -75,3 +75,12 @@ dmr:
     retire-after-runs: 3
     # Same frequencies, different callsigns: one repeater if this close.
     match-radius-km: 2.0
+  recipe:
+    max-recipes: 100
+  generation:
+    # Generated ZIPs; the artifacts volume in containers.
+    artifact-dir: data/artifacts
+    # Generations running at once; more wait their turn.
+    max-concurrent: 2
+    # ZIPs older than this are removed by the daily purge.
+    retention: 7d

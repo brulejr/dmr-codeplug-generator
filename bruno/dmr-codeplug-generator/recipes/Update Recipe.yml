@@ -1,0 +1,30 @@
+info:
+  name: Update Recipe
+  type: http
+  seq: 5
+
+http:
+  method: PUT
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Sampleton",
+        "target": "target-qdmr/qdmr-generic",
+        "sourceIds": [],
+        "includeManual": true,
+        "country": "US",
+        "regions": "ZZ",
+        "includeSimplex": true
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

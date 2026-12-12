@@ -38,7 +38,7 @@ FROM eclipse-temurin:25-jre
 RUN groupadd --system app && useradd --system --gid app --uid 10001 --no-create-home app \
     && apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /data/uploads && chown -R app:app /data
+    && mkdir -p /data/uploads /data/artifacts && chown -R app:app /data
 WORKDIR /app
 COPY --from=layers /workspace/extracted/dependencies/ ./
 COPY --from=layers /workspace/extracted/spring-boot-loader/ ./

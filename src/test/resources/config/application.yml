@@ -8,3 +8,5 @@ dmr:
       client-secret: test-secret
   ingest:
     upload-dir: build/test-uploads
+  generation:
+    artifact-dir: build/test-artifacts

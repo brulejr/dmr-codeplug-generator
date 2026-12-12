@@ -1,0 +1,86 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.generation.GenerationReport
+@import io.brulejr.generation.GenerationRun
+@import io.brulejr.generation.GenerationStatus
+@import io.brulejr.pluginapi.report.Severity
+@param run: GenerationRun
+@param report: GenerationReport?
+
+<%-- A run's progress while it works (over SSE, PLAN.md §5.7, with a slow poll in case a message is missed), then its outcome and report. --%>
+<div id="run-panel">
+    <div class="card">
+        <div class="card-header"><i class="bi bi-cpu"></i>Run ${run.id} @template.generation.status(status = run.status)</div>
+        <div class="card-body">
+            @if(!run.status.finished)
+                <div id="run-progress" hx-sse:connect="/generations/${run.id}/events" hx-sse:close="done">
+                    <div class="small text-body-secondary">Starting...</div>
+                </div>
+                <div hidden hx-get="/generations/${run.id}/panel" hx-trigger="every 10s" hx-target="#run-panel" hx-swap="outerHTML"></div>
+            @elseif(run.status == GenerationStatus.FAILED)
+                <div class="alert alert-danger mb-0"><i class="bi bi-x-octagon me-1"></i>${run.error ?: "The generation failed."}</div>
+            @elseif(run.status == GenerationStatus.EXPIRED)
+                <p class="mb-0 text-body-secondary">This codeplug was removed after the retention period. Generate the recipe again for a new one.</p>
+            @else
+                <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                    <a class="btn btn-primary" href="/api/generations/${run.id}/artifact" hx-boost="false">
+                        <i class="bi bi-download me-1"></i>Download ${run.artifactName}</a>
+                    <span class="small text-body-secondary">Finished @template.ui.time(instant = run.finishedAt ?: run.startedAt, relative = true)</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    @for(entry in run.counts.entries)
+                        <span class="badge bg-body-tertiary text-body border">${entry.key} <span class="fw-semibold">${entry.value}</span></span>
+                    @endfor
+                </div>
+            @endif
+        </div>
+    </div>
+    @if(report != null)
+        <div class="card">
+            <div class="card-header"><i class="bi bi-list-check"></i>Report <span class="text-body-secondary small ms-1">${report.files.joinToString(", ")}</span></div>
+            @if(report.entries.isEmpty())
+                <div class="card-body text-body-secondary">Nothing to report: every selected record became channels.</div>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-striped mb-0">
+                        <thead><tr><th>Severity</th><th>Stage</th><th>Code</th><th>Subject</th><th>Detail</th></tr></thead>
+                        <tbody>
+                        @for(entry in report.entries)
+                            <tr>
+                                <td>
+                                    @if(entry.severity == Severity.ERROR)<span class="badge text-bg-danger">error</span>
+                                    @elseif(entry.severity == Severity.WARN)<span class="badge text-bg-warning">warning</span>
+                                    @else<span class="badge text-bg-secondary">info</span>@endif
+                                </td>
+                                <td>${entry.stage}</td>
+                                <td><code>${entry.code}</code></td>
+                                <td>${entry.subject}</td>
+                                <td class="small">${entry.detail ?: ""}</td>
+                            </tr>
+                        @endfor
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    @endif
+</div>

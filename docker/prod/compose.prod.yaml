@@ -38,10 +38,12 @@ services:
       DMR_ACCOUNT_ADMIN_GROUP: ${DMR_ACCOUNT_ADMIN_GROUP:-dmr-admins}
       # Uploaded source files, kept with their runs (PLAN.md §6.3).
       DMR_INGEST_UPLOAD_DIR: /data/uploads
+      DMR_GENERATION_ARTIFACT_DIR: /data/artifacts
     ports:
       - "${APP_BIND_IP:-127.0.0.1}:${APP_PORT:-6480}:6480"
     volumes:
       - uploads:/data/uploads
+      - artifacts:/data/artifacts
     networks:
       - default
       - edge
@@ -70,6 +72,7 @@ services:
 volumes:
   postgres-data:
   uploads:
+  artifacts:
 
 networks:
   # Traefik's network, shared with the other homelab apps; created outside this stack.

@@ -12,5 +12,5 @@ out/
 .DS_Store
 .env
 jte-classes/
-# Uploaded source files from bootRun (dmr.ingest.upload-dir).
+# Uploaded files and generated codeplugs from bootRun (dmr.ingest.upload-dir, dmr.generation.artifact-dir).
 data/

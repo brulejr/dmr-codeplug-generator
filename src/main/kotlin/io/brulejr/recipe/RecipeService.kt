@@ -1,0 +1,138 @@
+/*
+ * Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package io.brulejr.recipe
+
+import io.brulejr.account.Account
+import io.brulejr.catalog.CatalogService
+import io.brulejr.catalog.CandidateSelection
+import io.brulejr.ingest.IngestService
+import io.brulejr.ingest.SourceListing
+import io.brulejr.plugin.PluginService
+import io.brulejr.pluginapi.target.DeviceProfile
+import io.brulejr.pluginapi.target.TargetPlugin
+import java.time.Clock
+import java.time.Instant
+
+/** A user's recipes: saved, checked against the loaded plugins, and previewed against the pool. */
+class RecipeService(
+    private val repository: RecipeRepository,
+    private val pluginService: PluginService,
+    private val ingestService: IngestService,
+    private val catalogService: CatalogService,
+    private val datafill: RecipeDatafill,
+    private val clock: Clock,
+) {
+
+    fun recipes(viewer: Account): List<Recipe> = repository.recipes(viewer.id!!)
+
+    /** @throws NoSuchElementException if it is not the viewer's */
+    fun recipe(viewer: Account, id: Long): Recipe = repository.recipe(viewer.id!!, id) ?: throw NoSuchElementException("no recipe $id")
+
+    /** Every target plugin's device profiles, as the form offers them. */
+    fun targets(): List<TargetChoice> = pluginService.targets().flatMap { plugin ->
+        plugin.deviceProfiles.map { TargetChoice("${plugin.descriptor.id}/${it.id}", "${plugin.descriptor.name}: ${it.name}") }
+    }
+
+    /** The sources a recipe can select from: the viewer's own and the shared ones. */
+    fun sources(viewer: Account): List<SourceListing> = ingestService.sources(viewer)
+
+    fun create(viewer: Account, form: RecipeForm): RecipeResult {
+        val errors = validate(viewer, form, null).toMutableMap()
+        if (errors.isEmpty() && repository.count(viewer.id!!) >= datafill.maxRecipes) {
+            errors["name"] = "You already have ${datafill.maxRecipes} recipes, the most allowed."
+        }
+        if (errors.isNotEmpty()) return RecipeResult(null, errors)
+        val (pluginId, profileId) = split(form.target!!)
+        val id = repository.insert(viewer.id!!, form.name.trim(), pluginId, profileId, spec(form, null), Instant.now(clock))
+        return RecipeResult(recipe(viewer, id), emptyMap())
+    }
+
+    fun update(viewer: Account, id: Long, form: RecipeForm): RecipeResult {
+        val existing = recipe(viewer, id)
+        val errors = validate(viewer, form, id)
+        if (errors.isNotEmpty()) return RecipeResult(null, errors)
+        val (pluginId, profileId) = split(form.target!!)
+        repository.update(id, form.name.trim(), pluginId, profileId, spec(form, existing.spec), Instant.now(clock))
+        return RecipeResult(recipe(viewer, id), emptyMap())
+    }
+
+    fun delete(viewer: Account, id: Long) = repository.delete(recipe(viewer, id).id)
+
+    /** What [recipe] selects from the viewer's pool now. */
+    fun preview(viewer: Account, recipe: Recipe): RecipePreview {
+        val selection = select(viewer, recipe)
+        return RecipePreview(
+            repeaters = selection.candidates.repeaters.size,
+            simplex = selection.candidates.simplex.size,
+            talkgroups = selection.candidates.talkgroups.size,
+            leftOut = selection.report.map { "${it.subject}: ${it.detail}" },
+        )
+    }
+
+    fun select(viewer: Account, recipe: Recipe): CandidateSelection = catalogService.candidates(viewer.id!!, recipe.spec.selection.query())
+
+    /** The recipe's target and device profile; an error naming what is no longer loaded otherwise. */
+    fun target(recipe: Recipe): Pair<TargetPlugin, DeviceProfile> {
+        val plugin = pluginService.targets().firstOrNull { it.descriptor.id == recipe.targetPluginId }
+            ?: throw IllegalStateException("the target ${recipe.targetPluginId} is not loaded")
+        val profile = plugin.deviceProfiles.firstOrNull { it.id == recipe.deviceProfileId }
+            ?: throw IllegalStateException("${plugin.descriptor.name} has no device profile ${recipe.deviceProfileId}")
+        return plugin to profile
+    }
+
+    fun count(): Long = repository.count()
+
+    fun datafill(): RecipeDatafill = datafill
+
+    private fun validate(viewer: Account, form: RecipeForm, id: Long?): Map<String, String> = buildMap {
+        val name = form.name.trim()
+        when {
+            name.isEmpty() -> put("name", "Give the recipe a name.")
+            name.length > MAX_NAME -> put("name", "Use at most $MAX_NAME characters.")
+            repository.nameTaken(viewer.id!!, name, id) -> put("name", "You already have a recipe with this name.")
+        }
+        if (form.target == null || targets().none { it.value == form.target }) put("target", "Choose a target.")
+        val visible = sources(viewer).map { it.source.id }.toSet()
+        if (!visible.containsAll(form.sourceIds)) put("sourceIds", "Choose only sources you can see.")
+        if ((form.country?.trim()?.length ?: 0) > MAX_PLACE) put("country", "Use at most $MAX_PLACE characters.")
+        if (form.regionList().any { it.length > MAX_PLACE }) put("regions", "Each region can have at most $MAX_PLACE characters.")
+    }
+
+    /** The form's selection; the expansion options and transforms of [previous] are kept. */
+    private fun spec(form: RecipeForm, previous: RecipeSpec?) = (previous ?: RecipeSpec()).copy(
+        selection = RecipeSelection(
+            sourceIds = form.sourceIds.distinct().sorted(),
+            includeManual = form.includeManual,
+            country = form.country?.trim()?.ifEmpty { null },
+            regions = form.regionList(),
+            includeSimplex = form.includeSimplex,
+        ),
+    )
+
+    private fun split(target: String): Pair<String, String> = target.substringBefore('/') to target.substringAfter('/')
+
+    private companion object {
+        const val MAX_NAME = 100
+        const val MAX_PLACE = 100
+    }
+}

@@ -1,0 +1,99 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.ingest.SourceListing
+@import io.brulejr.recipe.Recipe
+@import io.brulejr.recipe.RecipeForm
+@import io.brulejr.recipe.RecipePreview
+@import io.brulejr.recipe.TargetChoice
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param recipe: Recipe
+@param targetLabel: String
+@param preview: RecipePreview
+@param form: RecipeForm
+@param errors: Map<String, String>
+@param targets: List<TargetChoice>
+@param sources: List<SourceListing>
+@param profileReady: Boolean
+
+@template.layout(title = recipe.name, active = "recipes", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <div class="small mb-1"><a href="/recipes" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Recipes</a></div>
+            <h1>${recipe.name}</h1>
+            <p class="lead-text">${targetLabel}.</p>
+        </div>
+        <div class="actions">
+            <form method="post" action="/recipes/${recipe.id}/delete" hx-post="/recipes/${recipe.id}/delete"
+                  hx-confirm="Delete the recipe ${recipe.name}? Its generations are kept." data-confirm-label="Delete">
+                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+            </form>
+        </div>
+    </div>
+    <div class="row g-4">
+        <div class="col-xl-7">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-cpu"></i>Generate</div>
+                <div class="card-body">
+                    <p>Selects <strong>${preview.repeaters}</strong> repeaters and <strong>${preview.simplex}</strong> simplex
+                        channels from your pool now, with ${preview.talkgroups} talkgroups.</p>
+                    @if(preview.leftOut.isNotEmpty())
+                        <details class="mb-3 small">
+                            <summary class="text-warning-emphasis">${preview.leftOut.size} left out or cut down</summary>
+                            <ul class="mt-2 mb-0">
+                                @for(line in preview.leftOut)<li>${line}</li>@endfor
+                            </ul>
+                        </details>
+                    @endif
+                    <div id="generate-message">
+                        @if(!profileReady)
+                            @template.generation.refused(message = "Set your callsign and DMR ID in your profile first: the codeplug needs them.", needsProfile = true)
+                        @endif
+                    </div>
+                    <form method="post" action="/recipes/${recipe.id}/generations" hx-post="/recipes/${recipe.id}/generations"
+                          hx-target="#generate-message">
+                        <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                        <button type="submit" class="btn btn-primary">
+                            <span class="htmx-indicator spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            <i class="bi bi-play-fill me-1"></i>Generate</button>
+                    </form>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header"><i class="bi bi-clock-history"></i>Generations</div>
+                <div hx-get="/recipes/${recipe.id}/generations" hx-trigger="load" hx-swap="outerHTML">
+                    <div class="card-body text-body-secondary small">Loading...</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-5">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-sliders"></i>Recipe</div>
+                <div class="card-body">
+                    @template.recipe.recipeForm(page = page, action = "/recipes/${recipe.id}", submitLabel = "Save", form = form,
+                        errors = errors, targets = targets, sources = sources)
+                </div>
+            </div>
+        </div>
+    </div>
+`)
