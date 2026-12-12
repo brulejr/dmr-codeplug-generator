@@ -46,5 +46,6 @@ rootProject.name = "dmr-codeplug-generator"
 include("plugin-api")
 include("plugins:source-csv-import")
 include("plugins:source-cpeditor-import")
+include("plugins:source-brandmeister-talkgroups")
 include("plugins:source-radioid-contacts")
 include("plugins:target-qdmr")

@@ -422,7 +422,7 @@ named users goes through the share tables (M6).
 | `talkgroup_assignment`         | `repeater_id`, `talkgroup_id`, `timeslot`, `source_id` (together the key), `kind` (STATIC, DYNAMIC), `last_run_id`                                                                              |
 | `simplex_channel`              | `id`, `owner_id`, `name`, `freq_hz`, `mode`, `color_code`, `rx_tone`/`tx_tone`, `retired_at`                                                                                                     |
 | `simplex_channel_provenance`   | as `repeater_provenance`, with `simplex_channel_id`                                                                                                                                              |
-| `recipe`                       | `id`, `owner_id`, `name`, `target_plugin_id`, `device_profile_id`, `spec` JSONB (`selection`, `expansion`, `transforms`), `spec_version`                                                         |
+| `recipe`                       | `id`, `owner_id`, `name`, `spec` JSONB (`selection`, `expansion`, `transforms`), `spec_version`; its targets in `recipe_target` (`recipe_id`, `position`, `target_plugin_id`, `device_profile_id`; ADR-0028, step 3f)                                                         |
 | `recipe_share`, `source_share` | `(item_id, account_id)` for read-only sharing (M6)                                                                                                                                               |
 | `generation_run`               | `id`, `recipe_id`, `owner_id`, `recipe_name`, `status`, `started_at`, `finished_at`, `recipe_snapshot` JSONB, `artifact_path`, `report_counts` JSONB, `error`                                                            |
 
@@ -535,7 +535,7 @@ light/dark toggle and a user menu, toasts for notices and errors, a confirm dial
 | Dashboard     | recent generations, source health badges (polling `hx-trigger="every 30s"`)                                                      |
 | Sources       | list, run now, run history; upload form with progress                                                                            |
 | Pool browser  | filter by area/network/mode, live search (`hx-trigger="keyup changed delay:300ms"`), provenance per record, edit fields and undo per field, add and hide records (step 1e), map later |
-| Recipe editor | selection filters, ordered transform chain (add, reorder, remove rows), target + device; preview counts update as filters change |
+| Recipe editor | selection filters, ordered transform chain (add, reorder, remove rows), one or more targets, each with a device (ADR-0028); preview counts update as filters change |
 | Generate      | run with live progress (SSE via htmx 4's `hx-sse` extension, §5.7), report, download                                             |
 | Profile       | callsign, DMR ID                                                                                                                 |
 | Admin         | plugins on/off, schedules, users                                                                                                 |
@@ -582,7 +582,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 0   | Walking skeleton          | In progress (homelab login check pending) |
 | 1   | First end-to-end codeplug | In progress (qdmr and DM-32UV checks pending) |
 | 2   | Streamed contacts         | In progress (2a, 2b done; DM-32UV contacts check pending) |
-| 3   | Online feeds              | In progress (3a, 3b done) |
+| 3   | Online feeds              | In progress (3a, 3b, 3c done) |
 | 4   | Recipes and transforms    | Not started |
 | 5   | The owner's other radios  | Not started |
 | 6   | Multi-user polish         | Not started |
@@ -632,8 +632,10 @@ talkgroup's name without a key. Places and networks are normalized first (ADR-00
 | ---- | -------- | ------------- |
 | 3a (done) | place and network normalizer in `plugin-api` (ISO 3166-1 countries, ISO 3166-2 regions for the US and Canada, network aliases; ADR-0027), applied at ingest and to pool edits; recipe and contact filters accept any spelling; existing data normalized by a migration; pages show short regions | [auto] normalizer cases; [auto] `VT`, `Vermont` and `US-VT` select the same repeaters; [auto] the migration normalizes existing rows |
 | 3b (done) | feed runs (ADR-0026): `SourceHttp` with the §7 User-Agent; shared sources created and managed by admins only; "Run now"; cron schedules per source (default daily 06:00 UTC); one run per source at a time; run history with trigger and starter; dashboard and health show shared feeds' last runs | [auto] recorded-response test of a feed run through `SourceHttp`; [auto] a schedule starts a run; [auto] re-run merges without duplicates, misses retire after `retire-after-runs`; [auto] operators cannot create, run or change shared sources |
-| 3c   | `source-brandmeister-talkgroups`: every BrandMeister talkgroup and its name | [auto] recorded-response test; [auto] re-run updates names without duplicates |
+| 3c (done) | `source-brandmeister-talkgroups`: every BrandMeister talkgroup and its name | [auto] recorded-response test; [auto] re-run updates names without duplicates |
 | 3d   | `source-radioid-repeaters`: `rptrs.json` filtered by Countries (default United States) and Regions; tx from the offset; network normalized; static BrandMeister plans by timeslot; credit link | [auto] recorded-response test; [auto] filters; [auto] plans and talkgroups join the BrandMeister talkgroups by number; [manual] local stack: shared RadioID and BrandMeister sources on a schedule a few minutes ahead run on time, and a `VT` recipe picks up their repeaters |
+| 3e   | delete a generation on its own (ADR-0028): from its page and the Generations list, with a confirmation; its ZIP goes with it; not while queued or running | [auto] deleting removes the run and its ZIP; [auto] a running generation, and another user's, cannot be deleted |
+| 3f   | recipes with several targets (ADR-0028): `recipe_target` table (a migration moves each recipe's target); the recipe form adds, removes and orders targets; Generate starts one generation per target, or one target alone; each run records its target and device | [auto] the migration keeps every recipe's target and every run's device; [auto] Generate on a two-target recipe gives two runs, each with its target's file and contact cap; [auto] one target failing leaves the other run succeeded; [manual] a recipe with qdmr (any radio) and qdmr DM-32UV generates both |
 
 The homelab check of scheduled runs moves to the hamsrv00 deployment (owner,
 2026-12-11), with the Authelia login check.
@@ -728,3 +730,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D25 | How contacts are fetched, filtered and written for qdmr | RadioID `user.csv` cached by the `contacts` feature; plugins parse a declared download; recipe filters with device caps; `callsign-db.json` + README in the ZIP; User-Agent with the repo URL | 0025 |
 | D26 | How online feeds run, and who manages shared sources | core `SourceHttp` with the §7 User-Agent; admin-only shared sources; Run now and cron schedules (daily 06:00 UTC); BrandMeister talkgroups and RadioID repeaters by country | 0026 |
 | D27 | How places and networks are normalized | ISO 3166-1 countries; ISO 3166-2 regions for the US and Canada; network aliases; at ingest, in filters, and once for existing data | 0027 |
+| D28 | One recipe, several radios; removing a generation | A recipe has one or more targets; Generate starts one generation per target; the owner deletes finished generations (steps 3e, 3f) | 0028 |

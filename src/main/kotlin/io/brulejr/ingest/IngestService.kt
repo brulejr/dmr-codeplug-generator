@@ -28,6 +28,7 @@ import io.brulejr.catalog.CatalogService
 import io.brulejr.plugin.ParameterResult
 import io.brulejr.plugin.PluginService
 import io.brulejr.pluginapi.PluginDescriptor
+import io.brulejr.pluginapi.SourceTerms
 import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.pluginapi.source.SourceHttp
@@ -81,6 +82,9 @@ class IngestService(
     /** @throws NoSuchElementException if the viewer cannot see it */
     fun source(viewer: Account, id: Long): Source =
         repository.visibleSource(viewer.id!!, id) ?: throw NoSuchElementException("no source $id")
+
+    /** The credit a source's plugin asks for, if any. */
+    fun pluginTerms(source: Source): SourceTerms? = pluginService.descriptor(source.pluginId)?.terms
 
     /** The display name of a source's plugin, or its id when the plugin is not loaded. */
     fun pluginName(source: Source): String = pluginService.descriptor(source.pluginId)?.name ?: source.pluginId

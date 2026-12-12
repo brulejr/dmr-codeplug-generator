@@ -51,7 +51,7 @@ class PluginIntegrationTest(
     fun `info lists the loaded plugins`() {
         mockMvc.get("/actuator/info") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
-            jsonPath("$.plugins[*].id") { value(org.hamcrest.Matchers.containsInAnyOrder("source-csv-import", "source-cpeditor-import", "source-radioid-contacts", "target-qdmr")) }
+            jsonPath("$.plugins[*].id") { value(org.hamcrest.Matchers.containsInAnyOrder("source-csv-import", "source-cpeditor-import", "source-brandmeister-talkgroups", "source-radioid-contacts", "target-qdmr")) }
         }
     }
 
@@ -60,7 +60,7 @@ class PluginIntegrationTest(
         mockMvc.get("/actuator/health") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
             jsonPath("$.components.plugin.status") { value("UP") }
-            jsonPath("$.components.plugin.details.counts.SOURCE") { value(2) }
+            jsonPath("$.components.plugin.details.counts.SOURCE") { value(3) }
             jsonPath("$.components.plugin.details.counts.CONTACT_SOURCE") { value(1) }
             jsonPath("$.components.plugin.details.counts.TARGET") { value(1) }
         }
@@ -70,7 +70,7 @@ class PluginIntegrationTest(
     fun `REST endpoint lists the plugins`() {
         mockMvc.get("/api/plugins") { with(TestLogins.operator()) }.andExpect {
             status { isOk() }
-            jsonPath("$.length()") { value(4) }
+            jsonPath("$.length()") { value(5) }
         }
     }
 
