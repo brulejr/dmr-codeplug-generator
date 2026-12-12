@@ -47,12 +47,18 @@ object ReportHtml {
             append("<p>None: every selected record became channels unchanged.</p>\n")
         } else {
             append("<table>\n<tr><th>Severity</th><th>Stage</th><th>Code</th><th>Subject</th><th>Detail</th></tr>\n")
-            report.entries.forEach { entry ->
+            report.shownEntries().forEach { entry ->
                 append("<tr class=\"").append(entry.severity.name).append("\"><td>").append(severity(entry.severity))
                 append("</td><td>").append(esc(entry.stage)).append("</td><td>").append(esc(entry.code))
                 append("</td><td>").append(esc(entry.subject)).append("</td><td>").append(esc(entry.detail.orEmpty())).append("</td></tr>\n")
             }
             append("</table>\n")
+            val hidden = report.hiddenCounts()
+            if (hidden.isNotEmpty()) {
+                append("<p>Only the first ").append(GenerationReport.SHOWN_PER_CODE).append(" entries of each code are shown here; ")
+                append(hidden.entries.joinToString(", ") { (code, n) -> "${esc(code)} has $n more" })
+                append(". <code>report.json</code> holds them all.</p>\n")
+            }
         }
         append("</body>\n</html>\n")
     }

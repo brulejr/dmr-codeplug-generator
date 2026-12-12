@@ -1,0 +1,123 @@
+INFO fit FIT_RX_GROUP_LIST Sampleton Hilltop: kept the first 32 of 40 talkgroups, as Baofeng DM-32UV holds
+INFO fit FIT_ZONE_SPLIT Made Up Recipe: 82 channels in 2 zones of at most 64, as Baofeng DM-32UV holds
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 1: channel renamed to "Smp Hll MdUpTlk1", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 1: channel renamed to "Smp Hll MdUpTlk1", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 10: channel renamed to "Smp HllMdUpTlk10", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 10: channel renamed to "Smp HllMdUpTlk10", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 11: channel renamed to "Smp HllMdUpTlk11", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 11: channel renamed to "Smp HllMdUpTlk11", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 12: channel renamed to "Smp HllMdUpTlk12", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 12: channel renamed to "Smp HllMdUpTlk12", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 13: channel renamed to "Smp HllMdUpTlk13", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 13: channel renamed to "Smp HllMdUpTlk13", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 14: channel renamed to "Smp HllMdUpTlk14", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 14: channel renamed to "Smp HllMdUpTlk14", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 15: channel renamed to "Smp HllMdUpTlk15", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 15: channel renamed to "Smp HllMdUpTlk15", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 16: channel renamed to "Smp HllMdUpTlk16", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 16: channel renamed to "Smp HllMdUpTlk16", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 17: channel renamed to "Smp HllMdUpTlk17", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 17: channel renamed to "Smp HllMdUpTlk17", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 18: channel renamed to "Smp HllMdUpTlk18", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 18: channel renamed to "Smp HllMdUpTlk18", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 19: channel renamed to "Smp HllMdUpTlk19", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 19: channel renamed to "Smp HllMdUpTlk19", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 2: channel renamed to "Smp Hll MdUpTlk2", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 2: channel renamed to "Smp Hll MdUpTlk2", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 20: channel renamed to "Smp HllMdUpTlk20", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 20: channel renamed to "Smp HllMdUpTlk20", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 21: channel renamed to "Smp HllMdUpTlk21", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 21: channel renamed to "Smp HllMdUpTlk21", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 22: channel renamed to "Smp HllMdUpTlk22", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 22: channel renamed to "Smp HllMdUpTlk22", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 23: channel renamed to "Smp HllMdUpTlk23", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 23: channel renamed to "Smp HllMdUpTlk23", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 24: channel renamed to "Smp HllMdUpTlk24", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 24: channel renamed to "Smp HllMdUpTlk24", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 25: channel renamed to "Smp HllMdUpTlk25", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 25: channel renamed to "Smp HllMdUpTlk25", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 26: channel renamed to "Smp HllMdUpTlk26", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 26: channel renamed to "Smp HllMdUpTlk26", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 27: channel renamed to "Smp HllMdUpTlk27", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 27: channel renamed to "Smp HllMdUpTlk27", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 28: channel renamed to "Smp HllMdUpTlk28", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 28: channel renamed to "Smp HllMdUpTlk28", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 29: channel renamed to "Smp HllMdUpTlk29", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 29: channel renamed to "Smp HllMdUpTlk29", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 3: channel renamed to "Smp Hll MdUpTlk3", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 3: channel renamed to "Smp Hll MdUpTlk3", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 30: channel renamed to "Smp HllMdUpTlk30", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 30: channel renamed to "Smp HllMdUpTlk30", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 31: channel renamed to "Smp HllMdUpTlk31", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 31: channel renamed to "Smp HllMdUpTlk31", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 32: channel renamed to "Smp HllMdUpTlk32", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 32: channel renamed to "Smp HllMdUpTlk32", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 33: channel renamed to "Smp HllMdUpTlk33", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 33: channel renamed to "Smp HllMdUpTlk33", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 34: channel renamed to "Smp HllMdUpTlk34", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 34: channel renamed to "Smp HllMdUpTlk34", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 35: channel renamed to "Smp HllMdUpTlk35", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 35: channel renamed to "Smp HllMdUpTlk35", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 36: channel renamed to "Smp HllMdUpTlk36", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 36: channel renamed to "Smp HllMdUpTlk36", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 37: channel renamed to "Smp HllMdUpTlk37", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 37: channel renamed to "Smp HllMdUpTlk37", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 38: channel renamed to "Smp HllMdUpTlk38", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 38: channel renamed to "Smp HllMdUpTlk38", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 39: channel renamed to "Smp HllMdUpTlk39", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 39: channel renamed to "Smp HllMdUpTlk39", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 4: channel renamed to "Smp Hll MdUpTlk4", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 4: channel renamed to "Smp Hll MdUpTlk4", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 40: channel renamed to "Smp HllMdUpTlk40", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 40: channel renamed to "Smp HllMdUpTlk40", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 5: channel renamed to "Smp Hll MdUpTlk5", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 5: channel renamed to "Smp Hll MdUpTlk5", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 6: channel renamed to "Smp Hll MdUpTlk6", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 6: channel renamed to "Smp Hll MdUpTlk6", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 7: channel renamed to "Smp Hll MdUpTlk7", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 7: channel renamed to "Smp Hll MdUpTlk7", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 8: channel renamed to "Smp Hll MdUpTlk8", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 8: channel renamed to "Smp Hll MdUpTlk8", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 9: channel renamed to "Smp Hll MdUpTlk9", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop Made Up Talkgroup 9: channel renamed to "Smp Hll MdUpTlk9", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Sampleton Hilltop: RX group list renamed to "Smp Hlltp", as Baofeng DM-32UV shows 11 characters
+INFO fit FIT_NAME Made Up Talkgroup 1: talkgroup renamed to "Made Up Tlkgrp 1", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 2: talkgroup renamed to "Made Up Tlkgrp 2", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 3: talkgroup renamed to "Made Up Tlkgrp 3", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 4: talkgroup renamed to "Made Up Tlkgrp 4", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 5: talkgroup renamed to "Made Up Tlkgrp 5", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 6: talkgroup renamed to "Made Up Tlkgrp 6", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 7: talkgroup renamed to "Made Up Tlkgrp 7", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 8: talkgroup renamed to "Made Up Tlkgrp 8", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 9: talkgroup renamed to "Made Up Tlkgrp 9", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 10: talkgroup renamed to "Md Up Tlkgrp 10", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 11: talkgroup renamed to "Md Up Tlkgrp 11", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 12: talkgroup renamed to "Md Up Tlkgrp 12", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 13: talkgroup renamed to "Md Up Tlkgrp 13", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 14: talkgroup renamed to "Md Up Tlkgrp 14", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 15: talkgroup renamed to "Md Up Tlkgrp 15", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 16: talkgroup renamed to "Md Up Tlkgrp 16", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 17: talkgroup renamed to "Md Up Tlkgrp 17", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 18: talkgroup renamed to "Md Up Tlkgrp 18", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 19: talkgroup renamed to "Md Up Tlkgrp 19", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 20: talkgroup renamed to "Md Up Tlkgrp 20", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 21: talkgroup renamed to "Md Up Tlkgrp 21", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 22: talkgroup renamed to "Md Up Tlkgrp 22", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 23: talkgroup renamed to "Md Up Tlkgrp 23", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 24: talkgroup renamed to "Md Up Tlkgrp 24", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 25: talkgroup renamed to "Md Up Tlkgrp 25", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 26: talkgroup renamed to "Md Up Tlkgrp 26", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 27: talkgroup renamed to "Md Up Tlkgrp 27", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 28: talkgroup renamed to "Md Up Tlkgrp 28", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 29: talkgroup renamed to "Md Up Tlkgrp 29", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 30: talkgroup renamed to "Md Up Tlkgrp 30", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 31: talkgroup renamed to "Md Up Tlkgrp 31", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 32: talkgroup renamed to "Md Up Tlkgrp 32", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 33: talkgroup renamed to "Md Up Tlkgrp 33", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 34: talkgroup renamed to "Md Up Tlkgrp 34", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 35: talkgroup renamed to "Md Up Tlkgrp 35", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 36: talkgroup renamed to "Md Up Tlkgrp 36", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 37: talkgroup renamed to "Md Up Tlkgrp 37", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 38: talkgroup renamed to "Md Up Tlkgrp 38", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 39: talkgroup renamed to "Md Up Tlkgrp 39", as Baofeng DM-32UV shows 16 characters
+INFO fit FIT_NAME Made Up Talkgroup 40: talkgroup renamed to "Md Up Tlkgrp 40", as Baofeng DM-32UV shows 16 characters
