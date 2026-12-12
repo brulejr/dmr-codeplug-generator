@@ -47,17 +47,21 @@ class GenerationViewController(
     private val accountService: AccountService,
 ) {
 
-    /** Starts a run and opens its page; when it cannot start, the recipe page shows why. */
+    /**
+     * Starts a run per target, or [target]'s alone. One run opens its page; several stay on the
+     * recipe page, whose list shows them. When they cannot start, the recipe page shows why.
+     */
     @PostMapping("/recipes/{id}/generations")
     fun start(
         authentication: Authentication,
         @PathVariable id: Long,
+        @RequestParam(required = false) target: String?,
         @RequestHeader("HX-Request", required = false) htmx: String?,
         response: HttpServletResponse,
         model: Model,
     ): String = try {
-        val run = generationService.start(viewer(authentication), id)
-        redirect(htmx, response, "/generations/${run.id}")
+        val runs = generationService.start(viewer(authentication), id, target)
+        redirect(htmx, response, runs.singleOrNull()?.let { "/generations/${it.id}" } ?: "/recipes/$id")
     } catch (e: GenerationRefusedException) {
         if (htmx == null) {
             "redirect:" + if (e.needsProfile) "/profile" else "/recipes/$id"
@@ -73,7 +77,9 @@ class GenerationViewController(
     fun recipeRuns(authentication: Authentication, csrf: CsrfToken, @PathVariable id: Long, model: Model): String {
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("runs", generationService.runsOf(viewer(authentication), id))
+        model.addAttribute("targets", generationService.targets())
         model.addAttribute("showRecipe", false)
+        model.addAttribute("refreshUrl", "/recipes/$id/generations")
         return "generation/runList"
     }
 
@@ -81,8 +87,19 @@ class GenerationViewController(
     fun runs(authentication: Authentication, csrf: CsrfToken, model: Model): String {
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("runs", generationService.runs(viewer(authentication)))
+        model.addAttribute("targets", generationService.targets())
         model.addAttribute("retentionDays", generationService.datafill().retention.toDays())
         return "generation/generations"
+    }
+
+    /** The Generations list alone, which polls itself while a run is unfinished. */
+    @GetMapping("/generations/list")
+    fun runList(authentication: Authentication, csrf: CsrfToken, model: Model): String {
+        model.addAttribute("page", PageContext.of(authentication, csrf))
+        model.addAttribute("runs", generationService.runs(viewer(authentication)))
+        model.addAttribute("targets", generationService.targets())
+        model.addAttribute("refreshUrl", "/generations/list")
+        return "generation/runList"
     }
 
     @GetMapping("/generations/{id}")
@@ -135,6 +152,7 @@ class GenerationViewController(
     private fun panelModel(authentication: Authentication, id: Long, model: Model) {
         val run = generationService.run(viewer(authentication), id)
         model.addAttribute("run", run)
+        model.addAttribute("targetLabel", generationService.targets()[run.target]?.label ?: run.target)
         model.addAttribute("report", generationService.report(run))
     }
 

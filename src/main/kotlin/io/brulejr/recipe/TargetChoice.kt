@@ -22,5 +22,10 @@
 
 package io.brulejr.recipe
 
-/** A target plugin and one of its device profiles, as the recipe form offers them. */
-data class TargetChoice(val value: String, val label: String)
+/**
+ * A target plugin and one of its device profiles, as the recipe form offers them.
+ *
+ * @property label the plugin's and the profile's names, `qdmr: Baofeng DM-32UV`
+ * @property device the profile's name alone, for tight places such as a table column
+ */
+data class TargetChoice(val value: String, val label: String, val device: String)

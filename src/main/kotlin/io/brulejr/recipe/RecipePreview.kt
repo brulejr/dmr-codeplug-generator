@@ -29,4 +29,5 @@ data class RecipePreview(
     val talkgroups: Int,
     val leftOut: List<String>,
     val contacts: RecipeContactsPreview? = null,
+    val targets: List<RecipeTargetPreview> = emptyList(),
 )

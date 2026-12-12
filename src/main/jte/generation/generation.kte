@@ -25,6 +25,7 @@
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param run: GenerationRun
+@param targetLabel: String
 @param report: GenerationReport?
 
 @template.layout(title = "Generation ${run.id}", active = "generations", page = page, content = @`
@@ -32,7 +33,7 @@
         <div>
             <div class="small mb-1"><a href="/generations" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Generations</a></div>
             <h1>${run.recipeName}</h1>
-            <p class="lead-text">Started @template.ui.time(instant = run.startedAt)
+            <p class="lead-text">For ${targetLabel}. Started @template.ui.time(instant = run.startedAt)
                 @if(run.recipeId != null)from <a href="/recipes/${run.recipeId}">its recipe</a>@endif.</p>
         </div>
         @if(run.status != GenerationStatus.QUEUED && run.status != GenerationStatus.RUNNING)

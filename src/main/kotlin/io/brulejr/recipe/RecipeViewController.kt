@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestParam
 
 @Controller
 class RecipeViewController(
@@ -47,7 +48,7 @@ class RecipeViewController(
 
     @GetMapping("/recipes")
     fun recipes(authentication: Authentication, csrf: CsrfToken, model: Model): String {
-        recipesModel(authentication, csrf, model, RecipeForm.NEW.copy(target = recipeService.targets().firstOrNull()?.value), emptyMap())
+        recipesModel(authentication, csrf, model, RecipeForm.NEW.copy(targets = listOfNotNull(recipeService.targets().firstOrNull()?.value)), emptyMap())
         return "recipe/recipes"
     }
 
@@ -64,6 +65,40 @@ class RecipeViewController(
         result.recipe?.let { return redirect(htmx, response, "/recipes/${it.id}") }
         recipesModel(authentication, csrf, model, form, result.errors)
         return if (htmx == null) "recipe/recipes" else "recipe/recipeForm"
+    }
+
+    /** The new-recipe form with a target added, removed or moved; nothing is saved yet. */
+    @PostMapping("/recipes/targets")
+    fun changeNewTargets(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @ModelAttribute form: RecipeForm,
+        @RequestParam op: String,
+        @RequestParam(required = false) index: Int?,
+        @RequestParam(required = false) addTarget: String?,
+        model: Model,
+    ): String {
+        recipesModel(authentication, csrf, model, recipeService.changeTargets(form, op, index, addTarget), emptyMap())
+        return "recipe/recipeForm"
+    }
+
+    /** A recipe's form with a target added, removed or moved; saved only with the form. */
+    @PostMapping("/recipes/{id}/targets")
+    fun changeTargets(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @ModelAttribute form: RecipeForm,
+        @RequestParam op: String,
+        @RequestParam(required = false) index: Int?,
+        @RequestParam(required = false) addTarget: String?,
+        model: Model,
+    ): String {
+        val viewer = viewer(authentication)
+        recipeModel(authentication, csrf, viewer, recipeService.recipe(viewer, id), model)
+        model.addAttribute("form", recipeService.changeTargets(form, op, index, addTarget))
+        model.addAttribute("errors", emptyMap<String, String>())
+        return "recipe/recipeForm"
     }
 
     @GetMapping("/recipes/{id}")
@@ -121,6 +156,7 @@ class RecipeViewController(
         model.addAttribute("form", form)
         model.addAttribute("errors", errors)
         model.addAttribute("action", "/recipes")
+        model.addAttribute("targetsAction", "/recipes/targets")
         model.addAttribute("submitLabel", "Create")
     }
 
@@ -128,12 +164,12 @@ class RecipeViewController(
         val targets = recipeService.targets()
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("recipe", recipe)
-        model.addAttribute("targetLabel", targets.firstOrNull { it.value == recipe.target }?.label ?: "${recipe.target} (not loaded)")
         model.addAttribute("preview", recipeService.preview(viewer, recipe))
         model.addAttribute("targets", targets)
         model.addAttribute("sources", recipeService.sources(viewer))
         model.addAttribute("profileReady", !viewer.callsign.isNullOrBlank() && viewer.dmrId != null)
         model.addAttribute("action", "/recipes/${recipe.id}")
+        model.addAttribute("targetsAction", "/recipes/${recipe.id}/targets")
         model.addAttribute("submitLabel", "Save")
     }
 

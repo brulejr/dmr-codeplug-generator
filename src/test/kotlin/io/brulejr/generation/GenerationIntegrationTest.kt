@@ -106,7 +106,7 @@ class GenerationIntegrationTest(
     private fun start(login: OidcLoginRequestPostProcessor, recipeId: Long): Long {
         val body = mockMvc.post("/api/recipes/$recipeId/generations") { with(login); with(csrf()) }
             .andExpect { status { isAccepted() } }.andReturn().response.contentAsString
-        return json.readTree(body)["id"].asLong()
+        return json.readTree(body)[0]["id"].asLong()
     }
 
     private fun awaitFinished(login: OidcLoginRequestPostProcessor, runId: Long): JsonNode {
@@ -140,7 +140,7 @@ class GenerationIntegrationTest(
             simplex,Digital $tag,,441.000,,DMR,1,,,,,,
             """.trimIndent() + "\n",
         )
-        val recipe = recipe(alice, """{"name": "Vermont $tag", "target": "target-qdmr/qdmr-generic", "sourceIds": [$sourceId],
+        val recipe = recipe(alice, """{"name": "Vermont $tag", "targets": ["target-qdmr/qdmr-generic"], "sourceIds": [$sourceId],
             "country": "us", "regions": "VT", "includeSimplex": true}""")
         recipe["spec"]["selection"]["regions"].toList().map { it.asString() }.shouldContain("US-VT")
 
@@ -185,7 +185,7 @@ class GenerationIntegrationTest(
     @Test
     fun `a generation is refused without a callsign or DMR ID`() {
         val bob = user()
-        val recipe = recipe(bob, """{"name": "No profile", "target": "target-qdmr/qdmr-generic", "includeSimplex": true}""")
+        val recipe = recipe(bob, """{"name": "No profile", "targets": ["target-qdmr/qdmr-generic"], "includeSimplex": true}""")
         val id = recipe["id"].asLong()
 
         mockMvc.post("/api/recipes/$id/generations") { with(bob); with(csrf()) }.andExpect {
@@ -202,10 +202,10 @@ class GenerationIntegrationTest(
     @Test
     fun `a recipe needs a known target and a name of its own, and stays private`() {
         val carol = user()
-        recipe(carol, """{"name": "Odd", "target": "target-nothing/none"}""")["errors"]["target"].asString() shouldContain "Choose a target"
-        val first = recipe(carol, """{"name": "Twice", "target": "target-qdmr/qdmr-generic"}""")
-        recipe(carol, """{"name": "twice", "target": "target-qdmr/qdmr-generic"}""")["errors"]["name"].asString() shouldContain "already"
-        recipe(carol, """{"name": "Foreign", "target": "target-qdmr/qdmr-generic", "sourceIds": [999999999]}""")["errors"]["sourceIds"]
+        recipe(carol, """{"name": "Odd", "targets": ["target-nothing/none"]}""")["errors"]["targets"].asString() shouldContain "Choose only targets"
+        val first = recipe(carol, """{"name": "Twice", "targets": ["target-qdmr/qdmr-generic"]}""")
+        recipe(carol, """{"name": "twice", "targets": ["target-qdmr/qdmr-generic"]}""")["errors"]["name"].asString() shouldContain "already"
+        recipe(carol, """{"name": "Foreign", "targets": ["target-qdmr/qdmr-generic"], "sourceIds": [999999999]}""")["errors"]["sourceIds"]
             .asString() shouldContain "Choose only"
 
         val dave = user()
@@ -219,7 +219,7 @@ class GenerationIntegrationTest(
         profile(erin)
         val tag = UUID.randomUUID().toString().take(8)
         source(erin, "simplex,Only $tag,,146.550,,FM,,,,,,,\n")
-        val recipe = recipe(erin, """{"name": "Pages $tag", "target": "target-qdmr/qdmr-generic", "includeManual": true, "includeSimplex": true}""")
+        val recipe = recipe(erin, """{"name": "Pages $tag", "targets": ["target-qdmr/qdmr-generic"], "includeManual": true, "includeSimplex": true}""")
         val recipeId = recipe["id"].asLong()
 
         mockMvc.get("/recipes") { with(erin) }.andExpect { status { isOk() }; content { string(org.hamcrest.Matchers.containsString("Pages $tag")) } }

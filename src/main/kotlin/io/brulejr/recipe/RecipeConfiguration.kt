@@ -30,6 +30,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 
@@ -48,8 +49,10 @@ class RecipeConfiguration {
         catalogService: CatalogService,
         contactsService: ContactsService,
         recipeDatafill: RecipeDatafill,
+        transactionTemplate: TransactionTemplate,
         clock: Clock,
-    ): RecipeService = RecipeService(recipeRepository, pluginService, ingestService, catalogService, contactsService, recipeDatafill, clock)
+    ): RecipeService =
+        RecipeService(recipeRepository, pluginService, ingestService, catalogService, contactsService, recipeDatafill, transactionTemplate, clock)
 
     @Bean
     fun recipeHealthIndicator(recipeService: RecipeService): RecipeHealthIndicator = RecipeHealthIndicator(recipeService)

@@ -107,7 +107,7 @@ class ContactsGenerationIntegrationTest(
     private fun generate(login: OidcLoginRequestPostProcessor, recipeId: Long): JsonNode {
         val started = mockMvc.post("/api/recipes/$recipeId/generations") { with(login); with(csrf()) }
             .andExpect { status { isAccepted() } }.andReturn().response.contentAsString
-        val runId = json.readTree(started)["id"].asLong()
+        val runId = json.readTree(started)[0]["id"].asLong()
         repeat(100) {
             val run = json.readTree(mockMvc.get("/api/generations/$runId") { with(login) }.andReturn().response.contentAsString)
             if (run["status"].asString() !in setOf("QUEUED", "RUNNING")) return run
@@ -138,14 +138,14 @@ class ContactsGenerationIntegrationTest(
     @Test
     fun `contacts are in the ZIP and nowhere in the database`() {
         val alice = user()
-        val recipe = recipe(alice, """{"name": "Contacts $tag", "target": "target-qdmr/dm32uv", "includeSimplex": true,
+        val recipe = recipe(alice, """{"name": "Contacts $tag", "targets": ["target-qdmr/dm32uv"], "includeSimplex": true,
             "contactsEnabled": true, "contactCountries": "united states", "contactRegions": "Vermont"}""")
         recipe["spec"]["contacts"]["enabled"].asBoolean() shouldBe true
         recipe["spec"]["contacts"]["pluginId"].asString() shouldBe "source-radioid-contacts"
 
         val preview = json.readTree(mockMvc.get("/api/recipes/${recipe["id"].asLong()}/preview") { with(alice) }.andReturn().response.contentAsString)
-        preview["contacts"]["cap"].asInt() shouldBe 50_000
-        preview["contacts"]["cappedByDevice"].asBoolean() shouldBe true
+        preview["targets"][0]["contactCap"].asInt() shouldBe 50_000
+        preview["targets"][0]["contactsCappedByDevice"].asBoolean() shouldBe true
         preview["contacts"]["cache"]["present"].asBoolean() shouldBe true
 
         val run = generate(alice, recipe["id"].asLong())
@@ -165,8 +165,8 @@ class ContactsGenerationIntegrationTest(
     @Test
     fun `the radio's maximum cuts the list with a warning, the recipe's own limit without one`() {
         val bob = user()
-        val byRadio = recipe(bob, """{"name": "Radio cap $tag", "target": "target-two-contacts/two-contacts", "contactsEnabled": true}""")
-        val byRecipe = recipe(bob, """{"name": "Recipe cap $tag", "target": "target-two-contacts/two-contacts", "contactsEnabled": true,
+        val byRadio = recipe(bob, """{"name": "Radio cap $tag", "targets": ["target-two-contacts/two-contacts"], "contactsEnabled": true}""")
+        val byRecipe = recipe(bob, """{"name": "Recipe cap $tag", "targets": ["target-two-contacts/two-contacts"], "contactsEnabled": true,
             "contactLimit": "1"}""")
 
         val radioFiles = files(bob, generate(bob, byRadio["id"].asLong()))
@@ -181,9 +181,9 @@ class ContactsGenerationIntegrationTest(
     @Test
     fun `no matching contact is a warning, and contacts off writes no call-sign database`() {
         val carol = user()
-        val none = recipe(carol, """{"name": "Nobody $tag", "target": "target-qdmr/qdmr-generic", "includeSimplex": true,
+        val none = recipe(carol, """{"name": "Nobody $tag", "targets": ["target-qdmr/qdmr-generic"], "includeSimplex": true,
             "contactsEnabled": true, "contactCountries": "Germany"}""")
-        val off = recipe(carol, """{"name": "Off $tag", "target": "target-qdmr/qdmr-generic", "includeSimplex": true}""")
+        val off = recipe(carol, """{"name": "Off $tag", "targets": ["target-qdmr/qdmr-generic"], "includeSimplex": true}""")
 
         val noneFiles = files(carol, generate(carol, none["id"].asLong()))
         noneFiles.keys shouldNotContain "callsign-db.json"
@@ -198,7 +198,7 @@ class ContactsGenerationIntegrationTest(
     fun `without a cached list or a working download the generation fails`() {
         Files.delete(cacheFile)
         val dave = user()
-        val recipe = recipe(dave, """{"name": "Unavailable $tag", "target": "target-qdmr/qdmr-generic", "contactsEnabled": true}""")
+        val recipe = recipe(dave, """{"name": "Unavailable $tag", "targets": ["target-qdmr/qdmr-generic"], "contactsEnabled": true}""")
 
         val run = generate(dave, recipe["id"].asLong())
 
@@ -209,8 +209,8 @@ class ContactsGenerationIntegrationTest(
     @Test
     fun `a contact limit must be a whole number in range`() {
         val erin = user()
-        recipe(erin, """{"name": "Bad $tag", "target": "target-qdmr/qdmr-generic", "contactsEnabled": true, "contactLimit": "lots"}""")["errors"]["contactLimit"].asString() shouldContain "whole number"
-        recipe(erin, """{"name": "Big $tag", "target": "target-qdmr/qdmr-generic", "contactsEnabled": true, "contactLimit": "2,000,000"}""")["errors"]["contactLimit"].asString() shouldContain "whole number"
-        recipe(erin, """{"name": "Fine $tag", "target": "target-qdmr/qdmr-generic", "contactsEnabled": true, "contactLimit": "10,000"}""")["spec"]["contacts"]["limit"].asInt() shouldBe 10_000
+        recipe(erin, """{"name": "Bad $tag", "targets": ["target-qdmr/qdmr-generic"], "contactsEnabled": true, "contactLimit": "lots"}""")["errors"]["contactLimit"].asString() shouldContain "whole number"
+        recipe(erin, """{"name": "Big $tag", "targets": ["target-qdmr/qdmr-generic"], "contactsEnabled": true, "contactLimit": "2,000,000"}""")["errors"]["contactLimit"].asString() shouldContain "whole number"
+        recipe(erin, """{"name": "Fine $tag", "targets": ["target-qdmr/qdmr-generic"], "contactsEnabled": true, "contactLimit": "10,000"}""")["spec"]["contacts"]["limit"].asInt() shouldBe 10_000
     }
 }

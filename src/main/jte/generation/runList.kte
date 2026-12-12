@@ -21,24 +21,30 @@
 --%>
 @import io.brulejr.generation.GenerationRun
 @import io.brulejr.generation.GenerationStatus
+@import io.brulejr.recipe.TargetChoice
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param runs: List<GenerationRun>
+@param targets: Map<String, TargetChoice>
 @param showRecipe: Boolean = true
+@param refreshUrl: String? = null
 
-<%-- Generation runs, newest first, each opening its page; a finished one can be deleted. --%>
-<div id="generation-runs">
+<%-- Generation runs, newest first, each opening its page; a finished one can be deleted. While one is unfinished, the list reloads itself from [refreshUrl]. --%>
+!{val polling = refreshUrl != null && runs.any { !it.status.finished }}
+<div id="generation-runs" hx-get="${if (polling) refreshUrl else null}" hx-trigger="${if (polling) "every 3s" else null}"
+     hx-swap="${if (polling) "outerHTML" else null}">
     <div class="table-responsive">
         <table class="table table-hover table-striped mb-0">
-            <thead><tr>@if(showRecipe)<th>Recipe</th>@endif<th>Status</th><th>Started</th><th>Channels</th><th>Warnings</th><th></th></tr></thead>
+            <thead><tr>@if(showRecipe)<th>Recipe</th>@endif<th>Radio</th><th>Status</th><th>Started</th><th>Channels</th>@if(showRecipe)<th>Warnings</th>@endif<th></th></tr></thead>
             <tbody>
             @for(run in runs)
                 <tr data-href="/generations/${run.id}">
                     @if(showRecipe)<td><a class="fw-semibold text-decoration-none" href="/generations/${run.id}">${run.recipeName}</a></td>@endif
+                    <td class="small" title="${targets[run.target]?.label ?: run.target}">${targets[run.target]?.device ?: run.target}</td>
                     <td>@template.generation.status(status = run.status)</td>
                     <td class="small text-nowrap">@if(showRecipe)@template.ui.time(instant = run.startedAt, relative = true)@else<a class="text-decoration-none" href="/generations/${run.id}">@template.ui.time(instant = run.startedAt, relative = true)</a>@endif</td>
                     <td>${run.counts["channels"]?.toString() ?: "—"}</td>
-                    <td>${run.counts["warnings"]?.toString() ?: "—"}</td>
+                    @if(showRecipe)<td>${run.counts["warnings"]?.toString() ?: "—"}</td>@endif
                     <td class="text-end">
                         <div class="d-inline-flex gap-1">
                         @if(run.status == GenerationStatus.SUCCEEDED)

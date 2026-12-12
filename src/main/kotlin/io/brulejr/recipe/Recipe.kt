@@ -24,18 +24,14 @@ package io.brulejr.recipe
 
 import java.time.Instant
 
-/** What to put in a codeplug and which target writes it, for one user. */
+/** What to put in a codeplug and the targets that write it, in order, for one user (ADR-0028). */
 data class Recipe(
     val id: Long,
     val ownerId: Long,
     val name: String,
-    val targetPluginId: String,
-    val deviceProfileId: String,
+    val targets: List<RecipeTarget>,
     val spec: RecipeSpec,
     val specVersion: Int,
     val createdAt: Instant,
     val updatedAt: Instant,
-) {
-    /** The target and device profile as one value, as the form's target choice holds it. */
-    val target: String get() = "$targetPluginId/$deviceProfileId"
-}
+)

@@ -25,16 +25,13 @@ package io.brulejr.recipe
 import io.brulejr.contacts.ContactCacheStatus
 
 /**
- * What a recipe's contacts section will do, shown before generating.
+ * What a recipe's contacts section will do, shown before generating; each target's cap is
+ * in its [RecipeTargetPreview].
  *
- * @property cap how many contacts at most; null for no limit
- * @property cappedByDevice whether the radio's maximum sets [cap]
  * @property cache the contact source's cached list; null when the source is not loaded
  */
 data class RecipeContactsPreview(
     val countries: List<String>,
     val regions: List<String>,
-    val cap: Int?,
-    val cappedByDevice: Boolean,
     val cache: ContactCacheStatus?,
 )

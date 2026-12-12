@@ -84,7 +84,7 @@ class PlacesIntegrationTest(
             mockMvc.post("/api/recipes") {
                 with(login); with(csrf())
                 contentType = MediaType.APPLICATION_JSON
-                content = """{"name": "R ${UUID.randomUUID()}", "target": "target-qdmr/qdmr-generic", "country": "$country", "regions": "$regions"}"""
+                content = """{"name": "R ${UUID.randomUUID()}", "targets": ["target-qdmr/qdmr-generic"], "country": "$country", "regions": "$regions"}"""
             },
         )
         return body(mockMvc.get("/api/recipes/${recipe["id"].asLong()}/preview") { with(login) })["repeaters"].asInt()
@@ -142,7 +142,7 @@ class PlacesIntegrationTest(
             mockMvc.post("/api/recipes") {
                 with(bob); with(csrf())
                 contentType = MediaType.APPLICATION_JSON
-                content = """{"name": "Normalized", "target": "target-qdmr/qdmr-generic", "country": "united states", "regions": "Vermont, nh",
+                content = """{"name": "Normalized", "targets": ["target-qdmr/qdmr-generic"], "country": "united states", "regions": "Vermont, nh",
                     "contactsEnabled": true, "contactCountries": "USA", "contactRegions": "VT"}"""
             },
         )
@@ -154,7 +154,7 @@ class PlacesIntegrationTest(
             mockMvc.post("/api/recipes") {
                 with(bob); with(csrf())
                 contentType = MediaType.APPLICATION_JSON
-                content = """{"name": "Nowhere", "target": "target-qdmr/qdmr-generic", "country": "Atlantis"}"""
+                content = """{"name": "Nowhere", "targets": ["target-qdmr/qdmr-generic"], "country": "Atlantis"}"""
             },
         )["errors"]["country"].asString().contains("country code") shouldBe true
     }
@@ -189,8 +189,8 @@ class PlacesIntegrationTest(
         jdbc.sql("INSERT INTO repeater_plan_edit (account_id, repeater_id, talkgroup_id, timeslot) VALUES (:o, :r, :t, 2)")
             .param("o", owner).param("r", repeater).param("t", bm).update()
         val recipe = jdbc.sql(
-            """INSERT INTO recipe (owner_id, name, target_plugin_id, device_profile_id, spec, spec_version, created_at, updated_at)
-               VALUES (:o, 'Old', 'target-qdmr', 'qdmr-generic',
+            """INSERT INTO recipe (owner_id, name, spec, spec_version, created_at, updated_at)
+               VALUES (:o, 'Old',
                '{"selection":{"country":"United States","regions":["Vermont","nh"]},"contacts":{"enabled":true,"countries":["United States"],"regions":["Vermont"]}}'::jsonb,
                1, now(), now()) RETURNING id""",
         ).param("o", owner).query(Long::class.java).single()

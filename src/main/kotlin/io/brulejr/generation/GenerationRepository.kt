@@ -22,6 +22,7 @@
 
 package io.brulejr.generation
 
+import io.brulejr.recipe.RecipeTarget
 import org.springframework.jdbc.core.simple.JdbcClient
 import tools.jackson.databind.json.JsonMapper
 import java.sql.ResultSet
@@ -30,13 +31,14 @@ import java.time.Instant
 
 class GenerationRepository(private val jdbc: JdbcClient, private val json: JsonMapper) {
 
-    fun insert(recipeId: Long, ownerId: Long, recipeName: String, snapshot: Any, now: Instant): Long =
+    fun insert(recipeId: Long, ownerId: Long, recipeName: String, target: RecipeTarget, snapshot: Any, now: Instant): Long =
         jdbc.sql(
             """
-            INSERT INTO generation_run (recipe_id, owner_id, recipe_name, status, started_at, recipe_snapshot)
-            VALUES (:recipe, :owner, :name, 'QUEUED', :now, CAST(:snapshot AS jsonb)) RETURNING id
+            INSERT INTO generation_run (recipe_id, owner_id, recipe_name, target_plugin_id, device_profile_id, status, started_at, recipe_snapshot)
+            VALUES (:recipe, :owner, :name, :plugin, :profile, 'QUEUED', :now, CAST(:snapshot AS jsonb)) RETURNING id
             """,
         ).param("recipe", recipeId).param("owner", ownerId).param("name", recipeName)
+            .param("plugin", target.targetPluginId).param("profile", target.deviceProfileId)
             .param("now", Timestamp.from(now)).param("snapshot", json.writeValueAsString(snapshot))
             .query(Long::class.java).single()
 
@@ -107,6 +109,8 @@ class GenerationRepository(private val jdbc: JdbcClient, private val json: JsonM
         recipeId = rs.getObject("recipe_id")?.let { (it as Number).toLong() },
         ownerId = rs.getLong("owner_id"),
         recipeName = rs.getString("recipe_name"),
+        targetPluginId = rs.getString("target_plugin_id"),
+        deviceProfileId = rs.getString("device_profile_id"),
         status = GenerationStatus.valueOf(rs.getString("status")),
         startedAt = rs.getTimestamp("started_at").toInstant(),
         finishedAt = rs.getTimestamp("finished_at")?.toInstant(),

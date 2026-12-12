@@ -24,12 +24,17 @@ package io.brulejr.generation
 
 import java.time.Instant
 
-/** One generation of a recipe: its outcome, report counts and, once it succeeded, its ZIP. */
+/**
+ * One generation of a recipe for one of its targets (ADR-0028): its outcome, report counts
+ * and, once it succeeded, its ZIP.
+ */
 data class GenerationRun(
     val id: Long,
     val recipeId: Long?,
     val ownerId: Long,
     val recipeName: String,
+    val targetPluginId: String,
+    val deviceProfileId: String,
     val status: GenerationStatus,
     val startedAt: Instant,
     val finishedAt: Instant?,
@@ -39,4 +44,7 @@ data class GenerationRun(
 ) {
     /** The ZIP's file name, as the download offers it. */
     val artifactName: String? get() = artifactPath?.substringAfterLast('/')
+
+    /** The target and device profile as one value, as a recipe's targets hold it. */
+    val target: String get() = "$targetPluginId/$deviceProfileId"
 }

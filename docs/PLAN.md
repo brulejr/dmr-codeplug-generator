@@ -582,7 +582,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 0   | Walking skeleton          | In progress (homelab login check pending) |
 | 1   | First end-to-end codeplug | In progress (qdmr and DM-32UV checks pending) |
 | 2   | Streamed contacts         | In progress (2a, 2b done; DM-32UV contacts check pending) |
-| 3   | Online feeds              | In progress (3a–3e done; 3f to do) |
+| 3   | Online feeds              | In progress (3a–3f done; manual checks pending) |
 | 4   | Recipes and transforms    | Not started |
 | 5   | The owner's other radios  | Not started |
 | 6   | Multi-user polish         | Not started |
@@ -635,7 +635,7 @@ talkgroup's name without a key. Places and networks are normalized first (ADR-00
 | 3c (done) | `source-brandmeister-talkgroups`: every BrandMeister talkgroup and its name | [auto] recorded-response test; [auto] re-run updates names without duplicates |
 | 3d (done; [manual] schedule check pending) | `source-radioid-repeaters`: `rptrs.json` filtered by Countries (default United States) and Regions; tx from the offset; network normalized; static BrandMeister plans by timeslot; credit link | [auto] recorded-response test; [auto] filters; [auto] plans and talkgroups join the BrandMeister talkgroups by number; [manual] local stack: shared RadioID and BrandMeister sources on a schedule a few minutes ahead run on time, and a `VT` recipe picks up their repeaters |
 | 3e (done) | delete a generation on its own (ADR-0028): from its page and the Generations list, with a confirmation; its ZIP goes with it; not while queued or running | [auto] deleting removes the run and its ZIP; [auto] a running generation, and another user's, cannot be deleted |
-| 3f   | recipes with several targets (ADR-0028): `recipe_target` table (a migration moves each recipe's target); the recipe form adds, removes and orders targets; Generate starts one generation per target, or one target alone; each run records its target and device | [auto] the migration keeps every recipe's target and every run's device; [auto] Generate on a two-target recipe gives two runs, each with its target's file and contact cap; [auto] one target failing leaves the other run succeeded; [manual] a recipe with qdmr (any radio) and qdmr DM-32UV generates both |
+| 3f (done) | recipes with several targets (ADR-0028): `recipe_target` table (a migration moves each recipe's target); the recipe form adds, removes and orders targets; Generate starts one generation per target, or one target alone; each run records its target and device | [auto] the migration keeps every recipe's target and every run's device; [auto] Generate on a two-target recipe gives two runs, each with its target's file and contact cap; [auto] one target failing leaves the other run succeeded; [manual] a recipe with qdmr (any radio) and qdmr DM-32UV generates both |
 
 The homelab check of scheduled runs moves to the hamsrv00 deployment (owner,
 2026-12-11), with the Authelia login check.
@@ -648,7 +648,7 @@ coding.
 | #   | Delivers                                                                                                                                  | Exit criteria                                                                                                                                  |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2   | Streamed contacts: steps above (ADR-0025) | see steps 2a and 2b |
-| 3   | Online feeds: steps above (ADR-0026, ADR-0027) | see steps 3a to 3d |
+| 3   | Online feeds: steps above (ADR-0026, ADR-0027) | see steps 3a to 3f |
 | 4   | `transform-core` plugins (see `SOURCES-AND-TARGETS.md`), full recipe editor, device profiles with fit + report                            | [auto] same recipe, two device profiles, two correct outputs with reports (goldens); [manual] DM-32UV codeplug from a real recipe works on air |
 | 5   | Research the GD-168 and DB25-D CPS import formats (record in `SOURCES-AND-TARGETS.md`), then one target plugin each, with device profiles | [auto] goldens; [manual] goldens imported into each CPS and written to each radio                                                              |
 | 6   | Sharing, admin screens (plugins, schedules, users), artifact retention                                                                    | [auto] second user cannot see first user's private data; [auto] retention purge                                                                |
