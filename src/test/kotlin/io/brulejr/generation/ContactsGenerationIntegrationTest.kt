@@ -182,7 +182,7 @@ class ContactsGenerationIntegrationTest(
     fun `no matching contact is a warning, and contacts off writes no call-sign database`() {
         val carol = user()
         val none = recipe(carol, """{"name": "Nobody $tag", "target": "target-qdmr/qdmr-generic", "includeSimplex": true,
-            "contactsEnabled": true, "contactCountries": "Atlantis"}""")
+            "contactsEnabled": true, "contactCountries": "Germany"}""")
         val off = recipe(carol, """{"name": "Off $tag", "target": "target-qdmr/qdmr-generic", "includeSimplex": true}""")
 
         val noneFiles = files(carol, generate(carol, none["id"].asLong()))

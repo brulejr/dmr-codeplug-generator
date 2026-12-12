@@ -19,6 +19,7 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
+@import io.brulejr.pluginapi.place.Places
 @import io.brulejr.catalog.PoolFilter
 @import io.brulejr.catalog.PoolPage
 @import io.brulejr.catalog.RepeaterSummary
@@ -54,7 +55,7 @@
                             <td class="freq">${r.txMhz}</td>
                             <td>@if(r.missingColorCode)@template.ui.missing(critical = true)@else${r.colorCode?.toString() ?: ""}@endif</td>
                             <td>@if(r.missingPlan)@template.ui.missing(critical = true)@elseif(r.digital)${r.talkgroups}@endif</td>
-                            <td>@if(r.missingPlace)@template.ui.missing()@else${listOfNotNull(r.city, r.region, r.country).joinToString(", ")}@endif</td>
+                            <td>@if(r.missingPlace)@template.ui.missing()@else${listOfNotNull(r.city, Places.shortRegion(r.region), r.country).joinToString(", ")}@endif</td>
                             <td>@if(r.missingNetwork)@template.ui.missing()@else${r.network ?: ""}@endif</td>
                             <td>@if(r.retired)<span class="badge text-bg-secondary">retired</span>@elseif(r.manual)—@else${r.sourceNames.joinToString(", ")}@endif</td>
                         </tr>

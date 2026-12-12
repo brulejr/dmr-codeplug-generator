@@ -75,7 +75,7 @@
     <div class="row g-3 mb-3">
         <div class="col-sm-5">
             <label for="recipe-country" class="form-label fw-semibold">Country</label>
-            <input id="recipe-country" name="country" value="${form.country ?: ""}" maxlength="100" placeholder="Any"
+            <input id="recipe-country" name="country" value="${form.country ?: ""}" maxlength="100" placeholder="Any, or e.g. US"
                    class="form-control ${if (errors["country"] != null) "is-invalid" else ""}">
             @if(errors["country"] != null)<div class="invalid-feedback">${errors["country"]}</div>@endif
         </div>
@@ -85,7 +85,7 @@
                    class="form-control ${if (errors["regions"] != null) "is-invalid" else ""}">
             @if(errors["regions"] != null)<div class="invalid-feedback">${errors["regions"]}</div>@endif
         </div>
-        <div class="col-12 form-text mt-1">Repeaters only, matched as written in the pool, ignoring case.</div>
+        <div class="col-12 form-text mt-1">Repeaters only. Codes or names: <code>US</code> or <code>United States</code>, <code>VT</code> or <code>Vermont</code>.</div>
     </div>
     <div class="form-check mb-3">
         <input class="form-check-input" type="checkbox" name="includeSimplex" value="true" id="recipe-simplex"
@@ -104,14 +104,14 @@
             <div class="col-sm-6">
                 <label for="recipe-contact-countries" class="form-label">Countries</label>
                 <input id="recipe-contact-countries" name="contactCountries" value="${form.contactCountries ?: ""}"
-                       placeholder="Any, or e.g. United States, Canada"
+                       placeholder="Any, or e.g. US, Canada"
                        class="form-control ${if (errors["contactCountries"] != null) "is-invalid" else ""}">
                 @if(errors["contactCountries"] != null)<div class="invalid-feedback">${errors["contactCountries"]}</div>@endif
             </div>
             <div class="col-sm-6">
                 <label for="recipe-contact-regions" class="form-label">Regions</label>
                 <input id="recipe-contact-regions" name="contactRegions" value="${form.contactRegions ?: ""}"
-                       placeholder="Any, or e.g. Vermont, New Hampshire"
+                       placeholder="Any, or e.g. VT, New Hampshire"
                        class="form-control ${if (errors["contactRegions"] != null) "is-invalid" else ""}">
                 @if(errors["contactRegions"] != null)<div class="invalid-feedback">${errors["contactRegions"]}</div>@endif
             </div>
@@ -122,8 +122,8 @@
                        class="form-control ${if (errors["contactLimit"] != null) "is-invalid" else ""}">
                 @if(errors["contactLimit"] != null)<div class="invalid-feedback">${errors["contactLimit"]}</div>@endif
             </div>
-            <div class="col-12 form-text mt-1">Names as RadioID spells them, ignoring case: <code>United States</code>,
-                <code>Vermont</code>. When more match than fit, the lowest DMR IDs are kept.</div>
+            <div class="col-12 form-text mt-1">Codes or names: <code>US</code> or <code>United States</code>,
+                <code>VT</code> or <code>Vermont</code>. When more match than fit, the lowest DMR IDs are kept.</div>
         </div>
     </fieldset>
     <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>${submitLabel}</button>

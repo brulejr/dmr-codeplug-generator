@@ -142,7 +142,7 @@ class GenerationIntegrationTest(
         )
         val recipe = recipe(alice, """{"name": "Vermont $tag", "target": "target-qdmr/qdmr-generic", "sourceIds": [$sourceId],
             "country": "us", "regions": "VT", "includeSimplex": true}""")
-        recipe["spec"]["selection"]["regions"].toList().map { it.asString() }.shouldContain("VT")
+        recipe["spec"]["selection"]["regions"].toList().map { it.asString() }.shouldContain("US-VT")
 
         val preview = json.readTree(mockMvc.get("/api/recipes/${recipe["id"].asLong()}/preview") { with(alice) }.andReturn().response.contentAsString)
         preview["repeaters"].asInt() shouldBe 3

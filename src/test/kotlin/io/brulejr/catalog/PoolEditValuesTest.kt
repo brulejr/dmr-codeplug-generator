@@ -48,7 +48,8 @@ class PoolEditValuesTest {
             "must be 3 to 10 letters and digits, with a digit"
         shouldThrow<IllegalArgumentException> { normalizeField("colorCode", "16") }.message shouldBe "must be a number from 0 to 15"
         shouldThrow<IllegalArgumentException> { normalizeField("lat", "91") }.message shouldBe "must be a number from -90 to 90"
-        shouldThrow<IllegalArgumentException> { normalizeField("country", "USA") }.message shouldBe "must be a two-letter code, such as US"
+        shouldThrow<IllegalArgumentException> { normalizeField("country", "Atlantis") }.message shouldBe "must be a country code or name, such as US or United States"
+        normalizeField("country", "USA") shouldBe "US"
         shouldThrow<IllegalArgumentException> { normalizeField("status", "busy") }
         shouldThrow<IllegalArgumentException> { normalizeField("txTone", "nonsense") }.message shouldBe "must be a tone such as 110.9 or D023N"
         shouldThrow<IllegalArgumentException> { normalizeField("txTone", "300.0") }.message shouldBe "CTCSS tone 300.0 Hz is outside 67.0 to 254.1 Hz"

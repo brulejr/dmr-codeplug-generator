@@ -80,6 +80,14 @@ class RadioidContactsPluginTest {
     }
 
     @Test
+    fun `filters accept codes and names for RadioID's spelled-out places (ADR-0027)`() {
+        read(ContactFilter(countries = setOf("US"), regions = setOf("VT"))).map { it.dmrId } shouldContainExactly listOf(1234501, 1234505)
+        read(ContactFilter(countries = setOf("USA"), regions = setOf("US-NH"))).map { it.dmrId } shouldContainExactly listOf(1234502)
+        read(ContactFilter(countries = setOf("CA"), regions = setOf("ON"))).map { it.dmrId } shouldContainExactly listOf(1234503)
+        read(ContactFilter(regions = setOf("VT"))).first().region shouldBe "Vermont"
+    }
+
+    @Test
     fun `a file that is not RadioID's user list is refused`() {
         val e = shouldThrow<IllegalArgumentException> { plugin.read("id,call\n1,N0CALL\n".byteInputStream(), ContactFilter()).toList() }
         e.message!! shouldContain "RADIO_ID"
