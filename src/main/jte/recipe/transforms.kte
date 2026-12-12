@@ -1,0 +1,101 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.pluginapi.PluginDescriptor
+@import io.brulejr.recipe.Recipe
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param recipe: Recipe
+@param choices: List<PluginDescriptor>
+@param editIndex: Int? = null
+@param editValues: Map<String, String> = emptyMap()
+@param editErrors: Map<String, String> = emptyMap()
+@param message: String? = null
+
+<%-- The recipe's transform chain (ADR-0029): steps run top to bottom on every generation, before the codeplug
+     is fitted to each radio. Each change is saved at once; a step's settings are checked when saved. --%>
+!{val steps = recipe.spec.transforms}
+!{val byId = choices.associateBy { it.id }}
+!{val base = "/recipes/" + recipe.id + "/transforms"}
+<div id="recipe-transforms" class="card mt-4">
+    <div class="card-header"><i class="bi bi-shuffle"></i>Transforms</div>
+    <div class="card-body">
+        @if(steps.isEmpty())
+            <p class="text-body-secondary small">No transforms: channels keep the names and order the pool gives them,
+                in one zone. Add one below.</p>
+        @else
+            <ol class="list-unstyled mb-3">
+                @for(entry in steps.withIndex())
+                    !{val index = entry.index}
+                    !{val step = entry.value}
+                    !{val plugin = byId[step.pluginId]}
+                    !{val editing = index == editIndex}
+                    <li class="border rounded p-3 mb-2" id="transform-${index}">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="badge text-bg-secondary">${index + 1}</span>
+                            <span class="fw-semibold flex-grow-1">${plugin?.name ?: step.pluginId}
+                                @if(plugin == null)<span class="badge text-bg-danger ms-1">not loaded</span>@endif</span>
+                            <form method="post" action="${base}" hx-post="${base}" hx-target="#recipe-transforms" hx-swap="outerHTML" class="d-flex gap-1">
+                                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                                <input type="hidden" name="index" value="${index}">
+                                <button type="submit" name="op" value="up" class="btn btn-sm btn-outline-secondary" title="Move up"
+                                        aria-label="Move ${plugin?.name ?: step.pluginId} up" disabled="${index == 0}"><i class="bi bi-arrow-up"></i></button>
+                                <button type="submit" name="op" value="down" class="btn btn-sm btn-outline-secondary" title="Move down"
+                                        aria-label="Move ${plugin?.name ?: step.pluginId} down" disabled="${index == steps.lastIndex}"><i class="bi bi-arrow-down"></i></button>
+                                <button type="submit" name="op" value="remove" class="btn btn-sm btn-outline-danger" title="Remove"
+                                        aria-label="Remove ${plugin?.name ?: step.pluginId}"><i class="bi bi-x-lg"></i></button>
+                            </form>
+                        </div>
+                        @if(plugin != null)
+                            <p class="small text-body-secondary mb-2">${plugin.description}</p>
+                            @if(plugin.parameters.isNotEmpty())
+                                <form method="post" action="${base}/${index}" hx-post="${base}/${index}" hx-target="#recipe-transforms" hx-swap="outerHTML">
+                                    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                                    @template.plugin.parameterFields(specs = plugin.parameters, values = if (editing) editValues else step.params,
+                                        errors = if (editing) editErrors else emptyMap(), idPrefix = "transform-" + index)
+                                    <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-check-lg me-1"></i>Save settings</button>
+                                </form>
+                            @endif
+                        @else
+                            <p class="small text-danger mb-0">This transform is not loaded, so generating fails until it is removed.</p>
+                        @endif
+                    </li>
+                @endfor
+            </ol>
+        @endif
+        @if(choices.isNotEmpty())
+            <form method="post" action="${base}" hx-post="${base}" hx-target="#recipe-transforms" hx-swap="outerHTML" class="d-flex gap-2">
+                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                <input type="hidden" name="op" value="add">
+                <label for="add-transform" class="visually-hidden">Transform to add</label>
+                <select id="add-transform" name="addTransform" class="form-select form-select-sm">
+                    @for(choice in choices)<option value="${choice.id}">${choice.name}</option>@endfor
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-plus-lg me-1"></i>Add</button>
+            </form>
+        @else
+            <p class="small text-body-secondary mb-0">No transforms are loaded.</p>
+        @endif
+    </div>
+</div>
+@if(message != null)
+    @template.ui.toast(message = message)
+@endif

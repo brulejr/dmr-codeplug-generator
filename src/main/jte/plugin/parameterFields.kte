@@ -24,12 +24,14 @@
 @param specs: List<ParameterSpec>
 @param values: Map<String, String>
 @param errors: Map<String, String>
+@param idPrefix: String = "param"
 
 <%-- A plugin's parameters as form fields, by type (§9). Errors are keyed params.<key>; the
-     fields are named param.<key> and read back by ParameterForm. --%>
+     fields are named param.<key> and read back by ParameterForm.
+     Element ids start with idPrefix, so several forms can share a page. --%>
 @for(spec in specs)
     !{val type = spec.type}
-    !{val id = "param-" + spec.key}
+    !{val id = idPrefix + "-" + spec.key}
     !{val name = "param." + spec.key}
     !{val value = values[spec.key] ?: ""}
     !{val error = errors["params." + spec.key]}

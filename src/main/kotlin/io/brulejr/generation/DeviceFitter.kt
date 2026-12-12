@@ -30,6 +30,7 @@ import io.brulejr.pluginapi.ir.RxGroupList
 import io.brulejr.pluginapi.ir.ScanList
 import io.brulejr.pluginapi.ir.TalkgroupContact
 import io.brulejr.pluginapi.ir.Zone
+import io.brulejr.pluginapi.naming.NameFit
 import io.brulejr.pluginapi.radio.Timeslot
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportStage

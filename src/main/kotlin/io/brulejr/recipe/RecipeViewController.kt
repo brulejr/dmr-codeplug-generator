@@ -25,7 +25,9 @@ package io.brulejr.recipe
 import io.brulejr.account.Account
 import io.brulejr.account.AccountService
 import io.brulejr.account.LoginIdentity
+import io.brulejr.plugin.ParameterForm
 import io.brulejr.web.PageContext
+import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.Authentication
@@ -131,6 +133,58 @@ class RecipeViewController(
         return if (htmx == null) "recipe/recipe" else "recipe/recipeForm"
     }
 
+    /** Adds, moves or removes a transform; saved at once. */
+    @PostMapping("/recipes/{id}/transforms")
+    fun changeTransforms(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestParam op: String,
+        @RequestParam(required = false) index: Int?,
+        @RequestParam(required = false) addTransform: String?,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String {
+        val recipe = recipeService.changeTransforms(viewer(authentication), id, op, index, addTransform)
+        if (htmx == null) return redirect(null, response, "/recipes/$id")
+        transformsModel(authentication, csrf, recipe, model)
+        return "recipe/transforms"
+    }
+
+    /** Saves one transform's settings, or shows why they were refused. */
+    @PostMapping("/recipes/{id}/transforms/{index}")
+    fun saveTransform(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @PathVariable index: Int,
+        request: HttpServletRequest,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String {
+        val viewer = viewer(authentication)
+        val step = recipeService.recipe(viewer, id).spec.transforms.getOrNull(index) ?: throw NoSuchElementException("no transform $index")
+        val specs = recipeService.transformChoices().firstOrNull { it.id == step.pluginId }?.parameters.orEmpty()
+        val raw = ParameterForm.read(specs, request.parameterMap)
+        val errors = recipeService.updateTransform(viewer, id, index, raw)
+        if (htmx == null && errors.isEmpty()) return redirect(null, response, "/recipes/$id")
+        val recipe = recipeService.recipe(viewer, id)
+        if (htmx == null) {
+            recipeModel(authentication, csrf, viewer, recipe, model)
+            model.addAttribute("form", RecipeForm.of(recipe))
+            model.addAttribute("errors", emptyMap<String, String>())
+        } else {
+            transformsModel(authentication, csrf, recipe, model)
+        }
+        model.addAttribute("editIndex", index)
+        model.addAttribute("editValues", raw)
+        model.addAttribute("editErrors", errors)
+        model.addAttribute("message", if (errors.isEmpty()) "Transform saved" else null)
+        return if (htmx == null) "recipe/recipe" else "recipe/transforms"
+    }
+
     @PostMapping("/recipes/{id}/delete")
     fun delete(
         authentication: Authentication,
@@ -170,7 +224,14 @@ class RecipeViewController(
         model.addAttribute("profileReady", !viewer.callsign.isNullOrBlank() && viewer.dmrId != null)
         model.addAttribute("action", "/recipes/${recipe.id}")
         model.addAttribute("targetsAction", "/recipes/${recipe.id}/targets")
+        model.addAttribute("transformChoices", recipeService.transformChoices())
         model.addAttribute("submitLabel", "Save")
+    }
+
+    private fun transformsModel(authentication: Authentication, csrf: CsrfToken, recipe: Recipe, model: Model) {
+        model.addAttribute("page", PageContext.of(authentication, csrf))
+        model.addAttribute("recipe", recipe)
+        model.addAttribute("choices", recipeService.transformChoices())
     }
 
     /** htmx follows `HX-Redirect`; a plain form post gets an ordinary redirect. */

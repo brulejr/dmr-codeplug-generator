@@ -1,0 +1,31 @@
+info:
+  name: Save Recipe Transforms
+  type: http
+  seq: 9
+
+http:
+  method: PUT
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/transforms"
+  body:
+    type: json
+    data: |-
+      [
+        {
+          "pluginId": "transform-names",
+          "params": {
+            "template": "{city} {tg}",
+            "fmTemplate": "{name}",
+            "abbreviations": "Wide=Wd, Local=Lcl"
+          }
+        }
+      ]
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
