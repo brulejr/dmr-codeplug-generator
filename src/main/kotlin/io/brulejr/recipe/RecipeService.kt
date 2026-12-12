@@ -69,7 +69,7 @@ class RecipeService(
             errors["name"] = "You already have ${datafill.maxRecipes} recipes, the most allowed."
         }
         if (errors.isNotEmpty()) return RecipeResult(null, errors)
-        val id = transactions.execute { repository.insert(viewer.id!!, form.name.trim(), targetsOf(form), spec(form, null), Instant.now(clock)) }!!
+        val id = transactions.execute { repository.insert(viewer.id!!, form.name.trim(), targetsOf(form), spec(form, RecipeSpec(transforms = defaultTransforms())), Instant.now(clock)) }!!
         return RecipeResult(recipe(viewer, id), emptyMap())
     }
 
@@ -128,6 +128,12 @@ class RecipeService(
     }
 
     /** What the recipe's contacts section will do; null when it is off. */
+    /** The configured starting chain, without transforms that are not loaded. */
+    private fun defaultTransforms(): List<TransformStep> {
+        val loaded = pluginService.transforms().map { it.descriptor.id }.toSet()
+        return datafill.defaultTransforms.filter { it in loaded }.distinct().map { TransformStep(it) }
+    }
+
     /** The transforms that can be added to a recipe, by name. */
     fun transformChoices(): List<PluginDescriptor> = pluginService.transforms().map { it.descriptor }.sortedBy { it.name }
 

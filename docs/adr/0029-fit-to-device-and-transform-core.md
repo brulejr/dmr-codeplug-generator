@@ -141,3 +141,16 @@ change the fit makes must be in the report.
     settings, checked against the plugin when saved. `PUT /api/recipes/{id}/transforms`
     replaces the whole chain; errors are keyed `transforms[i].pluginId` or
     `transforms[i].params.<key>`. A chain holds at most 20 steps.
+- 2026-12-12, step 4c (implementation):
+  - **Zones** (`transform-zones`), parameter `by`: `site` (default), `city`, `region`,
+    `network`, `band` or `one`, and `simplexZone` (default `Simplex`). By `site`,
+    repeaters in the same city share one zone, `VT Burke`, as the owner's codeplugs
+    hold both Burke repeaters in one zone; a repeater without a city gets a zone named
+    after it. `one` keeps the expansion's single zone (named after the recipe), simplex
+    included. A DMR repeater without a network goes in `Other`, an FM one in `FM`.
+    Zones come in the order of their first channel; Order (4d) sorts them.
+  - **Scan lists** (`transform-scan-lists`), parameter `mode`: `perZone` (default) or
+    `none`. A channel in several zones scans the first one's list.
+  - New recipes start with the chain in `dmr.recipe.default-transforms`: Zones, Names,
+    Scan lists, at their defaults; Order joins it in 4d. Transforms not loaded are left
+    out. Existing recipes keep their chain.

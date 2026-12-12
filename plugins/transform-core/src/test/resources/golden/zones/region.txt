@@ -1,0 +1,3 @@
+zone-vt | VT: ch-1-9-ts2, ch-1-3150-ts2, ch-2-fm
+zone-nh | NH: ch-3-9-ts2, ch-4-9-ts1
+zone-simplex | Simplex: sx-5, sx-6

@@ -88,7 +88,7 @@ class NamesTransformPlugin : TransformPlugin {
                 put("name", repeater.name)
                 put("city", repeater.city.orEmpty())
                 put("callsign", repeater.callsign.orEmpty())
-                put("band", band(channel.rxHz))
+                put("band", Bands.of(channel.rxHz))
                 if (channel is DigitalChannel) {
                     val talkgroup = channel.txTalkgroupId?.let(talkgroups::get)
                     put("mode", "DMR")
@@ -121,16 +121,6 @@ class NamesTransformPlugin : TransformPlugin {
     private fun renamed(channel: Channel, name: String): Channel = when (channel) {
         is DigitalChannel -> channel.copy(name = name)
         is AnalogChannel -> channel.copy(name = name)
-    }
-
-    /** The amateur band a receive frequency falls in, as hams name it. */
-    private fun band(rxHz: Long): String = when (rxHz) {
-        in 50_000_000L..54_000_000L -> "6m"
-        in 136_000_000L..174_000_000L -> "VHF"
-        in 219_000_000L..225_000_000L -> "1.25m"
-        in 400_000_000L..520_000_000L -> "UHF"
-        in 902_000_000L..928_000_000L -> "33cm"
-        else -> ""
     }
 
     companion object {
