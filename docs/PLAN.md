@@ -583,7 +583,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 1   | First end-to-end codeplug | In progress (qdmr and DM-32UV checks pending) |
 | 2   | Streamed contacts         | In progress (2a, 2b done; DM-32UV contacts check pending) |
 | 3   | Online feeds              | In progress (3a–3f done; manual checks pending) |
-| 4   | Recipes and transforms    | Not started |
+| 4   | Recipes and transforms    | Planned (steps 4a–4d) |
 | 5   | The owner's other radios  | Not started |
 | 6   | Multi-user polish         | Not started |
 | 7   | Scrapers and RepeaterBook | Not started |
@@ -640,6 +640,21 @@ talkgroup's name without a key. Places and networks are normalized first (ADR-00
 The homelab check of scheduled runs moves to the hamsrv00 deployment (owner,
 2026-12-11), with the Authelia login check.
 
+### M4 Recipes and transforms
+
+Planning (ADR-0029): a United States recipe over the RadioID feed expands to 12,697
+channels in one zone, where the DM-32UV holds 4,000 channels in 250 zones of 64. The fit
+step comes first, so every recipe gives a codeplug the radio accepts; the transforms that
+shape it follow. RadioID's repeaters have no coordinates, so nothing ranks by distance
+yet.
+
+| Step | Delivers | Exit criteria |
+| ---- | -------- | ------------- |
+| 4a | fit to device (ADR-0029): core step after the transforms, per target; features, channels, talkgroups, RX group lists, zones (split), scan lists (split) and names (shortened, unique), each change a `fit` report entry; the DM-32UV profile gets qdmr 0.15.1's full limits; report pages show 200 entries per code | [auto] same recipe, generic and DM-32UV profiles, two outputs matching goldens with their reports; [auto] each limit's rule has a test; [auto] a fitted IR is always within the profile |
+| 4b | `transform-core` module and the recipe editor's Transforms card (add, move, remove, parameters per plugin); first transform: Names (template, abbreviations, fitted to the device) | [auto] the chain runs in order with each step's parameters; [auto] bad parameters are refused when saving; [auto] Names goldens for two name lengths |
+| 4c | Zones (site, city, region, network, band, one) and Scan lists (per zone, none) transforms; new recipes start with Zones, Names, Scan lists and Order | [auto] goldens per zone mode; [auto] each channel scans its zone's list |
+| 4d | Order transform; recipe settings for power and analog bandwidth; selection by network and mode | [auto] a one-repeater change gives a one-zone diff; [auto] power, bandwidth and filters reach the output; [manual] a DM-32UV codeplug from a real recipe loads in qdmr and works on air |
+
 ### M2–M7
 
 Each is broken into steps by the planning pass at its start, recorded here before
@@ -649,7 +664,7 @@ coding.
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2   | Streamed contacts: steps above (ADR-0025) | see steps 2a and 2b |
 | 3   | Online feeds: steps above (ADR-0026, ADR-0027) | see steps 3a to 3f |
-| 4   | `transform-core` plugins (see `SOURCES-AND-TARGETS.md`), full recipe editor, device profiles with fit + report                            | [auto] same recipe, two device profiles, two correct outputs with reports (goldens); [manual] DM-32UV codeplug from a real recipe works on air |
+| 4   | Recipes and transforms: steps above (ADR-0029) | see steps 4a to 4d |
 | 5   | Research the GD-168 and DB25-D CPS import formats (record in `SOURCES-AND-TARGETS.md`), then one target plugin each, with device profiles | [auto] goldens; [manual] goldens imported into each CPS and written to each radio                                                              |
 | 6   | Sharing, admin screens (plugins, schedules, users), artifact retention                                                                    | [auto] second user cannot see first user's private data; [auto] retention purge                                                                |
 | 7   | First scraper plugin; RepeaterBook live source (`CACHE_TTL`) once approved                                                                | [auto] scraper recorded tests; [auto] RepeaterBook data never in pool tables; [manual] attribution shown                                       |
@@ -731,3 +746,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D26 | How online feeds run, and who manages shared sources | core `SourceHttp` with the §7 User-Agent; admin-only shared sources; Run now and cron schedules (daily 06:00 UTC); BrandMeister talkgroups and RadioID repeaters by country | 0026 |
 | D27 | How places and networks are normalized | ISO 3166-1 countries; ISO 3166-2 regions for the US and Canada; network aliases; at ingest, in filters, and once for existing data | 0027 |
 | D28 | One recipe, several radios; removing a generation | A recipe has one or more targets; Generate starts one generation per target; the owner deletes finished generations (steps 3e, 3f) | 0028 |
+| D29 | Fitting a codeplug to its radio; the first transforms | fit to device is a core step after the transforms, cutting and splitting in a fixed order with every change reported; full DM-32UV limits; `transform-core` with Zones, Names, Scan lists, Order; Transforms card in the recipe editor; power, bandwidth, network and mode in recipes | 0029 |
