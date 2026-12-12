@@ -154,3 +154,20 @@ change the fit makes must be in the report.
   - New recipes start with the chain in `dmr.recipe.default-transforms`: Zones, Names,
     Scan lists, at their defaults; Order joins it in 4d. Transforms not loaded are left
     out. Existing recipes keep their chain.
+- 2026-12-12, step 4d (implementation):
+  - **Order** (`transform-order`): `channels` by `talkgroup` (number, then timeslot; the
+    default), `timeslot`, `name` or `frequency`, FM channels after DMR ones; `zones` by
+    `name` (default) or `keep`; `simplexLast` (default on) puts zones holding only
+    simplex channels last. Scan lists follow the same rules, RX group lists go by name,
+    and the codeplug's channel list follows the zones, so the fit cuts from the last
+    zone. Every sort ends on stable ids: the same data gives the same file, whatever
+    order the pool returns it in, and a change to one repeater changes only its zone.
+    Order joins the default chain.
+  - **Power** (`HIGH`, `MID`, `LOW`; default high) and **FM bandwidth** (`WIDE`,
+    `NARROW`; default wide) are kept in `spec.expansion` and applied by the expansion to
+    every channel.
+  - **Selection** gains `networks` (normalized names; empty keeps all) and `modes`
+    (`DMR` or `FM`; empty, or both, keeps both). Networks apply to DMR: an FM-only
+    repeater has none and stays, and a mixed repeater on another network keeps only its
+    FM side when FM is wanted. Modes narrow a mixed repeater to the mode wanted and
+    apply to simplex channels too.

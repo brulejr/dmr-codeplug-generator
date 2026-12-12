@@ -42,6 +42,9 @@ class TransformCoreConfiguration {
     fun scanListsTransformPlugin(): ScanListsTransformPlugin = ScanListsTransformPlugin()
 
     @Bean
+    fun orderTransformPlugin(): OrderTransformPlugin = OrderTransformPlugin()
+
+    @Bean
     fun transformCoreHealthIndicator(): TransformCoreHealthIndicator = TransformCoreHealthIndicator()
 
     @Bean
@@ -49,5 +52,7 @@ class TransformCoreConfiguration {
         zonesTransformPlugin: ZonesTransformPlugin,
         namesTransformPlugin: NamesTransformPlugin,
         scanListsTransformPlugin: ScanListsTransformPlugin,
-    ): TransformCoreInfoContributor = TransformCoreInfoContributor(listOf(zonesTransformPlugin, namesTransformPlugin, scanListsTransformPlugin))
+        orderTransformPlugin: OrderTransformPlugin,
+    ): TransformCoreInfoContributor =
+        TransformCoreInfoContributor(listOf(zonesTransformPlugin, namesTransformPlugin, scanListsTransformPlugin, orderTransformPlugin))
 }

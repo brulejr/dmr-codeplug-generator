@@ -32,6 +32,7 @@ import io.brulejr.plugin.ParameterResult
 import io.brulejr.plugin.PluginService
 import io.brulejr.pluginapi.PluginDescriptor
 import io.brulejr.pluginapi.place.Places
+import io.brulejr.pluginapi.radio.Bandwidth
 import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.pluginapi.target.TargetPlugin
 import org.springframework.transaction.support.TransactionTemplate
@@ -238,6 +239,10 @@ class RecipeService(
         if (!visible.containsAll(form.sourceIds)) put("sourceIds", "Choose only sources you can see.")
         if (!form.country.isNullOrBlank() && !Places.isCountryCode(form.country)) put("country", "Give a country code or name, such as US or United States.")
         if (form.regionList().any { it.length > MAX_PLACE }) put("regions", "Each region can have at most $MAX_PLACE characters.")
+        if (form.networkList().any { it.length > MAX_PLACE }) put("networks", "Each network can have at most $MAX_PLACE characters.")
+        if (form.modes.any { it !in RecipeForm.MODES }) put("modes", "Choose DMR, FM or both.")
+        if (!form.power.isNullOrBlank() && RecipeSpec.POWERS.none { it.name == form.power }) put("power", "Choose high, medium or low.")
+        if (!form.bandwidth.isNullOrBlank() && Bandwidth.entries.none { it.name == form.bandwidth }) put("bandwidth", "Choose wide or narrow.")
         if (form.contactsEnabled && pluginService.contactSources().isEmpty()) put("contactsEnabled", "No contact source is loaded.")
         form.contactCountryList().firstOrNull { !Places.isCountryCode(it) }?.let { put("contactCountries", "$it is not a country RadioID knows; give a code or name, such as US or United States.") }
         if (form.contactRegionList().any { it.length > MAX_PLACE }) put("contactRegions", "Each region can have at most $MAX_PLACE characters.")
@@ -254,7 +259,15 @@ class RecipeService(
             country = Places.country(form.country),
             regions = form.regionList().map { Places.region(it, form.country)!! }.distinct(),
             includeSimplex = form.includeSimplex,
+            networks = form.networkList().mapNotNull { Places.network(it) }.distinctBy { it.lowercase() },
+            // Both modes, or none ticked, mean no filter.
+            modes = form.modes.distinct().filter { it in RecipeForm.MODES }.sorted().takeIf { it.size == 1 }.orEmpty(),
         ),
+        expansion = (previous ?: RecipeSpec()).expansion - RecipeSpec.POWER - RecipeSpec.BANDWIDTH +
+            listOfNotNull(
+                form.power?.takeIf { it.isNotBlank() }?.let { RecipeSpec.POWER to it },
+                form.bandwidth?.takeIf { it.isNotBlank() }?.let { RecipeSpec.BANDWIDTH to it },
+            ),
         contacts = RecipeContacts(
             enabled = form.contactsEnabled,
             pluginId = previous?.contacts?.pluginId?.takeIf { id -> pluginService.contactSources().any { it.descriptor.id == id } }

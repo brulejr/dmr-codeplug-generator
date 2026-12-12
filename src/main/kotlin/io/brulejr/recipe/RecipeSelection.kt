@@ -31,6 +31,8 @@ data class RecipeSelection(
     val country: String? = null,
     val regions: List<String> = emptyList(),
     val includeSimplex: Boolean = true,
+    val networks: List<String> = emptyList(),
+    val modes: List<String> = emptyList(),
 ) {
-    fun query(): CandidateQuery = CandidateQuery(sourceIds, includeManual, country, regions, includeSimplex)
+    fun query(): CandidateQuery = CandidateQuery(sourceIds, includeManual, country, regions, includeSimplex, networks, modes.toSet())
 }

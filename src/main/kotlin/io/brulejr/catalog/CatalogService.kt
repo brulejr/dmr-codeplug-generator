@@ -184,8 +184,22 @@ class CatalogService(
     fun candidates(viewerId: Long, query: CandidateQuery): CandidateSelection {
         val report = mutableListOf<ReportEntry>()
         val talkgroups = linkedMapOf<String, CandidateTalkgroup>()
+        val dmrWanted = query.modes.isEmpty() || "DMR" in query.modes
+        val fmWanted = query.modes.isEmpty() || "FM" in query.modes
+        val networks = query.networks.map { it.lowercase() }.toSet()
         val repeaters = repository.repeaterCandidates(viewerId, query).mapNotNull { row ->
             var mode = RepeaterMode.valueOf(row.mode)
+            // The mode filter narrows a mixed repeater to the mode wanted; the network filter applies to DMR.
+            mode = when {
+                mode == RepeaterMode.MIXED && !fmWanted -> RepeaterMode.DMR
+                mode == RepeaterMode.MIXED && !dmrWanted -> RepeaterMode.FM
+                else -> mode
+            }
+            if ((mode == RepeaterMode.DMR && !dmrWanted) || (mode == RepeaterMode.FM && !fmWanted)) return@mapNotNull null
+            if (networks.isNotEmpty() && mode != RepeaterMode.FM && row.network?.lowercase() !in networks) {
+                if (mode == RepeaterMode.DMR || !fmWanted) return@mapNotNull null
+                mode = RepeaterMode.FM
+            }
             val subject = listOfNotNull(row.name, row.callsign).joinToString(" ")
             if (mode != RepeaterMode.FM && row.colorCode == null) {
                 if (mode == RepeaterMode.DMR) {
@@ -222,6 +236,7 @@ class CatalogService(
         }
         val simplex = if (!query.includeSimplex) emptyList() else repository.simplexCandidates(viewerId, query).mapNotNull { row ->
             val mode = SimplexMode.valueOf(row.mode)
+            if ((mode == SimplexMode.DMR && !dmrWanted) || (mode == SimplexMode.FM && !fmWanted)) return@mapNotNull null
             if (mode == SimplexMode.DMR && row.colorCode == null) {
                 report += selectEntry("MISSING_COLOR_CODE", row.name, "a DMR simplex channel without a color code is left out")
                 return@mapNotNull null

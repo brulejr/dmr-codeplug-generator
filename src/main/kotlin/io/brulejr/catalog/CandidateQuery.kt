@@ -38,4 +38,8 @@ data class CandidateQuery(
     val country: String? = null,
     val regions: List<String> = emptyList(),
     val includeSimplex: Boolean = true,
+    /** Networks DMR repeaters must be on (normalized names); empty keeps all. FM-only repeaters have none and stay. */
+    val networks: List<String> = emptyList(),
+    /** `DMR` and `FM`: the channel modes to make, for repeaters and simplex alike; empty keeps both. */
+    val modes: Set<String> = emptySet(),
 )

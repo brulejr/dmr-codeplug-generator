@@ -36,5 +36,5 @@ data class RecipeDatafill(
     val maxRecipes: Int = 100,
     /** The transforms a new recipe starts with, at their defaults (ADR-0029); those not loaded are skipped. */
     @field:Size(max = 20)
-    val defaultTransforms: List<String> = listOf("transform-zones", "transform-names", "transform-scan-lists"),
+    val defaultTransforms: List<String> = listOf("transform-zones", "transform-names", "transform-scan-lists", "transform-order"),
 )
