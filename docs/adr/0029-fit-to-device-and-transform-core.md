@@ -1,6 +1,6 @@
 # ADR-0029: Fitting a codeplug to its radio, and the first transforms
 
-- Status: proposed
+- Status: accepted (2026-12-12)
 - Date: 2026-12-12
 - Deciders: owner, Claude
 
@@ -30,28 +30,28 @@ change the fit makes must be in the report.
    chain and before the writer (§5.1). It reads the target's device profile and changes
    only what the profile forces, in this order, each change a report entry at stage
    `fit`:
-   1. **Features:** channels of a mode the radio lacks are dropped (`FIT_MODE`); on a
-      radio without `DUAL_TIMESLOT`, TS2 channels are dropped (`FIT_TIMESLOT`).
-   2. **Channels** past `maxChannels` are dropped, keeping the IR's order, which the
-      transforms set (`FIT_CHANNELS`). References to them go from zones and scan lists.
-   3. **Talkgroups** past `maxTalkgroups` are dropped, keeping those used by most
-      channels, ties in IR order. A channel transmitting to a dropped talkgroup is
-      dropped (`FIT_TALKGROUPS`); RX group lists lose it.
-   4. **RX group lists** longer than `maxTalkgroupsPerRxGroupList` are cut, keeping
-      their order (`FIT_RX_GROUP_LIST`). Lists past `maxRxGroupLists` are dropped and
-      their channels keep no RX group list (`FIT_RX_GROUP_LISTS`).
-   5. **Zones** longer than `maxChannelsPerZone` are split into `Name 1`, `Name 2`, ...
-      in order (`FIT_ZONE_SPLIT`); zones past `maxZones` are dropped, their channels
-      staying in the codeplug outside any zone (`FIT_ZONES`).
-   6. **Scan lists** longer than `maxChannelsPerScanList` are split the same way and
-      each channel points at its part (`FIT_SCAN_LIST_SPLIT`); lists past `maxScanLists`
-      are dropped and their channels keep no scan list (`FIT_SCAN_LISTS`).
-   7. **Names** longer than the profile allows are shortened: spaces and vowels after
-      the first letter of each word go first, then the end is cut (`FIT_NAME`). Zone,
-      scan list, RX group list and talkgroup names stay unique: a clash ends in `~2`,
-      `~3`. Channel names may repeat, as radios allow.
-   The fit never reorders, renames or regroups beyond this; shaping the codeplug is the
-   transforms' work, and the fit's report says what a recipe should change.
+    1. **Features:** channels of a mode the radio lacks are dropped (`FIT_MODE`); on a
+       radio without `DUAL_TIMESLOT`, TS2 channels are dropped (`FIT_TIMESLOT`).
+    2. **Channels** past `maxChannels` are dropped, keeping the IR's order, which the
+       transforms set (`FIT_CHANNELS`). References to them go from zones and scan lists.
+    3. **Talkgroups** past `maxTalkgroups` are dropped, keeping those used by most
+       channels, ties in IR order. A channel transmitting to a dropped talkgroup is
+       dropped (`FIT_TALKGROUPS`); RX group lists lose it.
+    4. **RX group lists** longer than `maxTalkgroupsPerRxGroupList` are cut, keeping
+       their order (`FIT_RX_GROUP_LIST`). Lists past `maxRxGroupLists` are dropped and
+       their channels keep no RX group list (`FIT_RX_GROUP_LISTS`).
+    5. **Zones** longer than `maxChannelsPerZone` are split into `Name 1`, `Name 2`, ...
+       in order (`FIT_ZONE_SPLIT`); zones past `maxZones` are dropped, their channels
+       staying in the codeplug outside any zone (`FIT_ZONES`).
+    6. **Scan lists** longer than `maxChannelsPerScanList` are split the same way and
+       each channel points at its part (`FIT_SCAN_LIST_SPLIT`); lists past `maxScanLists`
+       are dropped and their channels keep no scan list (`FIT_SCAN_LISTS`).
+    7. **Names** longer than the profile allows are shortened: spaces and vowels after
+       the first letter of each word go first, then the end is cut (`FIT_NAME`). Zone,
+       scan list, RX group list and talkgroup names stay unique: a clash ends in `~2`,
+       `~3`. Channel names may repeat, as radios allow.
+       The fit never reorders, renames or regroups beyond this; shaping the codeplug is the
+       transforms' work, and the fit's report says what a recipe should change.
 2. **The report keeps every change.** `report.json` holds every entry; `report.html`
    and the run page show the first 200 entries of each code with the count of the rest,
    so a 9,000-channel cut stays readable.
@@ -61,20 +61,20 @@ change the fit makes must be in the report.
    limits.
 4. **`transform-core`** is one plugin module holding the first transforms, each a
    `TransformPlugin` with declared parameters (ADR-0018), run in the recipe's order:
-   - **Zones** (`transform-zones`): replaces the expansion's single zone with zones by
-     `site` (one per repeater, named `{region} {city}`, as the owner's codeplugs do),
-     `city`, `region`, `network`, `band` or `one`; simplex channels get a zone of their
-     own. Default `site`.
-   - **Names** (`transform-names`): channel names from a template over `{name}`, `{city}`,
-     `{callsign}`, `{tg}` (talkgroup name, or `TG <number>`), `{tgnum}`, `{ts}`, `{band}`,
-     `{mode}`, with an abbreviation list (`Wide=Wd, Local=Lcl`); default `{tg}`, since
-     the zone names the site. Names are made to fit the device's length here, the fit's
-     shortening being the safety net.
-   - **Scan lists** (`transform-scan-lists`): one per zone, or none (default one per
-     zone); each channel scans its zone's list.
-   - **Order** (`transform-order`): sorts channels inside each zone by talkgroup number,
-     timeslot or name, and zones by name or by the recipe's selection order; stable, so a
-     small data change gives a small codeplug diff.
+    - **Zones** (`transform-zones`): replaces the expansion's single zone with zones by
+      `site` (one per repeater, named `{region} {city}`, as the owner's codeplugs do),
+      `city`, `region`, `network`, `band` or `one`; simplex channels get a zone of their
+      own. Default `site`.
+    - **Names** (`transform-names`): channel names from a template over `{name}`, `{city}`,
+      `{callsign}`, `{tg}` (talkgroup name, or `TG <number>`), `{tgnum}`, `{ts}`, `{band}`,
+      `{mode}`, with an abbreviation list (`Wide=Wd, Local=Lcl`); default `{tg}`, since
+      the zone names the site. Names are made to fit the device's length here, the fit's
+      shortening being the safety net.
+    - **Scan lists** (`transform-scan-lists`): one per zone, or none (default one per
+      zone); each channel scans its zone's list.
+    - **Order** (`transform-order`): sorts channels inside each zone by talkgroup number,
+      timeslot or name, and zones by name or by the recipe's selection order; stable, so a
+      small data change gives a small codeplug diff.
 5. **Recipe editor:** a Transforms card lists the recipe's chain with add, move and
    remove, as the target list does (ADR-0028); each step shows its plugin's parameters
    as a form, checked as the plugin declares them. A new recipe starts with Zones,
