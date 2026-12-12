@@ -16,7 +16,11 @@ http:
         "includeManual": true,
         "country": "US",
         "regions": "ZZ",
-        "includeSimplex": true
+        "includeSimplex": true,
+        "contactsEnabled": false,
+        "contactCountries": "United States",
+        "contactRegions": "Vermont",
+        "contactLimit": ""
       }
   auth:
     type: basic

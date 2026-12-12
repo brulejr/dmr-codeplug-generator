@@ -26,10 +26,8 @@ import io.brulejr.pluginapi.PluginDescriptor
 import io.brulejr.pluginapi.PluginKind
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.PrivateContact
-import io.brulejr.pluginapi.report.ReportEntry
-import io.brulejr.pluginapi.report.ReportStage
-import io.brulejr.pluginapi.report.Severity
 import io.brulejr.pluginapi.target.ArtifactSink
+import io.brulejr.pluginapi.target.DeviceLimits
 import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.pluginapi.target.TargetContext
 import io.brulejr.pluginapi.target.TargetPlugin
@@ -50,35 +48,74 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
         description = "A qdmr ${QdmrYamlWriter.FORMAT_VERSION} YAML codeplug, for qdmr or dmrconf to write to the radio.",
     )
 
-    override val deviceProfiles = listOf(GENERIC)
+    override val deviceProfiles = listOf(GENERIC, DM32UV)
 
     override fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport {
         out.file(datafill.fileName).use { it.write(QdmrYamlWriter().write(ir).toByteArray(Charsets.UTF_8)) }
-        val skipped = contacts.count()
-        if (skipped > 0) {
-            ctx.report.add(
-                ReportEntry(
-                    Severity.INFO, ReportStage.WRITE, "CONTACTS_NOT_WRITTEN", "$skipped contacts",
-                    "qdmr keeps the DMR user list in its call-sign database, not in the codeplug; not written yet",
-                ),
-            )
+        val written = CallsignDbWriter().write(contacts.iterator()) { out.file(CALLSIGN_DB) }
+        val files = mutableListOf(datafill.fileName)
+        if (written > 0) {
+            out.file(README).use { it.write(readme(ctx.deviceProfile, written).toByteArray(Charsets.UTF_8)) }
+            files += listOf(CALLSIGN_DB, README)
         }
         return WriteReport(
-            files = listOf(datafill.fileName),
-            counts = mapOf(
-                "channels" to ir.channels.size,
-                "zones" to ir.zones.size,
-                "scanLists" to ir.scanLists.size,
-                "rxGroupLists" to ir.rxGroupLists.size,
-                "talkgroups" to ir.talkgroups.size,
-            ),
+            files = files,
+            counts = buildMap {
+                put("channels", ir.channels.size)
+                put("zones", ir.zones.size)
+                put("scanLists", ir.scanLists.size)
+                put("rxGroupLists", ir.rxGroupLists.size)
+                put("talkgroups", ir.talkgroups.size)
+                if (written > 0) put("contacts", written)
+            },
         )
+    }
+
+    /** How to load the call-sign database, with the radio's dmrconf name when the profile has one. */
+    private fun readme(profile: DeviceProfile, contacts: Int): String {
+        val radio = DMRCONF_RADIOS[profile.id]
+        val command = "dmrconf write-db --radio=${radio ?: "<radio>"} --database=$CALLSIGN_DB"
+        return buildString {
+            appendLine("DMR contacts for qdmr's call-sign database")
+            appendLine()
+            appendLine("$CALLSIGN_DB holds $contacts contacts in the format qdmr reads. With the radio")
+            appendLine("connected, write them to it with dmrconf, which comes with qdmr:")
+            appendLine()
+            appendLine("    $command")
+            appendLine()
+            if (radio == null) {
+                appendLine("Replace <radio> with your radio's name; \"dmrconf --help\" lists them, for example")
+                appendLine("dm32uv for the Baofeng DM-32UV.")
+            } else {
+                appendLine("The radio keeps the contacts apart from the codeplug, so writing ${datafill.fileName}")
+                appendLine("leaves them in place, and writing them leaves the codeplug in place.")
+            }
+        }
     }
 
     companion object {
         const val ID = "target-qdmr"
+        const val CALLSIGN_DB = "callsign-db.json"
+        const val README = "README.txt"
 
         /** Any radio qdmr supports; qdmr itself checks the radio's limits when it writes. */
         val GENERIC = DeviceProfile(id = "qdmr-generic", name = "Any radio qdmr supports")
+
+        /** The Baofeng DM-32UV, with the limits qdmr 0.15.1 sets for it (ADR-0025). */
+        val DM32UV = DeviceProfile(
+            id = "dm32uv",
+            name = "Baofeng DM-32UV",
+            limits = DeviceLimits(
+                maxChannels = 4000,
+                channelNameLength = 16,
+                maxTalkgroups = 800,
+                talkgroupNameLength = 16,
+                maxTalkgroupsPerRxGroupList = 32,
+                maxContacts = 50_000,
+            ),
+        )
+
+        /** dmrconf's `--radio` name for each profile that is one radio. */
+        private val DMRCONF_RADIOS = mapOf(DM32UV.id to "dm32uv")
     }
 }

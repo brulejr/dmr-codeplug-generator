@@ -87,3 +87,19 @@ LAST_NAME, CITY, STATE, COUNTRY`).
   download; a failed download with a cached file adds `CONTACTS_STALE`, and with none the
   list is unavailable. `GET /api/contacts/cache` shows each source's cache and never starts
   a download.
+- 2026-12-11, step 2b:
+  - **qdmr names.** `PrivateContact` has one name, so `callsign-db.json` puts it in `fname`
+    and leaves `surname` empty; qdmr shows the two joined, so the radio shows the same.
+  - **Files.** `callsign-db.json` and `README.txt` are written only when at least one
+    contact matches; the README names the radio for dmrconf (`--radio=dm32uv`) when the
+    profile is one radio, and `<radio>` for the generic profile.
+  - **Report.** `CONTACTS_CAPPED` (warning) only when the radio's maximum cut the list; a
+    cut by the recipe's own limit is what was asked for. `CONTACTS_NONE` (warning) when the
+    section is on and nothing matches. With no cached list and no working download the
+    generation fails with the reason, standing in for `CONTACTS_UNAVAILABLE`.
+  - **Memory.** Generation writes the target's files to a staging folder beside the ZIP
+    instead of memory, so the call-sign database is never held whole.
+  - **DM-32UV profile** (`dm32uv`), limits from qdmr 0.15.1: 4,000 channels, 16-character
+    channel names, 800 talkgroups with 16-character names, 32 talkgroups per group list,
+    50,000 contacts. Only the contact limit is applied before M4.
+

@@ -34,8 +34,8 @@ import java.util.zip.ZipOutputStream
  */
 class ArtifactPackager(private val json: JsonMapper) {
 
-    /** Writes [zipName] in [dir] and returns its path. */
-    fun pack(dir: Path, zipName: String, files: Map<String, ByteArray>, report: GenerationReport): Path {
+    /** Writes [zipName] in [dir] from the target's [files] (ZIP name to staged file) and returns its path. */
+    fun pack(dir: Path, zipName: String, files: Map<String, Path>, report: GenerationReport): Path {
         Files.createDirectories(dir)
         val reportJson = json.writerWithDefaultPrettyPrinter().writeValueAsBytes(report)
         val zip = dir.resolve(zipName)
@@ -45,7 +45,11 @@ class ArtifactPackager(private val json: JsonMapper) {
                 out.write(bytes)
                 out.closeEntry()
             }
-            files.forEach { (name, bytes) -> entry(name, bytes) }
+            files.forEach { (name, file) ->
+                out.putNextEntry(ZipEntry(name))
+                Files.copy(file, out)
+                out.closeEntry()
+            }
             entry(REPORT_JSON, reportJson)
             entry(REPORT_HTML, ReportHtml.render(report).toByteArray(Charsets.UTF_8))
         }

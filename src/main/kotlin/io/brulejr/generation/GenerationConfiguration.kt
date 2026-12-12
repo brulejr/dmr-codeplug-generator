@@ -22,6 +22,7 @@
 
 package io.brulejr.generation
 
+import io.brulejr.contacts.ContactsService
 import io.brulejr.plugin.PluginService
 import io.brulejr.recipe.RecipeService
 import org.springframework.boot.ApplicationRunner
@@ -58,13 +59,14 @@ class GenerationConfiguration {
         generationRepository: GenerationRepository,
         recipeService: RecipeService,
         pluginService: PluginService,
+        contactsService: ContactsService,
         artifactPackager: ArtifactPackager,
         generationProgress: GenerationProgress,
         generationExecutor: ExecutorService,
         generationDatafill: GenerationDatafill,
         clock: Clock,
     ): GenerationService = GenerationService(
-        generationRepository, recipeService, pluginService, artifactPackager, generationProgress,
+        generationRepository, recipeService, pluginService, contactsService, artifactPackager, generationProgress,
         generationExecutor, generationDatafill, clock,
     )
 

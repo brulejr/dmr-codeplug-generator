@@ -25,11 +25,13 @@ package io.brulejr.recipe
 /**
  * A recipe's spec, stored as JSONB (ADR-0009, ADR-0011). `expansion` holds the expansion
  * options M4 adds; M1 has none. The transform chain is empty until `transform-core` exists.
+ * `contacts` chooses the DMR contacts streamed into the output (ADR-0025).
  */
 data class RecipeSpec(
     val selection: RecipeSelection = RecipeSelection(),
     val expansion: Map<String, String> = emptyMap(),
     val transforms: List<TransformStep> = emptyList(),
+    val contacts: RecipeContacts = RecipeContacts(),
 ) {
     companion object {
         const val VERSION = 1
