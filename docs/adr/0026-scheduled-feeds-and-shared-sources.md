@@ -1,6 +1,6 @@
 # ADR-0026: Scheduled feeds, shared sources and the first two feeds
 
-- Status: proposed
+- Status: accepted (2026-12-11)
 - Date: 2026-12-11
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-0027: Normalized countries, regions and networks
 
-- Status: proposed
+- Status: accepted (2026-12-11)
 - Date: 2026-12-11
 
 ## Context
@@ -19,16 +19,16 @@ for M3, when the feeds arrive.
 
 1. **One normalizer in `plugin-api`** (`pluginapi.place`, standard library and JDK only),
    so the core and plugins (such as the contact filter) agree:
-   - **Country** → ISO 3166-1 alpha-2 from the code (`US`, `USA`) or its English name
-     (`United States`, plus common forms such as `USA`, `United States of America`),
-     using the JDK's ISO country list. Unknown text is kept as given, trimmed.
-   - **Region** → ISO 3166-2 for the **United States** (50 states, DC, territories) and
-     **Canada** (provinces and territories), from the postal code (`VT`), the full name
-     (`Vermont`) or the ISO code (`US-VT`), ignoring case. The country, when known, settles
-     which list; with none, US then Canada is tried. Other regions are kept as given.
-   - **Network** → a fixed alias list: `BM`, `Brandmeister`, `BrandMeister` →
-     `BrandMeister`; `DMR-plus`, `DMRplus`, `DMR+` → `DMR+`; `TGIF`; `DMR-MARC`; `None`
-     and blank → none. Others are kept as given, trimmed.
+    - **Country** → ISO 3166-1 alpha-2 from the code (`US`, `USA`) or its English name
+      (`United States`, plus common forms such as `USA`, `United States of America`),
+      using the JDK's ISO country list. Unknown text is kept as given, trimmed.
+    - **Region** → ISO 3166-2 for the **United States** (50 states, DC, territories) and
+      **Canada** (provinces and territories), from the postal code (`VT`), the full name
+      (`Vermont`) or the ISO code (`US-VT`), ignoring case. The country, when known, settles
+      which list; with none, US then Canada is tried. Other regions are kept as given.
+    - **Network** → a fixed alias list: `BM`, `Brandmeister`, `BrandMeister` →
+      `BrandMeister`; `DMR-plus`, `DMRplus`, `DMR+` → `DMR+`; `TGIF`; `DMR-MARC`; `None`
+      and blank → none. Others are kept as given, trimmed.
 2. **Applied at ingest.** The core normalizes every repeater, simplex channel and
    talkgroup a source returns before merging; each source's provenance keeps the
    normalized values. Pool edits are normalized when saved.
