@@ -39,11 +39,13 @@ services:
       # Uploaded source files, kept with their runs (PLAN.md §6.3).
       DMR_INGEST_UPLOAD_DIR: /data/uploads
       DMR_GENERATION_ARTIFACT_DIR: /data/artifacts
+      DMR_CONTACTS_CACHE_DIR: /data/contacts-cache
     ports:
       - "${APP_BIND_IP:-127.0.0.1}:${APP_PORT:-6480}:6480"
     volumes:
       - uploads:/data/uploads
       - artifacts:/data/artifacts
+      - contacts-cache:/data/contacts-cache
     networks:
       - default
       - edge
@@ -73,6 +75,7 @@ volumes:
   postgres-data:
   uploads:
   artifacts:
+  contacts-cache:
 
 networks:
   # Traefik's network, shared with the other homelab apps; created outside this stack.

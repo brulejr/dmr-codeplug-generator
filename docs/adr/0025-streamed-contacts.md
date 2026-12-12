@@ -76,3 +76,14 @@ LAST_NAME, CITY, STATE, COUNTRY`).
 - Leaving the choice of entries to `dmrconf --id`: the file would hold the whole world
   (300,000+ entries) when the radio keeps 50,000; filtering in the recipe keeps the ZIP
   small and the choice visible in the report.
+
+## Amendments
+
+- 2026-12-11, step 2a: `ContactSourcePlugin` declares its download as `ContactDownload`
+  (URL and cache file name) and reads the cached file with
+  `read(input, filter, skipped)`; `skipped` receives a reason for each unreadable row, and
+  the run's report gets one `CONTACTS_SKIPPED` entry with the count and a few examples.
+  The cache keeps one file per source, replaced by an atomic move after a complete
+  download; a failed download with a cached file adds `CONTACTS_STALE`, and with none the
+  list is unavailable. `GET /api/contacts/cache` shows each source's cache and never starts
+  a download.

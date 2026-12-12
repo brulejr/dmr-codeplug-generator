@@ -29,6 +29,7 @@ import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.PrivateContact
 import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.parameter.ParameterValues
+import io.brulejr.pluginapi.source.ContactDownload
 import io.brulejr.pluginapi.source.ContactFilter
 import io.brulejr.pluginapi.source.ContactSourcePlugin
 import io.brulejr.pluginapi.source.SourceBatch
@@ -42,6 +43,7 @@ import io.brulejr.pluginapi.target.TargetPlugin
 import io.brulejr.pluginapi.target.WriteReport
 import io.brulejr.pluginapi.transform.TransformContext
 import io.brulejr.pluginapi.transform.TransformPlugin
+import java.io.InputStream
 
 /** A plugin of the given kind that does nothing, for registry tests. */
 fun TestPlugin(
@@ -58,7 +60,8 @@ fun TestPlugin(
         }
         PluginKind.CONTACT_SOURCE -> object : ContactSourcePlugin {
             override val descriptor = descriptor
-            override fun stream(filter: ContactFilter) = emptySequence<PrivateContact>()
+            override val download = ContactDownload("https://contacts.example.test/users.csv", "$id.csv")
+            override fun read(input: InputStream, filter: ContactFilter, skipped: (String) -> Unit) = emptySequence<PrivateContact>()
         }
         PluginKind.TRANSFORM -> object : TransformPlugin {
             override val descriptor = descriptor
