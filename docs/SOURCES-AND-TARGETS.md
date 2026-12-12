@@ -67,9 +67,15 @@ Sources: [qdmr on GitHub](https://github.com/hmatuschek/qdmr),
 Transforms run on the IR after expansion. They read a channel's city, network or
 location through `TransformContext.candidate(id)`.
 
-- **Zone builder**: zones by city, county, network, or a fixed user layout.
-- **Naming**: abbreviation rules and templates (e.g. `{city} {tg}`), fitted to the
+Planned in M4 (ADR-0029); fitting to the device's limits is a core step after them, not
+a transform.
+
+- **Zones** (`transform-zones`): by site (`{region} {city}`, the default), city, region,
+  network, band, or one zone; simplex in a zone of its own. A fixed user layout and
+  county (no source has counties) are later candidates.
+- **Names** (`transform-names`): a template over `{name}`, `{city}`, `{callsign}`,
+  `{tg}`, `{tgnum}`, `{ts}`, `{band}`, `{mode}` with abbreviation rules, fitted to the
   device's name length.
-- **Scan list builder**: one per zone, or user-defined.
-- **Dedupe and ordering**: stable ordering so that small data changes give small
+- **Scan lists** (`transform-scan-lists`): one per zone, or none; user-defined later.
+- **Order** (`transform-order`): stable ordering, so that small data changes give small
   codeplug diffs.
