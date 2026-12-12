@@ -21,6 +21,7 @@
 --%>
 @import io.brulejr.pluginapi.place.Places
 @import io.brulejr.ingest.SourceListing
+@import io.brulejr.pluginapi.PluginDescriptor
 @import io.brulejr.recipe.Recipe
 @import io.brulejr.recipe.RecipeForm
 @import io.brulejr.recipe.RecipePreview
@@ -35,6 +36,10 @@
 @param sources: List<SourceListing>
 @param profileReady: Boolean
 @param targetsAction: String
+@param transformChoices: List<PluginDescriptor>
+@param editIndex: Int? = null
+@param editValues: Map<String, String> = emptyMap()
+@param editErrors: Map<String, String> = emptyMap()
 
 @template.layout(title = recipe.name, active = "recipes", page = page, content = @`
     <div class="page-header">
@@ -135,6 +140,8 @@
                         submitLabel = "Save", form = form, errors = errors, targets = targets, sources = sources)
                 </div>
             </div>
+            @template.recipe.transforms(page = page, recipe = recipe, choices = transformChoices, editIndex = editIndex,
+                editValues = editValues, editErrors = editErrors)
         </div>
     </div>
 `)

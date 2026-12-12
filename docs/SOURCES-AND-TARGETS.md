@@ -75,7 +75,8 @@ a transform.
   county (no source has counties) are later candidates.
 - **Names** (`transform-names`): a template over `{name}`, `{city}`, `{callsign}`,
   `{tg}`, `{tgnum}`, `{ts}`, `{band}`, `{mode}` with abbreviation rules, fitted to the
-  device's name length.
+  device's name length. Done in step 4b: DMR and FM repeater channels have separate
+  templates (defaults `{tg}` and `{name}`); simplex channels keep their names.
 - **Scan lists** (`transform-scan-lists`): one per zone, or none; user-defined later.
 - **Order** (`transform-order`): stable ordering, so that small data changes give small
   codeplug diffs.

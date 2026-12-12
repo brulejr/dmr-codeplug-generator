@@ -75,6 +75,13 @@ class RecipeRepository(private val jdbc: JdbcClient, private val json: JsonMappe
         saveTargets(id, targets)
     }
 
+    /** Replaces only the spec, as the Transforms card does; the name and targets stay. */
+    fun updateSpec(id: Long, spec: RecipeSpec, now: Instant) {
+        jdbc.sql("UPDATE recipe SET spec = CAST(:spec AS jsonb), spec_version = :version, updated_at = :now WHERE id = :id")
+            .param("id", id).param("spec", json.writeValueAsString(spec)).param("version", RecipeSpec.VERSION)
+            .param("now", Timestamp.from(now)).update()
+    }
+
     private fun saveTargets(recipeId: Long, targets: List<RecipeTarget>) {
         jdbc.sql("DELETE FROM recipe_target WHERE recipe_id = :id").param("id", recipeId).update()
         targets.forEachIndexed { position, target ->

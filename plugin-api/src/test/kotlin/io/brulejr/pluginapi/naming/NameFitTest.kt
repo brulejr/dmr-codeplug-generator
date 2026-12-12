@@ -20,7 +20,7 @@
  * SOFTWARE.
  */
 
-package io.brulejr.generation
+package io.brulejr.pluginapi.naming
 
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe

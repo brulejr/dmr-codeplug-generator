@@ -28,7 +28,9 @@ import io.brulejr.catalog.CatalogService
 import io.brulejr.contacts.ContactsService
 import io.brulejr.ingest.IngestService
 import io.brulejr.ingest.SourceListing
+import io.brulejr.plugin.ParameterResult
 import io.brulejr.plugin.PluginService
+import io.brulejr.pluginapi.PluginDescriptor
 import io.brulejr.pluginapi.place.Places
 import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.pluginapi.target.TargetPlugin
@@ -126,6 +128,67 @@ class RecipeService(
     }
 
     /** What the recipe's contacts section will do; null when it is off. */
+    /** The transforms that can be added to a recipe, by name. */
+    fun transformChoices(): List<PluginDescriptor> = pluginService.transforms().map { it.descriptor }.sortedBy { it.name }
+
+    /**
+     * Replaces the recipe's whole transform chain (the REST API). Every step must name a loaded transform and
+     * have valid parameters; errors are keyed `transforms[i].pluginId` or `transforms[i].params.<key>`.
+     */
+    fun saveTransforms(viewer: Account, id: Long, steps: List<TransformStep>): RecipeResult {
+        val recipe = recipe(viewer, id)
+        val cleaned = steps.map { it.copy(params = settings(it.params)) }
+        val errors = buildMap {
+            if (cleaned.size > MAX_TRANSFORMS) put("transforms", "Use at most $MAX_TRANSFORMS transforms.")
+            cleaned.forEachIndexed { index, step -> stepErrors(step).forEach { (key, message) -> put("transforms[$index].$key", message) } }
+        }
+        if (errors.isNotEmpty()) return RecipeResult(null, errors)
+        storeTransforms(recipe, cleaned)
+        return RecipeResult(recipe(viewer, id), emptyMap())
+    }
+
+    /**
+     * Adds a transform with its defaults to the end of the chain, or removes or moves the step at [index]; saved
+     * at once, as none of these can make the chain invalid.
+     */
+    fun changeTransforms(viewer: Account, id: Long, op: String, index: Int?, added: String?): Recipe {
+        val recipe = recipe(viewer, id)
+        val steps = recipe.spec.transforms.toMutableList()
+        when (op) {
+            "add" -> if (added != null && steps.size < MAX_TRANSFORMS && pluginService.transforms().any { it.descriptor.id == added }) steps += TransformStep(added)
+            "remove" -> if (index != null && index in steps.indices) steps.removeAt(index)
+            "up" -> if (index != null && index in 1..steps.lastIndex) steps.add(index - 1, steps.removeAt(index))
+            "down" -> if (index != null && index in 0 until steps.lastIndex) steps.add(index + 1, steps.removeAt(index))
+        }
+        if (steps != recipe.spec.transforms) storeTransforms(recipe, steps)
+        return recipe(viewer, id)
+    }
+
+    /** Saves the parameters of the step at [index] if they are valid; errors are keyed `params.<key>`. */
+    fun updateTransform(viewer: Account, id: Long, index: Int, raw: Map<String, String>): Map<String, String> {
+        val recipe = recipe(viewer, id)
+        val step = recipe.spec.transforms.getOrNull(index) ?: throw NoSuchElementException("recipe $id has no transform $index")
+        val updated = step.copy(params = settings(raw))
+        val errors = stepErrors(updated)
+        if (errors.isEmpty()) storeTransforms(recipe, recipe.spec.transforms.toMutableList().also { it[index] = updated })
+        return errors
+    }
+
+    private fun stepErrors(step: TransformStep): Map<String, String> {
+        if (pluginService.transforms().none { it.descriptor.id == step.pluginId }) return mapOf("pluginId" to "is not a loaded transform.")
+        return when (val result = pluginService.parseParameters(step.pluginId, step.params)) {
+            is ParameterResult.Valid -> emptyMap()
+            is ParameterResult.Invalid -> result.errors.associate { "params.${it.key}" to it.message }
+        }
+    }
+
+    private fun storeTransforms(recipe: Recipe, steps: List<TransformStep>) =
+        repository.updateSpec(recipe.id, recipe.spec.copy(transforms = steps), Instant.now(clock))
+
+    /** What is stored: the values given, trimmed, without the empty ones (which mean "the default"). */
+    private fun settings(raw: Map<String, String>): Map<String, String> =
+        raw.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }.toSortedMap()
+
     private fun contactsPreview(recipe: Recipe): RecipeContactsPreview? {
         val contacts = recipe.spec.contacts
         if (!contacts.enabled) return null
@@ -204,6 +267,7 @@ class RecipeService(
 
     private companion object {
         const val MAX_TARGETS = 10
+        const val MAX_TRANSFORMS = 20
         const val MAX_NAME = 100
         const val MAX_PLACE = 100
         const val MAX_CONTACT_LIMIT = 1_000_000

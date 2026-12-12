@@ -1,0 +1,5 @@
+ch-1-9-ts2 | Sampleton Hilltop TG 9 -> Sampleton Local
+ch-1-3150-ts2 | Sampleton Hilltop TG 3150 -> Sampleton Vermont St Wd
+ch-1-91-ts1 | Sampleton Hilltop TG 91 -> Sampleton Worldwide
+ch-2-fm | Madeup Ridge -> Madeup Falls VHF FM
+sx-3 | Calling 146.52 -> Calling 146.52

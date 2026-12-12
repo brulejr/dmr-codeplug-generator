@@ -64,6 +64,11 @@ class RecipeController(
     fun update(authentication: Authentication, @PathVariable id: Long, @RequestBody form: RecipeForm): ResponseEntity<Any> =
         saved(recipeService.update(viewer(authentication), id, form), HttpStatus.OK)
 
+    /** Replaces the recipe's transform chain; each step's parameters are checked against its plugin. */
+    @PutMapping("/{id}/transforms")
+    fun saveTransforms(authentication: Authentication, @PathVariable id: Long, @RequestBody steps: List<TransformStep>): ResponseEntity<Any> =
+        saved(recipeService.saveTransforms(viewer(authentication), id, steps), HttpStatus.OK)
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(authentication: Authentication, @PathVariable id: Long) = recipeService.delete(viewer(authentication), id)

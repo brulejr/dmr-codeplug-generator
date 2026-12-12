@@ -20,7 +20,7 @@
  * SOFTWARE.
  */
 
-package io.brulejr.generation
+package io.brulejr.pluginapi.naming
 
 /**
  * Shortens names to a device's length (ADR-0029): vowels after the first letter of each

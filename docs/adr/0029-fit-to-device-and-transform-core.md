@@ -122,3 +122,22 @@ change the fit makes must be in the report.
     40 talkgroups on both timeslots, an FM repeater, a simplex channel) for the generic
     profile, unchanged, and for the DM-32UV: two zones, a 32-talkgroup RX group list and
     shorter names.
+- 2026-12-12, step 4b (implementation):
+  - `plugins/transform-core` holds the core transforms; the first is **Names**
+    (`transform-names`), with three parameters: `template` for DMR repeater channels
+    (default `{tg}`), `fmTemplate` for FM repeater channels (default `{name}`) and
+    `abbreviations` (`word=short`, comma-separated, whole words, ignoring case; an empty
+    short form drops the word). Placeholders: `{name}`, `{city}`, `{callsign}`, `{tg}`,
+    `{tgnum}`, `{ts}`, `{band}`, `{mode}`; an unknown one is refused when the recipe is
+    saved. Simplex channels keep their names, and a template that comes out empty (say,
+    `{callsign}` for a repeater without one) keeps the channel's name. Names longer than
+    the radio shows are shortened with the fit's rule, with a `NAME_SHORTENED` `INFO`
+    entry, so the fit seldom has to rename them; names are not made unique, as channels
+    in different zones may share one.
+  - The name-shortening rule (`NameFit`) moved to `plugin-api` (`io.brulejr.pluginapi.naming`)
+    so the fit and the transforms share it.
+  - The Transforms card on the recipe page saves each change at once, apart from the
+    recipe form: add (with the transform's defaults), move, remove, and each step's
+    settings, checked against the plugin when saved. `PUT /api/recipes/{id}/transforms`
+    replaces the whole chain; errors are keyed `transforms[i].pluginId` or
+    `transforms[i].params.<key>`. A chain holds at most 20 steps.

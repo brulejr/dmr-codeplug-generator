@@ -1,0 +1,8 @@
+ch-1-9-ts2 | Sampleton Hilltop TG 9 -> Sampleton Local
+ch-1-3150-ts2 | Sampleton Hilltop TG 3150 -> Smp Vrmnt St Wd
+ch-1-91-ts1 | Sampleton Hilltop TG 91 -> Sampleton Wrldwd
+ch-2-fm | Madeup Ridge -> Mdp Flls VHF FM
+sx-3 | Calling 146.52 -> Calling 146.52
+INFO transform:transform-names NAME_SHORTENED Sampleton Vermont St Wd: named "Smp Vrmnt St Wd", as Made Up 16 shows 16 characters
+INFO transform:transform-names NAME_SHORTENED Sampleton Worldwide: named "Sampleton Wrldwd", as Made Up 16 shows 16 characters
+INFO transform:transform-names NAME_SHORTENED Madeup Falls VHF FM: named "Mdp Flls VHF FM", as Made Up 16 shows 16 characters
