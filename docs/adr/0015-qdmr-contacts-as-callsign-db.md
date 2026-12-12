@@ -1,6 +1,6 @@
 # ADR-0015: For qdmr, streamed contacts become a call-sign database file
 
-- Status: accepted (2026-12-10); details pending the M2 research step
+- Status: accepted (2026-12-10); research done 2026-12-11 (see Amendments)
 - Date: 2026-12-10
 
 ## Context
@@ -38,3 +38,8 @@ and whether qdmr supports the call-sign database on the Baofeng DM-32UV.
   is not designed for and most radios cannot hold as codeplug contacts.
 - **Leave contacts to qdmr's own download:** simplest, but loses the recipe's filters
   and makes M2 do nothing for qdmr users.
+
+## Amendments
+- 2026-12-11: the M2 research is done (ADR-0025). qdmr reads RadioID's `users.json`
+  format, and qdmr 0.15.1 supports a call-sign database of up to 50,000 entries on the
+  DM-32UV, so this ADR stands as written; the file is `callsign-db.json`.

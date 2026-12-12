@@ -495,7 +495,8 @@ bad.
 
 Details and links are in `SOURCES-AND-TARGETS.md`. Rules for every integration:
 
-- A unique `User-Agent` naming the app and a contact address (configured in `*Datafill`).
+- A unique `User-Agent` naming the app and a contact URL, `dmr-codeplug-generator/<version>
+  (+<contact URL>)`, the URL configured in a `*Datafill` (ADR-0025; no personal address).
 - Respect `Retry-After` and back off on 429; no retries on auth or scope errors.
 - Every fetch is a `SourceRun` with counts, timing and warnings, visible in the UI.
 - Each source's terms of use are recorded in its plugin's descriptor and honoured by
@@ -580,7 +581,7 @@ checks by hand; the PR lists these under "Manual checks").
 | --- | ------------------------- | ----------- |
 | 0   | Walking skeleton          | In progress (homelab login check pending) |
 | 1   | First end-to-end codeplug | In progress (qdmr and DM-32UV checks pending) |
-| 2   | Streamed contacts         | Not started |
+| 2   | Streamed contacts         | Planned (steps 2a, 2b) |
 | 3   | Online feeds              | Not started |
 | 4   | Recipes and transforms    | Not started |
 | 5   | The owner's other radios  | Not started |
@@ -609,6 +610,18 @@ sample `home` feature.
 | 1f (done) | `target-qdmr` writing qdmr 0.15.x extensible YAML (ADR-0023); a generic qdmr device profile                                                                                                            | [auto] golden tests: digital and analog channels, zones, talkgroups, RX group lists; [manual] golden opens in qdmr 0.15.1 without errors             |
 | 1g (done) | minimal `recipe` (ADR-0024) (name, select by sources + country/region, target + profile) and `generation` (select, expand per ADR-0013, one zone, run async per §5.7, ZIP + report, download)          | [auto] end-to-end test: CSV in, ZIP with YAML and report out; [auto] expansion rules of ADR-0013; [auto] refuses without callsign or DMR ID; [manual] that YAML opens in qdmr and writes to the DM-32UV |
 
+### M2 Streamed contacts
+
+Research (ADR-0025): qdmr's call-sign database is RadioID's `users.json` format, loaded
+by `dmrconf write-db --database=<file>`; qdmr 0.15.1 supports it on the DM-32UV, up to
+50,000 entries. RadioID publishes `user.csv` (17 MB) and `users.json` (86 MB) without a
+key, refreshed daily.
+
+| Step | Delivers | Exit criteria |
+| ---- | -------- | ------------- |
+| 2a   | `contacts` feature: shared file cache on the `contacts-cache` volume (TTL, one download at a time, stale fallback with a warning; ADR-0003), User-Agent with the contact URL (§7); `ContactSourcePlugin` reads a declared download (ADR-0025); `source-radioid-contacts` streaming `user.csv` with country, region and limit filters; health and info for the cache | [auto] recorded-response tests: download, cache hit, stale fallback, no file; [auto] filters; [auto] heap budget test: 300,000 rows read in a small fixed heap |
+| 2b   | recipe `contacts` section (off by default; countries, regions, limit) in the form, API and preview; generation streams the filtered contacts into the target; `target-qdmr` writes `callsign-db.json` and `README.txt` with the `dmrconf write-db` command; DM-32UV device profile (50,000 contacts) and `CONTACTS_CAPPED`; report counts | [auto] contacts in the output, none in the database; [auto] cap by profile and recipe; [auto] golden `callsign-db.json`; [manual] contacts on the DM-32UV via `dmrconf write-db` |
+
 ### M2–M7
 
 Each is broken into steps by the planning pass at its start, recorded here before
@@ -616,7 +629,7 @@ coding.
 
 | #   | Delivers                                                                                                                                  | Exit criteria                                                                                                                                  |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2   | Research first: qdmr's call-sign DB JSON format and DM-32UV support (ADR-0015). Then the RadioID contact plugin with file cache (ADR-0003), filters (country, region), streaming into targets; for qdmr, a call-sign DB file in the ZIP | [auto] contacts in output, none in DB; [auto] heap budget test; [manual] contacts on the DM-32UV via `dmrconf write-db`                        |
+| 2   | Streamed contacts: steps above (ADR-0025) | see steps 2a and 2b |
 | 3   | BrandMeister talkgroups, RadioID repeaters, scheduled ingest, run history                                                                 | [auto] recorded-response tests; [auto] re-run merges without duplicates; [manual] pool refreshes on schedule on the homelab                    |
 | 4   | `transform-core` plugins (see `SOURCES-AND-TARGETS.md`), full recipe editor, device profiles with fit + report                            | [auto] same recipe, two device profiles, two correct outputs with reports (goldens); [manual] DM-32UV codeplug from a real recipe works on air |
 | 5   | Research the GD-168 and DB25-D CPS import formats (record in `SOURCES-AND-TARGETS.md`), then one target plugin each, with device profiles | [auto] goldens; [manual] goldens imported into each CPS and written to each radio                                                              |
@@ -696,3 +709,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D22 | How pool edits are kept and applied                               | per-user edit layer over merged rows, overlaid in SQL for lists; a plan edit is a whole plan; hand-added rows are `manual` and never matched | 0022             |
 | D23 | How the qdmr target writes its YAML | version 0.15.1; qdmr's short ids in IR order; only needed keys, the rest qdmr's defaults; every name quoted; zones fill list A; contacts reported, not written | 0023 |
 | D24 | Minimal recipes and generation runs | `recipe` and `generation` features; selection in the catalog; spec v1 selection fields; names `<repeater> <talkgroup>` until transform-core; SSE progress with a slow poll fallback; ZIP per run, daily purge | 0024 |
+| D25 | How contacts are fetched, filtered and written for qdmr | RadioID `user.csv` cached by the `contacts` feature; plugins parse a declared download; recipe filters with device caps; `callsign-db.json` + README in the ZIP; User-Agent with the repo URL | 0025 |
