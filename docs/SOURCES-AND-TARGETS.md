@@ -72,11 +72,13 @@ a transform.
 
 - **Zones** (`transform-zones`): by site (`{region} {city}`, the default), city, region,
   network, band, or one zone; simplex in a zone of its own. A fixed user layout and
-  county (no source has counties) are later candidates.
+  county (no source has counties) are later candidates. Done in step 4c; repeaters of
+  one city share a site zone.
 - **Names** (`transform-names`): a template over `{name}`, `{city}`, `{callsign}`,
   `{tg}`, `{tgnum}`, `{ts}`, `{band}`, `{mode}` with abbreviation rules, fitted to the
   device's name length. Done in step 4b: DMR and FM repeater channels have separate
   templates (defaults `{tg}` and `{name}`); simplex channels keep their names.
 - **Scan lists** (`transform-scan-lists`): one per zone, or none; user-defined later.
+  Done in step 4c.
 - **Order** (`transform-order`): stable ordering, so that small data changes give small
   codeplug diffs.

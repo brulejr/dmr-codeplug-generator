@@ -57,7 +57,7 @@ class TransformChainIntegrationTest(
     @Autowired private val mockMvc: MockMvc,
     @Autowired private val json: JsonMapper,
 ) {
-    private val header = "kind,name,callsign,rx_mhz,tx_mhz,mode,color_code,ctcss_tx,ctcss_rx,region,country,network,talkgroups\n"
+    private val header = "kind,name,callsign,rx_mhz,tx_mhz,mode,color_code,ctcss_tx,ctcss_rx,city,region,country,network,talkgroups\n"
 
     private fun user(): OidcLoginRequestPostProcessor = TestLogins.operator("user-${UUID.randomUUID()}").also { login ->
         mockMvc.post("/profile") {
@@ -68,8 +68,8 @@ class TransformChainIntegrationTest(
         }
     }
 
-    /** A recipe over one made-up DMR repeater with talkgroups 91 and 3100. */
-    private fun recipe(login: OidcLoginRequestPostProcessor): Long {
+    /** A recipe over one made-up DMR repeater with talkgroups 91 and 3100; its default chain is taken away unless kept. */
+    private fun recipe(login: OidcLoginRequestPostProcessor, keepDefaults: Boolean = false): Long {
         val source = json.readTree(
             mockMvc.post("/api/sources") {
                 with(login)
@@ -79,11 +79,11 @@ class TransformChainIntegrationTest(
             }.andExpect { status { isCreated() } }.andReturn().response.contentAsString,
         )["id"].asLong()
         mockMvc.multipart("/api/sources/$source/uploads") {
-            file(MockMultipartFile("file", "made-up.csv", "text/csv", (header + "repeater,Hill,N0CALL,442.1125,447.1125,DMR,1,,,VT,US,BrandMeister,TS1:91;TS2:3100\n").toByteArray()))
+            file(MockMultipartFile("file", "made-up.csv", "text/csv", (header + "repeater,Hill,N0CALL,442.1125,447.1125,DMR,1,,,Sampleton,VT,US,BrandMeister,TS1:91;TS2:3100\n").toByteArray()))
             with(login)
             with(csrf())
         }.andExpect { status { isCreated() } }
-        return json.readTree(
+        val id = json.readTree(
             mockMvc.post("/api/recipes") {
                 with(login)
                 with(csrf())
@@ -91,6 +91,8 @@ class TransformChainIntegrationTest(
                 content = """{"name": "Chain ${UUID.randomUUID()}", "targets": ["target-qdmr/qdmr-generic"], "sourceIds": [$source]}"""
             }.andExpect { status { isCreated() } }.andReturn().response.contentAsString,
         )["id"].asLong()
+        if (!keepDefaults) putTransforms(login, id, "[]").andExpect { status { isOk() } }
+        return id
     }
 
     private fun putTransforms(login: OidcLoginRequestPostProcessor, recipeId: Long, body: String) =
@@ -106,6 +108,12 @@ class TransformChainIntegrationTest(
 
     /** The channel names of a fresh generation's codeplug. */
     private fun channelNames(login: OidcLoginRequestPostProcessor, recipeId: Long): List<String> {
+        val channels = codeplug(login, recipeId).substringAfter("channels:").substringBefore("\nzones:")
+        return Regex("name: \"([^\"]*)\"").findAll(channels).map { it.groupValues[1] }.toList()
+    }
+
+    /** A fresh generation's qdmr YAML. */
+    private fun codeplug(login: OidcLoginRequestPostProcessor, recipeId: Long): String {
         val runId = json.readTree(
             mockMvc.post("/api/recipes/$recipeId/generations") { with(login); with(csrf()) }
                 .andExpect { status { isAccepted() } }.andReturn().response.contentAsString,
@@ -115,11 +123,9 @@ class TransformChainIntegrationTest(
             if (run["status"].asString() !in setOf("QUEUED", "RUNNING")) {
                 run["status"].asString() shouldBe "SUCCEEDED"
                 val bytes = mockMvc.get("/api/generations/$runId/artifact") { with(login) }.andReturn().response.contentAsByteArray
-                val yaml = ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                return ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                     generateSequence { zip.nextEntry }.first { it.name == "codeplug.yaml" }.let { zip.readAllBytes().toString(Charsets.UTF_8) }
                 }
-                val channels = yaml.substringAfter("channels:").substringBefore("\nzones:")
-                return Regex("name: \"([^\"]*)\"").findAll(channels).map { it.groupValues[1] }.toList()
             }
             Thread.sleep(100)
         }
@@ -140,6 +146,18 @@ class TransformChainIntegrationTest(
         putTransforms(alice, id, """[{"pluginId": "test-suffix", "params": {"suffix": "!"}},
             {"pluginId": "transform-names", "params": {"template": "{callsign} {tgnum} {ts}"}}]""").andExpect { status { isOk() } }
         channelNames(alice, id) shouldContainExactlyInAnyOrder listOf("N0CALL 91 TS1", "N0CALL 3100 TS2")
+    }
+
+    @Test
+    fun `a new recipe starts with Zones, Names and Scan lists, giving a zone and a scan list per site`() {
+        val alice = user()
+        val id = recipe(alice, keepDefaults = true)
+        transforms(alice, id).map { it["pluginId"].asString() } shouldContainExactly
+            listOf("transform-zones", "transform-names", "transform-scan-lists")
+        val yaml = codeplug(alice, id)
+        channelNames(alice, id) shouldContainExactlyInAnyOrder listOf("TG 91", "TG 3100")
+        yaml shouldContain "name: \"VT Sampleton\""
+        yaml.substringAfter("scanLists:") shouldContain "name: \"VT Sampleton\""
     }
 
     @Test

@@ -1,0 +1,4 @@
+zone-sampleton | Sampleton: ch-1-9-ts2, ch-1-3150-ts2, ch-2-fm
+zone-madeup-falls | Madeup Falls: ch-3-9-ts2
+zone-nowhere-peak | Nowhere Peak: ch-4-9-ts1
+zone-simplex | Simplex: sx-5, sx-6

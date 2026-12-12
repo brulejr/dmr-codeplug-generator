@@ -33,12 +33,21 @@ import org.springframework.context.annotation.Bean
 @EnableConfigurationProperties(TransformCoreDatafill::class)
 class TransformCoreConfiguration {
     @Bean
+    fun zonesTransformPlugin(): ZonesTransformPlugin = ZonesTransformPlugin()
+
+    @Bean
     fun namesTransformPlugin(): NamesTransformPlugin = NamesTransformPlugin()
+
+    @Bean
+    fun scanListsTransformPlugin(): ScanListsTransformPlugin = ScanListsTransformPlugin()
 
     @Bean
     fun transformCoreHealthIndicator(): TransformCoreHealthIndicator = TransformCoreHealthIndicator()
 
     @Bean
-    fun transformCoreInfoContributor(namesTransformPlugin: NamesTransformPlugin): TransformCoreInfoContributor =
-        TransformCoreInfoContributor(listOf(namesTransformPlugin))
+    fun transformCoreInfoContributor(
+        zonesTransformPlugin: ZonesTransformPlugin,
+        namesTransformPlugin: NamesTransformPlugin,
+        scanListsTransformPlugin: ScanListsTransformPlugin,
+    ): TransformCoreInfoContributor = TransformCoreInfoContributor(listOf(zonesTransformPlugin, namesTransformPlugin, scanListsTransformPlugin))
 }

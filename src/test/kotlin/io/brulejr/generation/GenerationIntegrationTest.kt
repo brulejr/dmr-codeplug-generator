@@ -43,6 +43,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.io.ByteArrayInputStream
@@ -143,6 +144,13 @@ class GenerationIntegrationTest(
         val recipe = recipe(alice, """{"name": "Vermont $tag", "targets": ["target-qdmr/qdmr-generic"], "sourceIds": [$sourceId],
             "country": "us", "regions": "VT", "includeSimplex": true}""")
         recipe["spec"]["selection"]["regions"].toList().map { it.asString() }.shouldContain("US-VT")
+        // This test checks the expansion itself, so the recipe's default transforms are taken away.
+        mockMvc.put("/api/recipes/${recipe["id"].asLong()}/transforms") {
+            with(alice)
+            with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = "[]"
+        }.andExpect { status { isOk() } }
 
         val preview = json.readTree(mockMvc.get("/api/recipes/${recipe["id"].asLong()}/preview") { with(alice) }.andReturn().response.contentAsString)
         preview["repeaters"].asInt() shouldBe 3

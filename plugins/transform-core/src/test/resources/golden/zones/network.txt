@@ -1,0 +1,5 @@
+zone-brandmeister | BrandMeister: ch-1-9-ts2, ch-1-3150-ts2
+zone-fm | FM: ch-2-fm
+zone-tgif | TGIF: ch-3-9-ts2
+zone-other | Other: ch-4-9-ts1
+zone-simplex | Simplex: sx-5, sx-6

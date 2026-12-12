@@ -24,6 +24,7 @@ package io.brulejr.recipe
 
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.Size
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.validation.annotation.Validated
 
@@ -33,4 +34,7 @@ import org.springframework.validation.annotation.Validated
 data class RecipeDatafill(
     @field:Min(1) @field:Max(10_000)
     val maxRecipes: Int = 100,
+    /** The transforms a new recipe starts with, at their defaults (ADR-0029); those not loaded are skipped. */
+    @field:Size(max = 20)
+    val defaultTransforms: List<String> = listOf("transform-zones", "transform-names", "transform-scan-lists"),
 )
