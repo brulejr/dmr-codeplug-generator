@@ -1,9 +1,10 @@
 # ADR-0024: Minimal recipes and generation runs
 
-- Status: proposed
+- Status: accepted (2026-12-11)
 - Date: 2026-12-11
 
 ## Context
+
 Step 1g makes the first codeplug end to end: a minimal recipe, selection from the pool,
 expansion by ADR-0013, the qdmr target (ADR-0023), and an asynchronous run that leaves a
 ZIP and a report (§5.7, ADR-0010). ADR-0009 and ADR-0011 fix the shape of the recipe spec
@@ -11,6 +12,7 @@ and the pipeline, but not what M1's selection offers, how a run is shown while i
 how channels are named before `transform-core` exists.
 
 ## Decision
+
 1. **Two features.** `recipe` owns recipes, their spec and validation; `generation` owns runs,
    expansion, packaging and progress. Selection is a catalog query
    (`CatalogService.candidates`), so every pool read stays in the catalog and goes through
@@ -28,7 +30,7 @@ how channels are named before `transform-core` exists.
    `MISSING_COLOR_CODE` warning (stage `select`); a mixed one keeps its FM channel. The plan
    in use is the user's own plan, or that of the highest-priority source.
 4. **Channel names until `transform-core`:** a DMR channel is `<repeater name> <talkgroup
-   name>`, with `TG <number>` when the talkgroup has no name; a mixed repeater's FM channel
+name>`, with `TG <number>` when the talkgroup has no name; a mixed repeater's FM channel
    is `<name> FM`; FM repeaters and simplex rows keep their names. Names are not shortened:
    the generic qdmr profile has no limits, and fitting comes in M4.
 5. **Radio settings** come from the user's profile: callsign as the first intro line,
@@ -52,6 +54,7 @@ how channels are named before `transform-core` exists.
    `EXPIRED`.
 
 ## Consequences
+
 - The whole pipeline runs today with one target and no transforms; later steps add
   transforms, the fit step and contacts without changing the run's shape.
 - Progress is lost on restart, but the run is then marked failed and its page reads the
@@ -61,6 +64,7 @@ how channels are named before `transform-core` exists.
   in M3.
 
 ## Alternatives considered
+
 - Polling instead of SSE: simpler, but §5.7 and ADR-0010 chose SSE; polling stays only as
   the slow fallback.
 - Selection in the `generation` feature with its own SQL: duplicates the pool's edit
