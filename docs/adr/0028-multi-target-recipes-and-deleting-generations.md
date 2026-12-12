@@ -53,3 +53,12 @@ The owner placed both after the feeds, as steps 3e and 3f (2026-12-12).
   them all, and the report mixes radios (owner chose one run per target).
 - **Copying a recipe per radio:** what the plan allowed; the copies drift.
 - **Per-target overrides of selection or transforms now:** not needed yet; M4 decides.
+
+## Amendments
+
+- 2026-12-12, step 3e (implementation; no decision changes): `DELETE /api/generations/{id}`
+  (204; 404 for another user's; 409 while queued or running) and a Delete button on each
+  finished row of the Generations list and the recipe page, and on a finished
+  generation's page, each with a confirmation. The run's folder under
+  `dmr.generation.artifact-dir` goes with it. From a list the row disappears with a
+  "Generation deleted" notice; from the generation's page the browser returns to the list.

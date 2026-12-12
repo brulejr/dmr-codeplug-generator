@@ -582,7 +582,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 0   | Walking skeleton          | In progress (homelab login check pending) |
 | 1   | First end-to-end codeplug | In progress (qdmr and DM-32UV checks pending) |
 | 2   | Streamed contacts         | In progress (2a, 2b done; DM-32UV contacts check pending) |
-| 3   | Online feeds              | In progress (3a–3d done; 3e, 3f to do) |
+| 3   | Online feeds              | In progress (3a–3e done; 3f to do) |
 | 4   | Recipes and transforms    | Not started |
 | 5   | The owner's other radios  | Not started |
 | 6   | Multi-user polish         | Not started |
@@ -634,7 +634,7 @@ talkgroup's name without a key. Places and networks are normalized first (ADR-00
 | 3b (done) | feed runs (ADR-0026): `SourceHttp` with the §7 User-Agent; shared sources created and managed by admins only; "Run now"; cron schedules per source (default daily 06:00 UTC); one run per source at a time; run history with trigger and starter; dashboard and health show shared feeds' last runs | [auto] recorded-response test of a feed run through `SourceHttp`; [auto] a schedule starts a run; [auto] re-run merges without duplicates, misses retire after `retire-after-runs`; [auto] operators cannot create, run or change shared sources |
 | 3c (done) | `source-brandmeister-talkgroups`: every BrandMeister talkgroup and its name | [auto] recorded-response test; [auto] re-run updates names without duplicates |
 | 3d (done; [manual] schedule check pending) | `source-radioid-repeaters`: `rptrs.json` filtered by Countries (default United States) and Regions; tx from the offset; network normalized; static BrandMeister plans by timeslot; credit link | [auto] recorded-response test; [auto] filters; [auto] plans and talkgroups join the BrandMeister talkgroups by number; [manual] local stack: shared RadioID and BrandMeister sources on a schedule a few minutes ahead run on time, and a `VT` recipe picks up their repeaters |
-| 3e   | delete a generation on its own (ADR-0028): from its page and the Generations list, with a confirmation; its ZIP goes with it; not while queued or running | [auto] deleting removes the run and its ZIP; [auto] a running generation, and another user's, cannot be deleted |
+| 3e (done) | delete a generation on its own (ADR-0028): from its page and the Generations list, with a confirmation; its ZIP goes with it; not while queued or running | [auto] deleting removes the run and its ZIP; [auto] a running generation, and another user's, cannot be deleted |
 | 3f   | recipes with several targets (ADR-0028): `recipe_target` table (a migration moves each recipe's target); the recipe form adds, removes and orders targets; Generate starts one generation per target, or one target alone; each run records its target and device | [auto] the migration keeps every recipe's target and every run's device; [auto] Generate on a two-target recipe gives two runs, each with its target's file and contact cap; [auto] one target failing leaves the other run succeeded; [manual] a recipe with qdmr (any radio) and qdmr DM-32UV generates both |
 
 The homelab check of scheduled runs moves to the hamsrv00 deployment (owner,

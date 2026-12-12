@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 
 @Controller
@@ -69,7 +70,8 @@ class GenerationViewController(
 
     /** A recipe's recent runs, for its page. */
     @GetMapping("/recipes/{id}/generations")
-    fun recipeRuns(authentication: Authentication, @PathVariable id: Long, model: Model): String {
+    fun recipeRuns(authentication: Authentication, csrf: CsrfToken, @PathVariable id: Long, model: Model): String {
+        model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("runs", generationService.runsOf(viewer(authentication), id))
         model.addAttribute("showRecipe", false)
         return "generation/runList"
@@ -94,6 +96,33 @@ class GenerationViewController(
     fun panel(authentication: Authentication, @PathVariable id: Long, model: Model): String {
         panelModel(authentication, id, model)
         return "generation/panel"
+    }
+
+    /**
+     * Deletes a finished generation (ADR-0028). From a list, htmx removes the row and shows a
+     * toast; from the generation's own page ([back] set) it goes back to the list.
+     */
+    @PostMapping("/generations/{id}/delete")
+    fun delete(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(required = false) back: String?,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String {
+        val error = try {
+            generationService.delete(viewer(authentication), id)
+            null
+        } catch (e: GenerationBusyException) {
+            e.message
+        }
+        if (htmx == null || (back != null && error == null)) return redirect(htmx, response, if (error == null) "/generations" else "/generations/$id")
+        // On error, the row stays: htmx is told not to swap it.
+        if (error != null) response.setHeader("HX-Reswap", "none")
+        model.addAttribute("message", error ?: "Generation deleted")
+        model.addAttribute("level", if (error == null) "success" else "warning")
+        return "ui/toast"
     }
 
     @GetMapping("/generations/{id}/events", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])

@@ -21,10 +21,12 @@
 --%>
 @import io.brulejr.generation.GenerationRun
 @import io.brulejr.generation.GenerationStatus
+@import io.brulejr.web.PageContext
+@param page: PageContext
 @param runs: List<GenerationRun>
 @param showRecipe: Boolean = true
 
-<%-- Generation runs, newest first, each opening its page. --%>
+<%-- Generation runs, newest first, each opening its page; a finished one can be deleted. --%>
 <div id="generation-runs">
     <div class="table-responsive">
         <table class="table table-hover table-striped mb-0">
@@ -38,10 +40,20 @@
                     <td>${run.counts["channels"]?.toString() ?: "—"}</td>
                     <td>${run.counts["warnings"]?.toString() ?: "—"}</td>
                     <td class="text-end">
+                        <div class="d-inline-flex gap-1">
                         @if(run.status == GenerationStatus.SUCCEEDED)
                             <a class="btn btn-sm btn-outline-primary" href="/api/generations/${run.id}/artifact" hx-boost="false"
                                title="Download ${run.artifactName}"><i class="bi bi-download"></i></a>
                         @endif
+                        @if(run.status != GenerationStatus.QUEUED && run.status != GenerationStatus.RUNNING)
+                            <form method="post" action="/generations/${run.id}/delete" hx-post="/generations/${run.id}/delete"
+                                  hx-target="closest tr" hx-swap="delete"
+                                  hx-confirm="Delete this generation of ${run.recipeName} and its ZIP?" data-confirm-label="Delete">
+                                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                            </form>
+                        @endif
+                        </div>
                     </td>
                 </tr>
             @endfor

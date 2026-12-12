@@ -83,6 +83,11 @@ class GenerationRepository(private val jdbc: JdbcClient, private val json: JsonM
         jdbc.sql("SELECT * FROM generation_run WHERE status = 'SUCCEEDED' AND finished_at < :cutoff ORDER BY id")
             .param("cutoff", Timestamp.from(cutoff)).query { rs, _ -> run(rs) }.list()
 
+    /** Deletes the owner's run, unless it is queued or running. */
+    fun delete(ownerId: Long, id: Long): Boolean =
+        jdbc.sql("DELETE FROM generation_run WHERE id = :id AND owner_id = :owner AND status NOT IN ('QUEUED', 'RUNNING')")
+            .param("id", id).param("owner", ownerId).update() > 0
+
     fun expire(id: Long) {
         jdbc.sql("UPDATE generation_run SET status = 'EXPIRED', artifact_path = NULL WHERE id = :id").param("id", id).update()
     }

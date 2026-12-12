@@ -123,6 +123,19 @@ class GenerationService(
         return run.artifactPath?.let(Path::of)?.takeIf(Files::isRegularFile)
     }
 
+    /**
+     * Deletes one of the viewer's finished generations and its files (ADR-0028).
+     *
+     * @throws NoSuchElementException if it is not theirs
+     * @throws GenerationBusyException while it is queued or running
+     */
+    fun delete(viewer: Account, id: Long) {
+        val run = run(viewer, id)
+        if (run.status == GenerationStatus.QUEUED || run.status == GenerationStatus.RUNNING) throw GenerationBusyException(id)
+        repository.delete(viewer.id!!, id)
+        deleteTree(datafill.artifactDir.resolve(id.toString()))
+    }
+
     /** Removes artifacts older than the retention period and marks their runs expired. */
     fun purge(): Int {
         val expiring = repository.expiring(Instant.now(clock).minus(datafill.retention))
