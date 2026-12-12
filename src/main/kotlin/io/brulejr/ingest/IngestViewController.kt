@@ -250,6 +250,7 @@ class IngestViewController(
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("source", source)
         model.addAttribute("pluginName", ingestService.pluginName(source))
+        model.addAttribute("terms", ingestService.pluginTerms(source))
         model.addAttribute("settingSpecs", ingestService.settingSpecs(source.pluginId))
         model.addAttribute("settingValues", source.params)
         model.addAttribute("settingErrors", settingErrors)

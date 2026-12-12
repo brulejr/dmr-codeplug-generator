@@ -21,12 +21,14 @@
 --%>
 @import io.brulejr.ingest.ScheduleForm
 @import io.brulejr.ingest.Source
+@import io.brulejr.pluginapi.SourceTerms
 @import io.brulejr.ingest.SourceRun
 @import io.brulejr.pluginapi.parameter.ParameterSpec
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param source: Source
 @param pluginName: String
+@param terms: SourceTerms? = null
 @param canChange: Boolean
 @param runs: List<SourceRun>
 @param maxUploadMb: Long
@@ -46,7 +48,16 @@
         <div>
             <div class="small mb-1"><a href="/sources" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Sources</a></div>
             <h1>${source.name}@if(source.shared) <span class="badge text-bg-info align-middle fs-6">shared</span>@endif</h1>
-            <p class="lead-text">${pluginName}, priority ${source.priority}.</p>
+            <p class="lead-text">${pluginName}, priority ${source.priority}.
+                @if(terms != null && terms.attribution != null)
+                    !{val creditUrl = terms.attributionUrl}
+                    @if(creditUrl != null)
+                        <a href="${creditUrl}" target="_blank" rel="noopener">${terms.attribution}</a>.
+                    @else
+                        ${terms.attribution}.
+                    @endif
+                @endif
+            </p>
         </div>
         @if(canChange)
             <div class="actions">

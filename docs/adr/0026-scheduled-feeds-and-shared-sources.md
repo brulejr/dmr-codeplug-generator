@@ -109,3 +109,13 @@ Research (2026-12-11, read-only requests with a generic User-Agent):
     latest scheduled run failed); the status stays `UP`.
   - **Bruno** gains Run Source Now and Update Source Schedule, which log in as the local
     `admin`; `bootstrap.sh` now copies `LOCAL_ADMIN_PASSWORD` into the collection's `.env`.
+- 2026-12-12, step 3c (implementation; no decision changes):
+  - `source-brandmeister-talkgroups` reads `https://api.brandmeister.network/v2/talkgroup`
+    (`dmr.plugins.source-brandmeister-talkgroups.url`) with `Accept: application/json`. A
+    key that is not a talkgroup number is left out with a warning; an empty name is stored
+    as none; names are cut to 200 characters. An answer that is not a JSON object, or an
+    empty one, fails the run.
+  - A re-run updates names in place (one shared row per network and number). Talkgroups
+    the list stops naming are kept: repeater plans may still use them.
+  - A source's page shows its plugin's credit, here "Talkgroups from BrandMeister" linking
+    to brandmeister.network (RadioID's follows in 3d).
