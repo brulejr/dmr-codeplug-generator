@@ -1,0 +1,66 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.ingest.ScheduleForm
+@import io.brulejr.ingest.Source
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param source: Source
+@param canChange: Boolean
+@param scheduleForm: ScheduleForm
+@param scheduleErrors: Map<String, String>
+@param scheduleZone: String
+@param scheduleSaved: Boolean = false
+
+<%-- A feed's schedule (ADR-0026): a cron expression, and whether it starts runs. --%>
+<div id="source-schedule" class="card mb-4">
+    <div class="card-header"><i class="bi bi-alarm"></i>Schedule</div>
+    <div class="card-body">
+        @if(canChange)
+            <form method="post" action="/sources/${source.id}/schedule"
+                  hx-post="/sources/${source.id}/schedule" hx-target="#source-schedule" hx-swap="outerHTML">
+                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                <div class="mb-3">
+                    <label for="schedule-cron" class="form-label fw-semibold">Cron expression</label>
+                    <input id="schedule-cron" name="schedule" value="${scheduleForm.schedule ?: ""}" maxlength="100"
+                           class="form-control font-monospace ${if (scheduleErrors["schedule"] != null) "is-invalid" else ""}">
+                    @if(scheduleErrors["schedule"] != null)<div class="invalid-feedback">Schedule ${scheduleErrors["schedule"]}</div>@endif
+                    <div class="form-text">In ${scheduleZone}: second minute hour day month weekday, such as
+                        <code>0 0 6 * * *</code> for 06:00 every day. Blank runs it only by hand.</div>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input id="schedule-enabled" class="form-check-input" type="checkbox" name="enabled" value="true"
+                           checked="${scheduleForm.enabled}">
+                    <label for="schedule-enabled" class="form-check-label">Run on this schedule</label>
+                </div>
+                <button type="submit" class="btn btn-outline-primary"><i class="bi bi-check-lg me-1"></i>Save schedule</button>
+            </form>
+        @else
+            <dl class="props">
+                <dt>Cron expression</dt><dd>@if(scheduleForm.schedule != null)<code>${scheduleForm.schedule}</code> (${scheduleZone})@else only by hand@endif</dd>
+                <dt>Runs on schedule</dt><dd>${if (scheduleForm.enabled && scheduleForm.schedule != null) "yes" else "no"}</dd>
+            </dl>
+        @endif
+    </div>
+</div>
+@if(scheduleSaved)
+    @template.ui.toast(message = "Schedule saved")
+@endif

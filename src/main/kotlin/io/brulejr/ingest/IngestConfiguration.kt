@@ -23,14 +23,18 @@
 package io.brulejr.ingest
 
 import io.brulejr.catalog.CatalogService
+import io.brulejr.contacts.ContactsConfiguration
+import io.brulejr.contacts.ContactsDatafill
 import io.brulejr.plugin.PluginService
 import org.springframework.boot.ApplicationRunner
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.json.JsonMapper
+import java.net.http.HttpClient
 import java.time.Clock
 
 @Configuration(proxyBeanMethods = false)
@@ -40,6 +44,30 @@ class IngestConfiguration {
     @Bean
     fun ingestRepository(jdbcClient: JdbcClient, jsonMapper: JsonMapper): IngestRepository = IngestRepository(jdbcClient, jsonMapper)
 
+    /**
+     * The application's [io.brulejr.pluginapi.source.SourceHttp], with the same User-Agent as
+     * the contact cache (PLAN.md §7).
+     */
+    @Bean
+    fun feedHttp(ingestDatafill: IngestDatafill, contactsDatafill: ContactsDatafill): FeedHttp = FeedHttp(
+        FeedHttp.client(ingestDatafill.connectTimeout, HttpClient.Redirect.NORMAL),
+        FeedHttp.client(ingestDatafill.connectTimeout, HttpClient.Redirect.NEVER),
+        ContactsConfiguration.userAgent(contactsDatafill.contactUrl),
+        ingestDatafill.readTimeout,
+    )
+
+    /** Fires the feeds' schedules and runs them: one instance of the application (PLAN.md §10). */
+    @Bean(destroyMethod = "shutdown")
+    fun ingestTaskScheduler(): ThreadPoolTaskScheduler = ThreadPoolTaskScheduler().apply {
+        poolSize = 2
+        setThreadNamePrefix("feed-")
+        initialize()
+    }
+
+    @Bean
+    fun feedScheduler(ingestTaskScheduler: ThreadPoolTaskScheduler, ingestDatafill: IngestDatafill): FeedScheduler =
+        FeedScheduler(ingestTaskScheduler, ingestDatafill.scheduleZone)
+
     @Bean
     fun ingestService(
         ingestRepository: IngestRepository,
@@ -48,11 +76,20 @@ class IngestConfiguration {
         ingestDatafill: IngestDatafill,
         transactionTemplate: TransactionTemplate,
         clock: Clock,
-    ): IngestService = IngestService(ingestRepository, catalogService, pluginService, ingestDatafill, transactionTemplate, clock)
+        feedHttp: FeedHttp,
+        feedScheduler: FeedScheduler,
+        ingestTaskScheduler: ThreadPoolTaskScheduler,
+    ): IngestService = IngestService(
+        ingestRepository, catalogService, pluginService, ingestDatafill, transactionTemplate, clock,
+        feedHttp, feedScheduler, ingestTaskScheduler,
+    )
 
-    /** Runs still marked RUNNING at startup were cut short by a restart. */
+    /** Runs still marked RUNNING at startup were cut short by a restart; then the feeds' schedules start. */
     @Bean
-    fun ingestInterruptedRuns(ingestService: IngestService): ApplicationRunner = ApplicationRunner { ingestService.failInterruptedRuns() }
+    fun ingestStartup(ingestService: IngestService): ApplicationRunner = ApplicationRunner {
+        ingestService.failInterruptedRuns()
+        ingestService.scheduleFeeds()
+    }
 
     @Bean
     fun ingestHealthIndicator(ingestService: IngestService): IngestHealthIndicator = IngestHealthIndicator(ingestService)

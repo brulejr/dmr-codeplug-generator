@@ -65,7 +65,7 @@ class PoolEditIntegrationTest(
         accountService.recordLogin(LoginIdentity("test", UUID.randomUUID().toString(), "tester", null, admin = false)).id!!
 
     private fun source(owner: Long?, priority: Int = 0): Long =
-        ingestRepository.insertSource("source-csv-import", "Source ${UUID.randomUUID()}", owner, priority, emptyMap(), Instant.now())
+        ingestRepository.insertSource("source-csv-import", "Source ${UUID.randomUUID()}", owner, priority, emptyMap(), null, Instant.now())
 
     private fun merge(sourceId: Long, owner: Long?, batch: SourceBatch) {
         val runId = ingestRepository.insertRun(sourceId, RunTrigger.UPLOAD, null, null, Instant.now())

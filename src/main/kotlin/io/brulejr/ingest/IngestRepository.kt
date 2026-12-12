@@ -45,15 +45,49 @@ class IngestRepository(private val jdbc: JdbcClient, private val json: JsonMappe
         jdbc.sql("SELECT count(*) FROM source WHERE owner_id IS NOT DISTINCT FROM :owner AND lower(name) = lower(:name)")
             .param("owner", ownerId).param("name", name).query(Long::class.java).single() > 0
 
-    fun insertSource(pluginId: String, name: String, ownerId: Long?, priority: Int, params: Map<String, String>, now: Instant): Long =
+    fun insertSource(
+        pluginId: String,
+        name: String,
+        ownerId: Long?,
+        priority: Int,
+        params: Map<String, String>,
+        schedule: String?,
+        now: Instant,
+    ): Long =
         jdbc.sql(
             """
-            INSERT INTO source (plugin_id, name, owner_id, priority, params, created_at)
-            VALUES (:plugin, :name, :owner, :priority, CAST(:params AS jsonb), :now)
+            INSERT INTO source (plugin_id, name, owner_id, priority, params, schedule, created_at)
+            VALUES (:plugin, :name, :owner, :priority, CAST(:params AS jsonb), :schedule, :now)
             RETURNING id
             """,
         ).param("plugin", pluginId).param("name", name).param("owner", ownerId).param("priority", priority)
-            .param("params", json.writeValueAsString(params)).param("now", Timestamp.from(now)).query(Long::class.java).single()
+            .param("params", json.writeValueAsString(params)).param("schedule", schedule).param("now", Timestamp.from(now))
+            .query(Long::class.java).single()
+
+    /** Any source, whoever owns it: for the scheduler, which acts for no one. */
+    fun sourceById(id: Long): Source? =
+        jdbc.sql("SELECT * FROM source WHERE id = :id").param("id", id).query { rs, _ -> source(rs) }.optional().orElse(null)
+
+    /** Sources whose schedule is on. */
+    fun scheduledSources(): List<Source> =
+        jdbc.sql("SELECT * FROM source WHERE schedule IS NOT NULL AND enabled ORDER BY id").query { rs, _ -> source(rs) }.list()
+
+    fun updateSchedule(id: Long, schedule: String?, enabled: Boolean) {
+        jdbc.sql("UPDATE source SET schedule = :schedule, enabled = :enabled WHERE id = :id")
+            .param("schedule", schedule).param("enabled", enabled).param("id", id).update()
+    }
+
+    /** Names of shared sources whose latest scheduled run failed. */
+    fun sharedWithFailedScheduledRun(): List<String> =
+        jdbc.sql(
+            """
+            SELECT s.name FROM source s
+            JOIN LATERAL (SELECT status FROM source_run r WHERE r.source_id = s.id AND r.trigger = 'SCHEDULE'
+                          ORDER BY r.id DESC LIMIT 1) last ON TRUE
+            WHERE s.owner_id IS NULL AND last.status = 'FAILED'
+            ORDER BY lower(s.name)
+            """,
+        ).query { rs, _ -> rs.getString("name") }.list()
 
     fun updateParams(id: Long, params: Map<String, String>) {
         jdbc.sql("UPDATE source SET params = CAST(:params AS jsonb) WHERE id = :id")
@@ -95,16 +129,19 @@ class IngestRepository(private val jdbc: JdbcClient, private val json: JsonMappe
         jdbc.sql("UPDATE source_run SET status = 'FAILED', finished_at = :now, error = :error WHERE status = 'RUNNING'")
             .param("now", Timestamp.from(now)).param("error", message).update()
 
-    fun run(id: Long): SourceRun = jdbc.sql("SELECT * FROM source_run WHERE id = :id").param("id", id).query { rs, _ -> run(rs) }.single()
+    fun run(id: Long): SourceRun = jdbc.sql("$RUNS WHERE r.id = :id").param("id", id).query { rs, _ -> run(rs) }.single()
 
     fun runs(sourceId: Long, limit: Int): List<SourceRun> =
-        jdbc.sql("SELECT * FROM source_run WHERE source_id = :source ORDER BY id DESC LIMIT :limit")
+        jdbc.sql("$RUNS WHERE r.source_id = :source ORDER BY r.id DESC LIMIT :limit")
             .param("source", sourceId).param("limit", limit).query { rs, _ -> run(rs) }.list()
 
     /** Each source's latest run. */
     fun lastRuns(sourceIds: Collection<Long>): Map<Long, SourceRun> {
         if (sourceIds.isEmpty()) return emptyMap()
-        return jdbc.sql("SELECT DISTINCT ON (source_id) * FROM source_run WHERE source_id IN (:ids) ORDER BY source_id, id DESC")
+        return jdbc.sql(
+            "SELECT DISTINCT ON (r.source_id) r.*, a.username AS started_by_name FROM source_run r " +
+                "LEFT JOIN account a ON a.id = r.started_by WHERE r.source_id IN (:ids) ORDER BY r.source_id, r.id DESC",
+        )
             .param("ids", sourceIds).query { rs, _ -> run(rs) }.list().associateBy { it.sourceId }
     }
 
@@ -133,6 +170,7 @@ class IngestRepository(private val jdbc: JdbcClient, private val json: JsonMappe
         id = rs.getLong("id"),
         sourceId = rs.getLong("source_id"),
         trigger = RunTrigger.valueOf(rs.getString("trigger")),
+        startedByName = rs.getString("started_by_name"),
         status = RunStatus.valueOf(rs.getString("status")),
         startedAt = rs.getTimestamp("started_at").toInstant(),
         finishedAt = rs.getTimestamp("finished_at")?.toInstant(),
@@ -143,6 +181,7 @@ class IngestRepository(private val jdbc: JdbcClient, private val json: JsonMappe
     )
 
     private companion object {
+        const val RUNS = "SELECT r.*, a.username AS started_by_name FROM source_run r LEFT JOIN account a ON a.id = r.started_by"
         val STRING_MAP = object : TypeReference<Map<String, String>>() {}
         val INT_MAP = object : TypeReference<Map<String, Int>>() {}
         val WARNINGS = object : TypeReference<List<RunWarning>>() {}

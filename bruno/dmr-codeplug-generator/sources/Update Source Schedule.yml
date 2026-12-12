@@ -1,0 +1,25 @@
+info:
+  name: Update Source Schedule
+  type: http
+  seq: 9
+
+http:
+  method: PUT
+  url: "{{dmr_codeplug_generator_url}}/api/sources/{{source_id}}/schedule"
+  body:
+    type: json
+    data: |-
+      {
+        "schedule": "0 0 6 * * *",
+        "enabled": true
+      }
+  auth:
+    type: basic
+    username: "{{admin_username}}"
+    password: "{{admin_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

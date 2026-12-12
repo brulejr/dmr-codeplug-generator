@@ -30,13 +30,17 @@
 @param form: SourceForm
 @param errors: Map<String, String>
 @param paramSpecs: List<ParameterSpec>
+@param feed: Boolean = false
+@param schedule: String = ""
+@param scheduleZone: String = "UTC"
 
 @template.layout(title = "Sources", active = "sources", page = page, content = @`
     <div class="page-header">
         <div>
             <h1>Sources <span class="badge text-bg-secondary align-middle fs-6">${sources.size}</span></h1>
             <p class="lead-text">Where the repeaters and simplex channels in your pool come from. Your own sources are
-                private to you; import into them as often as you like.</p>
+                private to you; import into them as often as you like. Shared feeds, which admins set up, bring public
+                data in on a schedule, and your own records win over theirs.</p>
         </div>
     </div>
     <div class="row g-4">
@@ -77,7 +81,8 @@
             <div class="card">
                 <div class="card-header"><i class="bi bi-plus-lg"></i>New source</div>
                 <div class="card-body">
-                    @template.ingest.sourceForm(page = page, plugins = plugins, form = form, errors = errors, paramSpecs = paramSpecs)
+                    @template.ingest.sourceForm(page = page, plugins = plugins, form = form, errors = errors, paramSpecs = paramSpecs,
+                        feed = feed, schedule = schedule, scheduleZone = scheduleZone)
                 </div>
             </div>
         </div>

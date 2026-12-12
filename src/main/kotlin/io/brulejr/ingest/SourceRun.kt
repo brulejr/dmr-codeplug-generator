@@ -24,11 +24,15 @@ package io.brulejr.ingest
 
 import java.time.Instant
 
-/** One run of a source: its outcome, counts and warnings, and the uploaded file's name for an upload. */
+/**
+ * One run of a source: its outcome, counts and warnings, who started it (null for a
+ * schedule, or an account since deleted), and the uploaded file's name for an upload.
+ */
 data class SourceRun(
     val id: Long,
     val sourceId: Long,
     val trigger: RunTrigger,
+    val startedByName: String?,
     val status: RunStatus,
     val startedAt: Instant,
     val finishedAt: Instant?,

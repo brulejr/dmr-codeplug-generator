@@ -27,10 +27,13 @@ package io.brulejr.ingest
  *
  * @property params the plugin's settings by parameter key, as text (ADR-0018); the file a run
  *   imports is uploaded with each run, not set here
+ * @property schedule a feed's cron schedule: null gives the default, blank means "only when
+ *   run by hand"; upload sources have none
  */
 data class SourceForm(
     val name: String? = null,
     val pluginId: String? = null,
     val priority: Int? = 0,
     val params: Map<String, String> = emptyMap(),
+    val schedule: String? = null,
 )

@@ -28,6 +28,9 @@
 @param form: SourceForm
 @param errors: Map<String, String>
 @param paramSpecs: List<ParameterSpec>
+@param feed: Boolean = false
+@param schedule: String = ""
+@param scheduleZone: String = "UTC"
 
 <form id="source-form" method="post" action="/sources" hx-post="/sources" hx-target="#source-form" hx-swap="outerHTML">
     <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
@@ -55,6 +58,7 @@
         @if(errors["priority"] != null)<div class="invalid-feedback">Priority ${errors["priority"]}</div>@endif
         <div class="form-text">When sources disagree about a repeater, the higher priority wins.</div>
     </div>
-    @template.ingest.sourceParams(paramSpecs = paramSpecs, paramValues = form.params, errors = errors)
+    @template.ingest.sourceParams(paramSpecs = paramSpecs, paramValues = form.params, errors = errors,
+        feed = feed, schedule = schedule, scheduleZone = scheduleZone)
     <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Create</button>
 </form>

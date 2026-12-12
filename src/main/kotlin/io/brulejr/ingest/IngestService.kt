@@ -30,6 +30,8 @@ import io.brulejr.plugin.PluginService
 import io.brulejr.pluginapi.PluginDescriptor
 import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.parameter.ParameterType
+import io.brulejr.pluginapi.source.SourceHttp
+import io.brulejr.pluginapi.source.SourceHttpException
 import io.brulejr.pluginapi.source.SourcePlugin
 import io.brulejr.pluginapi.source.StoragePolicy
 import org.slf4j.LoggerFactory
@@ -41,12 +43,20 @@ import java.nio.file.Path
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
 
 /**
- * Sources and their runs (PLAN.md §5.3, ADR-0019). A user sees shared sources and their own;
- * changes a source only if it is theirs, or shared and they are an admin. An upload runs at
- * once, in the request: the plugin reads the stored file, and the catalog merges the result
- * as a complete snapshot of the source (ADR-0012).
+ * Sources and their runs (PLAN.md §5.3, ADR-0019, ADR-0026). A user sees shared sources and
+ * their own; changes a source only if it is theirs, or shared and they are an admin.
+ *
+ * - An upload runs at once, in the request: the plugin reads the stored file, and the catalog
+ *   merges the result as a complete snapshot of the source (ADR-0012).
+ * - A feed (a stored source that takes no upload) is shared, created by admins, and runs on
+ *   its schedule or with "Run now", in the background on [executor]; its result is merged
+ *   with the feed rule for misses.
+ *
+ * A source has one run at a time.
  */
 class IngestService(
     private val repository: IngestRepository,
@@ -55,8 +65,12 @@ class IngestService(
     private val datafill: IngestDatafill,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
+    private val http: SourceHttp,
+    private val feedScheduler: FeedScheduler,
+    private val executor: Executor,
 ) {
     private val log = LoggerFactory.getLogger(IngestService::class.java)
+    private val running: MutableSet<Long> = ConcurrentHashMap.newKeySet()
 
     fun sources(viewer: Account): List<SourceListing> {
         val sources = repository.visibleSources(viewer.id!!)
@@ -75,29 +89,159 @@ class IngestService(
 
     fun canChange(viewer: Account, source: Source): Boolean = source.ownerId == viewer.id || (source.shared && viewer.admin)
 
-    /** Source plugins a user can create sources for in M1: stored ones that take an uploaded file. */
+    /** Stored source plugins that take an uploaded file: anyone can create private sources of them. */
     fun uploadPlugins(): List<PluginDescriptor> =
         pluginService.sources().filter { it.storagePolicy == StoragePolicy.PERSIST && takesUpload(it.descriptor) }.map { it.descriptor }
 
-    /** Creates a private source for the viewer (shared ones arrive with the feeds, M3). */
+    /** Stored source plugins that fetch from the network: shared feeds, which admins create. */
+    fun feedPlugins(): List<PluginDescriptor> =
+        pluginService.sources().filter { it.storagePolicy == StoragePolicy.PERSIST && !takesUpload(it.descriptor) }.map { it.descriptor }
+
+    fun isFeed(pluginId: String?): Boolean = feedPlugins().any { it.id == pluginId }
+
+    /** The kinds of source [viewer] can create: upload sources, and the feeds for an admin. */
+    fun creatablePlugins(viewer: Account): List<PluginDescriptor> = uploadPlugins() + if (viewer.admin) feedPlugins() else emptyList()
+
+    /** Whether the source has a run going now. */
+    fun isRunning(id: Long): Boolean = id in running
+
+    /**
+     * Creates a source: a private one of an upload kind, or (for an admin) a shared feed with
+     * a schedule.
+     */
     fun create(viewer: Account, form: SourceForm): SourceCreation {
+        val feed = isFeed(form.pluginId)
+        val ownerId = if (feed) null else viewer.id
         val name = form.name?.trim().orEmpty()
         val errors = linkedMapOf<String, String>()
         when {
             name.isEmpty() -> errors["name"] = "is required"
             name.length > 100 -> errors["name"] = "must be at most 100 characters"
-            repository.nameTaken(viewer.id, name) -> errors["name"] = "is already used by another of your sources"
+            repository.nameTaken(ownerId, name) ->
+                errors["name"] = if (feed) "is already used by another shared source" else "is already used by another of your sources"
         }
-        val pluginKnown = uploadPlugins().any { it.id == form.pluginId }
-        if (!pluginKnown) errors["pluginId"] = "is not a source you can upload to"
+        val pluginKnown = creatablePlugins(viewer).any { it.id == form.pluginId }
+        if (!pluginKnown) errors["pluginId"] = if (feed) "is a shared feed, which only admins create" else "is not a source you can create"
         val priority = form.priority ?: 0
         if (priority !in PRIORITIES) errors["priority"] = "must be from ${PRIORITIES.first} to ${PRIORITIES.last}"
         val params = settings(form.params)
         if (pluginKnown) errors += parameterErrors(form.pluginId!!, params)
+        val schedule = if (!feed) null else form.schedule?.trim().let { if (it == null) datafill.defaultSchedule else it.ifEmpty { null } }
+        schedule?.let(::scheduleProblem)?.let { errors["schedule"] = it }
         if (errors.isNotEmpty()) return SourceCreation(null, errors)
-        val id = repository.insertSource(form.pluginId!!, name, viewer.id, priority, params, Instant.now(clock))
-        return SourceCreation(source(viewer, id), emptyMap())
+        val id = repository.insertSource(form.pluginId!!, name, ownerId, priority, params, schedule, Instant.now(clock))
+        val created = source(viewer, id)
+        if (feed) plan(created)
+        return SourceCreation(created, emptyMap())
     }
+
+    /**
+     * Changes a feed's schedule. Returns the errors by field; empty when it was saved, and then
+     * the scheduler uses it at once.
+     *
+     * @throws IllegalArgumentException if the source is not a feed
+     */
+    fun updateSchedule(viewer: Account, id: Long, form: ScheduleForm): Map<String, String> {
+        val source = source(viewer, id)
+        if (!canChange(viewer, source)) throw AccessDeniedException("source $id is not yours to change")
+        require(isFeed(source.pluginId)) { "source '${source.name}' takes uploaded files and has no schedule" }
+        val schedule = form.schedule?.trim()?.ifEmpty { null }
+        schedule?.let(::scheduleProblem)?.let { return mapOf("schedule" to it) }
+        repository.updateSchedule(id, schedule, form.enabled)
+        plan(source(viewer, id))
+        return emptyMap()
+    }
+
+    /** Why [cron] cannot be a schedule, or null. */
+    fun scheduleProblem(cron: String): String? = FeedScheduler.problem(cron, datafill.scheduleZone, datafill.minScheduleInterval)
+
+    /** Plans every scheduled feed; called once at startup. */
+    fun scheduleFeeds(): Int {
+        val feeds = repository.scheduledSources().filter { isFeed(it.pluginId) }
+        feeds.forEach(::plan)
+        return feeds.size
+    }
+
+    fun scheduledFeeds(): Int = feedScheduler.scheduled()
+
+    private fun plan(source: Source) =
+        feedScheduler.plan(source.id, source.schedule.takeIf { source.enabled }) { runScheduled(source.id) }
+
+    /** A scheduled start: the source is read again, as it may have changed or gone since. */
+    private fun runScheduled(id: Long) {
+        val source = repository.sourceById(id)
+        if (source == null) return feedScheduler.cancel(id)
+        if (!source.enabled || source.schedule == null) return
+        try {
+            start(source, RunTrigger.SCHEDULE, null)
+        } catch (e: RunInProgressException) {
+            log.info("skipped the scheduled run of source {}: {}", id, e.message)
+        } catch (e: Exception) {
+            log.error("could not start the scheduled run of source {}", id, e)
+        }
+    }
+
+    /**
+     * Starts a feed run now; the returned run is still running. Its outcome is in the run
+     * history when it finishes.
+     *
+     * @throws RunInProgressException if the source has a run going
+     * @throws IllegalArgumentException if the source takes uploads instead
+     */
+    fun runNow(viewer: Account, id: Long): SourceRun {
+        val source = source(viewer, id)
+        if (!canChange(viewer, source)) throw AccessDeniedException("source $id is not yours to run")
+        require(isFeed(source.pluginId)) { "source '${source.name}' takes uploaded files; upload one to run it" }
+        return start(source, RunTrigger.MANUAL, viewer.id)
+    }
+
+    private fun start(source: Source, trigger: RunTrigger, startedBy: Long?): SourceRun {
+        val plugin = plugin(source)
+        if (!running.add(source.id)) throw RunInProgressException(source.name)
+        val runId = try {
+            repository.insertRun(source.id, trigger, startedBy, null, Instant.now(clock))
+        } catch (e: Exception) {
+            running.remove(source.id)
+            throw e
+        }
+        try {
+            executor.execute {
+                try {
+                    execute(source, plugin, runId, null)
+                } finally {
+                    running.remove(source.id)
+                }
+            }
+        } catch (e: Exception) {
+            running.remove(source.id)
+            return fail(runId, emptyList(), e)
+        }
+        return repository.run(runId)
+    }
+
+    /** Runs the plugin and merges what it found; a failed run leaves the pool as it was. */
+    private fun execute(source: Source, plugin: SourcePlugin, runId: Long, upload: StoredUpload?): SourceRun {
+        val context = try {
+            RunContext(parameters(plugin, source), upload, repository.lastSuccess(source.id), datafill.maxWarnings, http)
+        } catch (e: Exception) {
+            return fail(runId, emptyList(), e)
+        }
+        try {
+            val batch = plugin.fetch(context)
+            val result = transactions.execute {
+                catalogService.merge(batch, BatchOrigin(source.id, source.ownerId, runId, snapshot = upload != null))
+            }!!
+            val warnings = context.warnings() + result.warnings.map { RunWarning(message = it) }
+            repository.finishRun(runId, RunStatus.SUCCEEDED, result.counts, warnings, null, Instant.now(clock))
+        } catch (e: Exception) {
+            return fail(runId, context.warnings(), e)
+        }
+        return repository.run(runId)
+    }
+
+    private fun plugin(source: Source): SourcePlugin =
+        pluginService.sources().firstOrNull { it.descriptor.id == source.pluginId }
+            ?: throw IllegalStateException("the plugin '${source.pluginId}' of source ${source.id} is not loaded")
 
     /** The file parameter of a source's plugin: what each run uploads. */
     fun uploadSpec(pluginId: String): ParameterSpec? =
@@ -134,6 +278,8 @@ class IngestService(
     fun delete(viewer: Account, id: Long) {
         val source = source(viewer, id)
         if (!canChange(viewer, source)) throw AccessDeniedException("source $id is not yours to delete")
+        if (isRunning(id)) throw RunInProgressException(source.name)
+        feedScheduler.cancel(id)
         transactions.executeWithoutResult {
             val rows = catalogService.rowsOf(id)
             repository.deleteSource(id)
@@ -151,31 +297,24 @@ class IngestService(
     fun upload(viewer: Account, id: Long, filename: String?, contentType: String?, size: Long, input: InputStream): SourceRun {
         val source = source(viewer, id)
         if (!canChange(viewer, source)) throw AccessDeniedException("source $id is not yours to import into")
-        val plugin = pluginService.sources().firstOrNull { it.descriptor.id == source.pluginId }
-            ?: throw IllegalStateException("the plugin '${source.pluginId}' of source $id is not loaded")
+        val plugin = plugin(source)
         require(takesUpload(plugin.descriptor)) { "source '${source.name}' does not take uploaded files" }
         require(size in 1..datafill.maxUploadSize.toBytes()) { "the file must be between 1 byte and ${datafill.maxUploadSize.toMegabytes()} MB" }
-
-        val name = safeName(filename)
-        val runId = repository.insertRun(id, RunTrigger.UPLOAD, viewer.id, name, Instant.now(clock))
-        val context = try {
-            val path = store(id, runId, name, input)
-            repository.setUploadPath(runId, datafill.uploadDir.relativize(path).toString())
-            RunContext(parameters(plugin, source), StoredUpload(path, name, contentType), repository.lastSuccess(id), datafill.maxWarnings)
-        } catch (e: Exception) {
-            return fail(runId, emptyList(), e)
-        }
+        if (!running.add(id)) throw RunInProgressException(source.name)
         try {
-            val batch = plugin.fetch(context)
-            val result = transactions.execute {
-                catalogService.merge(batch, BatchOrigin(id, source.ownerId, runId, snapshot = true))
-            }!!
-            val warnings = context.warnings() + result.warnings.map { RunWarning(message = it) }
-            repository.finishRun(runId, RunStatus.SUCCEEDED, result.counts, warnings, null, Instant.now(clock))
-        } catch (e: Exception) {
-            return fail(runId, context.warnings(), e)
+            val name = safeName(filename)
+            val runId = repository.insertRun(id, RunTrigger.UPLOAD, viewer.id, name, Instant.now(clock))
+            val upload = try {
+                val path = store(id, runId, name, input)
+                repository.setUploadPath(runId, datafill.uploadDir.relativize(path).toString())
+                StoredUpload(path, name, contentType)
+            } catch (e: Exception) {
+                return fail(runId, emptyList(), e)
+            }
+            return execute(source, plugin, runId, upload)
+        } finally {
+            running.remove(id)
         }
-        return repository.run(runId)
     }
 
     /** Marks runs a restart interrupted as failed; called once at startup. */
@@ -183,16 +322,24 @@ class IngestService(
 
     fun countSources(): Long = repository.countSources()
 
+    /** Shared sources whose latest scheduled run failed, by name. */
+    fun failedFeeds(): List<String> = repository.sharedWithFailedScheduledRun()
+
     /** Runs started in the last day, by status. */
     fun recentRunCounts(): Map<String, Long> = repository.statusCounts(Instant.now(clock).minus(Duration.ofDays(1)))
 
     fun datafill(): IngestDatafill = datafill
 
     private fun fail(runId: Long, warnings: List<RunWarning>, e: Exception): SourceRun {
-        // A plugin's IllegalArgumentException describes a bad file to the user; anything else is ours.
-        val message = if (e is IllegalArgumentException) e.message ?: "the file could not be read" else {
-            log.error("source run {} failed", runId, e)
-            "the import failed unexpectedly (${e.javaClass.simpleName}); see the application log"
+        // A plugin's IllegalArgumentException describes bad input, and a SourceHttpException an
+        // unreachable or failing service, to the user; anything else is ours.
+        val message = when (e) {
+            is IllegalArgumentException -> e.message ?: "the file could not be read"
+            is SourceHttpException -> e.message ?: "the feed could not be fetched"
+            else -> {
+                log.error("source run {} failed", runId, e)
+                "the import failed unexpectedly (${e.javaClass.simpleName}); see the application log"
+            }
         }
         repository.finishRun(runId, RunStatus.FAILED, emptyMap(), warnings, message, Instant.now(clock))
         return repository.run(runId)

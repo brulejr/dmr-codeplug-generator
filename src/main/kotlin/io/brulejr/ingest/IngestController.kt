@@ -79,6 +79,20 @@ class IngestController(
     @GetMapping("/{id}/runs")
     fun runs(authentication: Authentication, @PathVariable id: Long): List<SourceRun> = ingestService.runs(viewer(authentication), id)
 
+    /** Starts a feed run ("Run now"): 202 with the run, still running; 409 while one is going. */
+    @PostMapping("/{id}/runs")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    fun runNow(authentication: Authentication, @PathVariable id: Long): SourceRun = ingestService.runNow(viewer(authentication), id)
+
+    /** Replaces a feed's schedule; 400 with the errors when the schedule is wrong. */
+    @PutMapping("/{id}/schedule")
+    fun updateSchedule(authentication: Authentication, @PathVariable id: Long, @RequestBody form: ScheduleForm): ResponseEntity<Any> {
+        val viewer = viewer(authentication)
+        val errors = ingestService.updateSchedule(viewer, id, form)
+        return if (errors.isEmpty()) ResponseEntity.ok(ingestService.source(viewer, id))
+        else ResponseEntity.badRequest().body(mapOf("errors" to errors))
+    }
+
     /** Runs an import; the run in the response says whether it succeeded. */
     @PostMapping("/{id}/uploads")
     @ResponseStatus(HttpStatus.CREATED)
@@ -90,6 +104,9 @@ class IngestController(
 
     @ExceptionHandler(AccessDeniedException::class)
     fun forbidden(e: AccessDeniedException): ResponseEntity<Any> = ResponseEntity.status(HttpStatus.FORBIDDEN).body(mapOf("error" to e.message))
+
+    @ExceptionHandler(RunInProgressException::class)
+    fun conflict(e: RunInProgressException): ResponseEntity<Any> = ResponseEntity.status(HttpStatus.CONFLICT).body(mapOf("error" to e.message))
 
     @ExceptionHandler(IllegalArgumentException::class)
     fun badRequest(e: IllegalArgumentException): ResponseEntity<Any> = ResponseEntity.badRequest().body(mapOf("error" to e.message))

@@ -1,0 +1,18 @@
+info:
+  name: Run Source Now
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{dmr_codeplug_generator_url}}/api/sources/{{source_id}}/runs"
+  auth:
+    type: basic
+    username: "{{admin_username}}"
+    password: "{{admin_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

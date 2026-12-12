@@ -30,19 +30,18 @@ import java.time.Instant
 
 /**
  * What a source plugin gets for one run. Collects its warnings, keeping at most
- * [maxWarnings] and counting the rest. Network access for sources arrives with the first
- * feed plugins (M3); until then [http] refuses.
+ * [maxWarnings] and counting the rest. [http] is the application's [SourceHttp]
+ * (ADR-0026).
  */
 class RunContext(
     override val params: ParameterValues,
     override val upload: SourceUpload?,
     override val lastSuccessfulRun: Instant?,
     private val maxWarnings: Int,
+    override val http: SourceHttp,
 ) : SourceContext {
     private val kept = mutableListOf<RunWarning>()
     private var dropped = 0
-
-    override val http = SourceHttp { _, _ -> throw UnsupportedOperationException("sources cannot reach the network yet") }
 
     override fun warn(message: String, line: Int?) {
         if (kept.size < maxWarnings) kept += RunWarning(line, message) else dropped++

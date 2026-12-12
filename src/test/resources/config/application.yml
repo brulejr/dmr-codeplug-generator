@@ -8,6 +8,8 @@ dmr:
       client-secret: test-secret
   ingest:
     upload-dir: build/test-uploads
+    # Tests schedule feeds every second.
+    min-schedule-interval: 1s
   contacts:
     cache-dir: build/test-contacts
   plugins:

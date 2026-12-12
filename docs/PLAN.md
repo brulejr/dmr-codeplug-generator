@@ -582,7 +582,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 0   | Walking skeleton          | In progress (homelab login check pending) |
 | 1   | First end-to-end codeplug | In progress (qdmr and DM-32UV checks pending) |
 | 2   | Streamed contacts         | In progress (2a, 2b done; DM-32UV contacts check pending) |
-| 3   | Online feeds              | In progress (3a done) |
+| 3   | Online feeds              | In progress (3a, 3b done) |
 | 4   | Recipes and transforms    | Not started |
 | 5   | The owner's other radios  | Not started |
 | 6   | Multi-user polish         | Not started |
@@ -631,7 +631,7 @@ talkgroup's name without a key. Places and networks are normalized first (ADR-00
 | Step | Delivers | Exit criteria |
 | ---- | -------- | ------------- |
 | 3a (done) | place and network normalizer in `plugin-api` (ISO 3166-1 countries, ISO 3166-2 regions for the US and Canada, network aliases; ADR-0027), applied at ingest and to pool edits; recipe and contact filters accept any spelling; existing data normalized by a migration; pages show short regions | [auto] normalizer cases; [auto] `VT`, `Vermont` and `US-VT` select the same repeaters; [auto] the migration normalizes existing rows |
-| 3b   | feed runs (ADR-0026): `SourceHttp` with the §7 User-Agent; shared sources created and managed by admins only; "Run now"; cron schedules per source (default daily 06:00 UTC); one run per source at a time; run history with trigger and starter; dashboard and health show shared feeds' last runs | [auto] recorded-response test of a feed run through `SourceHttp`; [auto] a schedule starts a run; [auto] re-run merges without duplicates, misses retire after `retire-after-runs`; [auto] operators cannot create, run or change shared sources |
+| 3b (done) | feed runs (ADR-0026): `SourceHttp` with the §7 User-Agent; shared sources created and managed by admins only; "Run now"; cron schedules per source (default daily 06:00 UTC); one run per source at a time; run history with trigger and starter; dashboard and health show shared feeds' last runs | [auto] recorded-response test of a feed run through `SourceHttp`; [auto] a schedule starts a run; [auto] re-run merges without duplicates, misses retire after `retire-after-runs`; [auto] operators cannot create, run or change shared sources |
 | 3c   | `source-brandmeister-talkgroups`: every BrandMeister talkgroup and its name | [auto] recorded-response test; [auto] re-run updates names without duplicates |
 | 3d   | `source-radioid-repeaters`: `rptrs.json` filtered by Countries (default United States) and Regions; tx from the offset; network normalized; static BrandMeister plans by timeslot; credit link | [auto] recorded-response test; [auto] filters; [auto] plans and talkgroups join the BrandMeister talkgroups by number; [manual] local stack: shared RadioID and BrandMeister sources on a schedule a few minutes ahead run on time, and a `VT` recipe picks up their repeaters |
 

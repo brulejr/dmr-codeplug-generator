@@ -23,8 +23,22 @@
 @param paramSpecs: List<ParameterSpec>
 @param paramValues: Map<String, String>
 @param errors: Map<String, String>
+@param feed: Boolean = false
+@param schedule: String = ""
+@param scheduleZone: String = "UTC"
 
-<%-- The new-source form's settings for the chosen kind; swapped when the kind changes. --%>
+<%-- The new-source form's settings for the chosen kind; swapped when the kind changes. A feed
+     also gets its schedule, and is shared with everyone. --%>
 <div id="source-params">
     @template.plugin.parameterFields(specs = paramSpecs, values = paramValues, errors = errors)
+    @if(feed)
+        <div class="mb-3">
+            <label for="source-schedule" class="form-label fw-semibold">Schedule</label>
+            <input id="source-schedule" name="schedule" value="${schedule}" maxlength="100"
+                   class="form-control font-monospace ${if (errors["schedule"] != null) "is-invalid" else ""}">
+            @if(errors["schedule"] != null)<div class="invalid-feedback">Schedule ${errors["schedule"]}</div>@endif
+            <div class="form-text">A cron expression in ${scheduleZone} (second minute hour day month weekday); blank runs it
+                only by hand. A feed is shared: everyone sees its repeaters.</div>
+        </div>
+    @endif
 </div>
