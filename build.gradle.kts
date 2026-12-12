@@ -35,6 +35,7 @@ dependencies {
     implementation(project(":plugins:source-cpeditor-import"))
     implementation(project(":plugins:source-brandmeister-talkgroups"))
     implementation(project(":plugins:source-radioid-contacts"))
+    implementation(project(":plugins:source-radioid-repeaters"))
     implementation(project(":plugins:target-qdmr"))
     implementation(platform(libs.spring.boot.dependencies))
     implementation(libs.spring.boot.starter.webmvc)

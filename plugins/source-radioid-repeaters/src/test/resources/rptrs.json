@@ -1,0 +1,23 @@
+{"rptrs": [
+ {"identity_type": "DMR", "locator": 9100001, "id": 9100001, "callsign": "N0CALL", "city": "Sampleton", "state": "Vermont", "country": "United States",
+  "frequency": "444.12500", "color_code": 7, "offset": "+5.000", "assigned": "Peer", "ts_linked": "TS1 TS2", "map_info": "", "map": 0,
+  "ipsc_network": "Brandmeister", "trustee": ["N0CALL"], "status": "ACTIVE",
+  "talkgroups": [{"talkgroup": 3150, "description": "", "timeslot": 1, "discovery": 0}, {"talkgroup": 9, "description": "Local", "timeslot": 2, "discovery": 0}]},
+ {"identity_type": "DMR", "locator": 9100002, "id": 9100002, "callsign": "n1call", "city": "Testville", "state": "New Hampshire", "country": "United States",
+  "frequency": "145.13000", "color_code": 1, "offset": "-0,600", "assigned": "Peer", "ts_linked": "TS1 TS2", "map_info": "", "map": 0,
+  "ipsc_network": "NEDECN", "trustee": ["N1CALL"], "status": "ACTIVE",
+  "talkgroups": [{"talkgroup": 8801, "description": "New England Wide", "timeslot": 1, "discovery": 0}, {"talkgroup": 8802, "description": "", "timeslot": 3, "discovery": 0}]},
+ {"identity_type": "DMR", "locator": 9100003, "id": 9100003, "callsign": "N2CALL", "city": "Hilltop", "state": "VT", "country": "United States",
+  "frequency": "442.00000", "color_code": 293, "offset": "447.000", "assigned": "Peer", "ts_linked": "TS1 TS2", "map_info": "", "map": 0,
+  "ipsc_network": "None", "trustee": ["N2CALL"], "status": "ACTIVE",
+  "talkgroups": [{"talkgroup": 91, "description": "Worldwide", "timeslot": 1, "discovery": 0}]},
+ {"identity_type": "DMR", "locator": 9100004, "id": 9100004, "callsign": "N3CALL", "city": "Lakeside", "state": "Vermont", "country": "United States",
+  "frequency": "441.00000", "color_code": 1, "offset": "", "assigned": "Peer", "ts_linked": "TS1 TS2", "map_info": "", "map": 0,
+  "ipsc_network": "BM", "trustee": ["N3CALL"], "status": "ACTIVE", "talkgroups": []},
+ {"identity_type": "DMR", "locator": 9100005, "id": 9100005, "callsign": "VE0CALL", "city": "Riverside", "state": "Ontario", "country": "Canada",
+  "frequency": "443.50000", "color_code": 2, "offset": "+5 MHz", "assigned": "Peer", "ts_linked": "TS1 TS2", "map_info": "", "map": 0,
+  "ipsc_network": "Linked network on top of the hill next to the water tower, provided by a local club", "trustee": ["VE0CALL"], "status": "ACTIVE", "talkgroups": []},
+ {"identity_type": "DMR", "locator": 9100006, "id": 9100006, "callsign": "N4CALL", "city": "Seaside", "state": "Maine", "country": "United States",
+  "frequency": "146.94000", "color_code": 3, "offset": "-600khz", "assigned": "Peer", "ts_linked": "TS1 TS2", "map_info": "", "map": 0,
+  "ipsc_network": "BRANDMEISTER", "trustee": ["N4CALL"], "status": "ACTIVE", "talkgroups": [{"talkgroup": 3123, "description": "", "timeslot": 2, "discovery": 0}]}
+]}
