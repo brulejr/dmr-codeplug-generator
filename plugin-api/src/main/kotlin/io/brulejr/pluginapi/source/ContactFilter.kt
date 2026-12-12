@@ -23,9 +23,12 @@
 package io.brulejr.pluginapi.source
 
 /**
- * Which users a contacts stream keeps (M2). Empty sets mean no restriction.
+ * Which users a contacts stream keeps (ADR-0025). Empty sets mean no restriction; names are
+ * compared trimmed and ignoring case, spelled as the source spells them (RadioID writes
+ * `United States`, `Vermont`).
  *
- * @property countries ISO 3166-1 alpha-2 codes
+ * @property countries country names
+ * @property regions region (state, province) names
  * @property limit at most this many contacts, or no limit
  */
 data class ContactFilter(

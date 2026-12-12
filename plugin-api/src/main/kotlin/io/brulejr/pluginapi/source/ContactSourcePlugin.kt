@@ -24,8 +24,21 @@ package io.brulejr.pluginapi.source
 
 import io.brulejr.pluginapi.Plugin
 import io.brulejr.pluginapi.ir.PrivateContact
+import java.io.InputStream
 
-/** Streams the users list straight into a target; nothing is stored (ADR-0002, ADR-0003). */
+/**
+ * A source of private contacts (the DMR user list), never stored in the database
+ * (ADR-0003, ADR-0025). The core downloads [download] into its cache; the plugin only parses.
+ */
 interface ContactSourcePlugin : Plugin {
-    fun stream(filter: ContactFilter): Sequence<PrivateContact>
+    val download: ContactDownload
+
+    /**
+     * The contacts in [input] that [filter] keeps, read lazily: nothing may hold the whole file.
+     * The caller closes [input] once it has consumed the sequence. Rows that are not a valid
+     * contact are skipped, each reported to [skipped] with the reason.
+     *
+     * @throws IllegalArgumentException if [input] is not in the expected format at all
+     */
+    fun read(input: InputStream, filter: ContactFilter, skipped: (String) -> Unit = {}): Sequence<PrivateContact>
 }

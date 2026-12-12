@@ -8,5 +8,7 @@ dmr:
       client-secret: test-secret
   ingest:
     upload-dir: build/test-uploads
+  contacts:
+    cache-dir: build/test-contacts
   generation:
     artifact-dir: build/test-artifacts

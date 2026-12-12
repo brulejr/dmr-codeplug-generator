@@ -33,6 +33,7 @@ dependencies {
     implementation(project(":plugin-api"))
     implementation(project(":plugins:source-csv-import"))
     implementation(project(":plugins:source-cpeditor-import"))
+    implementation(project(":plugins:source-radioid-contacts"))
     implementation(project(":plugins:target-qdmr"))
     implementation(platform(libs.spring.boot.dependencies))
     implementation(libs.spring.boot.starter.webmvc)

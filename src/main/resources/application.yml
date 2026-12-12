@@ -77,6 +77,13 @@ dmr:
     match-radius-km: 2.0
   recipe:
     max-recipes: 100
+  contacts:
+    # Downloaded contact lists (RadioID's user.csv); the contacts-cache volume in containers.
+    cache-dir: data/contacts-cache
+    # A list older than this is downloaded again at its next use.
+    cache-ttl: 6h
+    # Sent in the User-Agent of every download so a source can reach whoever runs this.
+    contact-url: https://github.com/brulejr/dmr-codeplug-generator
   generation:
     # Generated ZIPs; the artifacts volume in containers.
     artifact-dir: data/artifacts

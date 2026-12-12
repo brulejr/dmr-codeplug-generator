@@ -581,7 +581,7 @@ checks by hand; the PR lists these under "Manual checks").
 | --- | ------------------------- | ----------- |
 | 0   | Walking skeleton          | In progress (homelab login check pending) |
 | 1   | First end-to-end codeplug | In progress (qdmr and DM-32UV checks pending) |
-| 2   | Streamed contacts         | Planned (steps 2a, 2b) |
+| 2   | Streamed contacts         | In progress (2a done)  |
 | 3   | Online feeds              | Not started |
 | 4   | Recipes and transforms    | Not started |
 | 5   | The owner's other radios  | Not started |
@@ -619,7 +619,7 @@ key, refreshed daily.
 
 | Step | Delivers | Exit criteria |
 | ---- | -------- | ------------- |
-| 2a   | `contacts` feature: shared file cache on the `contacts-cache` volume (TTL, one download at a time, stale fallback with a warning; ADR-0003), User-Agent with the contact URL (§7); `ContactSourcePlugin` reads a declared download (ADR-0025); `source-radioid-contacts` streaming `user.csv` with country, region and limit filters; health and info for the cache | [auto] recorded-response tests: download, cache hit, stale fallback, no file; [auto] filters; [auto] heap budget test: 300,000 rows read in a small fixed heap |
+| 2a (done) | `contacts` feature: shared file cache on the `contacts-cache` volume (TTL, one download at a time, stale fallback with a warning; ADR-0003), User-Agent with the contact URL (§7); `ContactSourcePlugin` reads a declared download (ADR-0025); `source-radioid-contacts` streaming `user.csv` with country, region and limit filters; health and info for the cache | [auto] recorded-response tests: download, cache hit, stale fallback, no file; [auto] filters; [auto] heap budget test: 300,000 rows read in a small fixed heap |
 | 2b   | recipe `contacts` section (off by default; countries, regions, limit) in the form, API and preview; generation streams the filtered contacts into the target; `target-qdmr` writes `callsign-db.json` and `README.txt` with the `dmrconf write-db` command; DM-32UV device profile (50,000 contacts) and `CONTACTS_CAPPED`; report counts | [auto] contacts in the output, none in the database; [auto] cap by profile and recipe; [auto] golden `callsign-db.json`; [manual] contacts on the DM-32UV via `dmrconf write-db` |
 
 ### M2–M7
