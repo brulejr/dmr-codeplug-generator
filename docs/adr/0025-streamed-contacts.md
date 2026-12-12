@@ -1,9 +1,10 @@
 # ADR-0025: Streamed contacts from RadioID into the qdmr call-sign database
 
-- Status: proposed
+- Status: accepted (2026-12-11)
 - Date: 2026-12-11
 
 ## Context
+
 M2 puts the DMR user list on the radio without ever storing it in the database (ADR-0003,
 ADR-0015). ADR-0015 left two questions for research at the start of M2: the format of
 qdmr's call-sign database file, and whether qdmr supports a call-sign database on the
@@ -14,7 +15,7 @@ Research (2026-12-11, qdmr v0.15.1 sources and RadioID's download server):
 
 - **qdmr's format** (`lib/userdatabase.cc`) is RadioID's own `users.json`:
   `{"users": [{"id", "callsign", "fname", "surname", "city", "state", "country",
-  "remarks"}]}`; other keys are ignored. `dmrconf write-db --database=<file>` loads it;
+"remarks"}]}`; other keys are ignored. `dmrconf write-db --database=<file>` loads it;
   `--id=<prefixes>` keeps the entries nearest those DMR ID prefixes when the radio cannot
   hold them all, and `--limit=<n>` caps the count.
 - **The DM-32UV** has a call-sign database in qdmr 0.15.1 (`lib/dm32uv_callsigndb.cc`):
@@ -23,9 +24,10 @@ Research (2026-12-11, qdmr v0.15.1 sources and RadioID's download server):
 - **RadioID** publishes both files publicly, with no key, refreshed daily at about 05:00
   UTC: `https://radioid.net/static/users.json` (86 MB) and
   `https://radioid.net/static/user.csv` (17 MB, columns `RADIO_ID, CALLSIGN, FIRST_NAME,
-  LAST_NAME, CITY, STATE, COUNTRY`).
+LAST_NAME, CITY, STATE, COUNTRY`).
 
 ## Decision
+
 1. **The CSV is the cached download.** It is a fifth of the JSON's size and holds every
    field the call-sign database uses (only `remarks` is missing, which RadioID leaves
    empty). It is read line by line, so memory does not grow with the file.
@@ -58,6 +60,7 @@ Research (2026-12-11, qdmr v0.15.1 sources and RadioID's download server):
    fixed heap and must finish; nothing holds the whole list in memory.
 
 ## Consequences
+
 - Contacts reach the DM-32UV the way qdmr intends, and the codeplug YAML stays small.
 - A changed plugin interface: nothing implements `ContactSourcePlugin` yet, so no plugin
   breaks.
@@ -66,6 +69,7 @@ Research (2026-12-11, qdmr v0.15.1 sources and RadioID's download server):
 - A recipe with contacts needs RadioID reachable, or a cached file, at generation time.
 
 ## Alternatives considered
+
 - Caching `users.json`: five times the size for no extra field qdmr uses.
 - Letting each contact plugin download for itself: every plugin would repeat the cache,
   locking and stale-file rules of ADR-0003.
