@@ -62,3 +62,22 @@ The owner placed both after the feeds, as steps 3e and 3f (2026-12-12).
   generation's page, each with a confirmation. The run's folder under
   `dmr.generation.artifact-dir` goes with it. From a list the row disappears with a
   "Generation deleted" notice; from the generation's page the browser returns to the list.
+- 2026-12-12, step 3f (implementation; no decision changes):
+  - Migration V8 creates `recipe_target` (positions from 0, a target once per recipe),
+    moves each recipe's target into it, and drops the two columns from `recipe`.
+    `generation_run` gains `target_plugin_id` and `device_profile_id`, filled from each
+    run's snapshot, so runs whose recipe was deleted keep their device too.
+  - API: a recipe has `targets`, a list of `plugin/profile` values in order (at least one,
+    at most 10, each once); `POST /api/recipes/{id}/generations` answers 202 with a list
+    of runs, and `?target=plugin/profile` starts that target's run alone. A run has
+    `targetPluginId`, `deviceProfileId` and `target`. The preview has `targets`, each with
+    its contact cap, in place of the contacts section's single cap.
+  - Generate refuses, before any run starts, when a target to run is not loaded, naming
+    it; a target that fails while writing fails only its own run.
+  - The recipe form lists the targets with move up, move down and remove buttons and an
+    Add list; they post the form to `/recipes/targets` (or `/recipes/{id}/targets`), which
+    gives it back changed without saving. The recipe page lists the targets, each with its
+    contact cap and a button to generate it alone, beside Generate all. Several runs stay
+    on the recipe page; one opens its own page. The run lists show each run's device and
+    reload themselves while a run is unfinished.
+  - ZIP names carry the device profile as well as the target, so two radios' files differ.

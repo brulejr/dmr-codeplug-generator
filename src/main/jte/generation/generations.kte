@@ -20,9 +20,11 @@
   SOFTWARE.
 --%>
 @import io.brulejr.generation.GenerationRun
+@import io.brulejr.recipe.TargetChoice
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param runs: List<GenerationRun>
+@param targets: Map<String, TargetChoice>
 @param retentionDays: Long
 
 @template.layout(title = "Generations", active = "generations", page = page, content = @`
@@ -34,6 +36,6 @@
         </div>
     </div>
     <div class="card">
-        @template.generation.runList(page = page, runs = runs)
+        @template.generation.runList(page = page, runs = runs, targets = targets, refreshUrl = "/generations/list")
     </div>
 `)

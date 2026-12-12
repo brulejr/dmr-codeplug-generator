@@ -39,6 +39,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
@@ -50,10 +51,13 @@ class GenerationController(
     private val accountService: AccountService,
 ) {
 
-    /** 202 with the queued run; 409 with the reason when it cannot start. */
+    /**
+     * 202 with the queued runs, one per target of the recipe, or only [target]'s (ADR-0028);
+     * 409 with the reason when they cannot start.
+     */
     @PostMapping("/recipes/{id}/generations")
-    fun start(authentication: Authentication, @PathVariable id: Long): ResponseEntity<GenerationRun> =
-        ResponseEntity.status(HttpStatus.ACCEPTED).body(generationService.start(viewer(authentication), id))
+    fun start(authentication: Authentication, @PathVariable id: Long, @RequestParam(required = false) target: String?): ResponseEntity<List<GenerationRun>> =
+        ResponseEntity.status(HttpStatus.ACCEPTED).body(generationService.start(viewer(authentication), id, target))
 
     @GetMapping("/generations")
     fun runs(authentication: Authentication): List<GenerationRun> = generationService.runs(viewer(authentication))

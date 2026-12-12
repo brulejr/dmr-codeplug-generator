@@ -69,11 +69,11 @@ class GenerationDeleteIntegrationTest(
             with(login)
             with(csrf())
             contentType = MediaType.APPLICATION_JSON
-            content = """{"name": "Delete me ${UUID.randomUUID()}", "target": "target-qdmr/qdmr-generic", "includeSimplex": true}"""
+            content = """{"name": "Delete me ${UUID.randomUUID()}", "targets": ["target-qdmr/qdmr-generic"], "includeSimplex": true}"""
         }.andReturn().response.contentAsString
         val started = mockMvc.post("/api/recipes/${json.readTree(recipe)["id"].asLong()}/generations") { with(login); with(csrf()) }
             .andExpect { status { isAccepted() } }.andReturn().response.contentAsString
-        val id = json.readTree(started)["id"].asLong()
+        val id = json.readTree(started)[0]["id"].asLong()
         repeat(100) {
             val status = json.readTree(mockMvc.get("/api/generations/$id") { with(login) }.andReturn().response.contentAsString)["status"].asString()
             if (status !in setOf("QUEUED", "RUNNING")) return id

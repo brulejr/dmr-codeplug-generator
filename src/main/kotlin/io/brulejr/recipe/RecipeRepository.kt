@@ -31,11 +31,11 @@ import java.time.Instant
 class RecipeRepository(private val jdbc: JdbcClient, private val json: JsonMapper) {
 
     fun recipes(ownerId: Long): List<Recipe> =
-        jdbc.sql("SELECT * FROM recipe WHERE owner_id = :owner ORDER BY lower(name), id")
+        jdbc.sql("$SELECT WHERE r.owner_id = :owner ORDER BY lower(r.name), r.id")
             .param("owner", ownerId).query { rs, _ -> recipe(rs) }.list()
 
     fun recipe(ownerId: Long, id: Long): Recipe? =
-        jdbc.sql("SELECT * FROM recipe WHERE owner_id = :owner AND id = :id")
+        jdbc.sql("$SELECT WHERE r.owner_id = :owner AND r.id = :id")
             .param("owner", ownerId).param("id", id).query { rs, _ -> recipe(rs) }.optional().orElse(null)
 
     fun nameTaken(ownerId: Long, name: String, exceptId: Long?): Boolean =
@@ -48,26 +48,44 @@ class RecipeRepository(private val jdbc: JdbcClient, private val json: JsonMappe
 
     fun count(): Long = jdbc.sql("SELECT count(*) FROM recipe").query(Long::class.java).single()
 
-    fun insert(ownerId: Long, name: String, targetPluginId: String, deviceProfileId: String, spec: RecipeSpec, now: Instant): Long =
-        jdbc.sql(
+    /** Expects the caller's transaction, as it writes the recipe and its targets. */
+    fun insert(ownerId: Long, name: String, targets: List<RecipeTarget>, spec: RecipeSpec, now: Instant): Long {
+        val id = jdbc.sql(
             """
-            INSERT INTO recipe (owner_id, name, target_plugin_id, device_profile_id, spec, spec_version, created_at, updated_at)
-            VALUES (:owner, :name, :target, :profile, CAST(:spec AS jsonb), :version, :now, :now) RETURNING id
+            INSERT INTO recipe (owner_id, name, spec, spec_version, created_at, updated_at)
+            VALUES (:owner, :name, CAST(:spec AS jsonb), :version, :now, :now) RETURNING id
             """,
-        ).param("owner", ownerId).param("name", name).param("target", targetPluginId).param("profile", deviceProfileId)
+        ).param("owner", ownerId).param("name", name)
             .param("spec", json.writeValueAsString(spec)).param("version", RecipeSpec.VERSION).param("now", Timestamp.from(now))
             .query(Long::class.java).single()
+        saveTargets(id, targets)
+        return id
+    }
 
-    fun update(id: Long, name: String, targetPluginId: String, deviceProfileId: String, spec: RecipeSpec, now: Instant) {
+    /** Expects the caller's transaction, as it writes the recipe and its targets. */
+    fun update(id: Long, name: String, targets: List<RecipeTarget>, spec: RecipeSpec, now: Instant) {
         jdbc.sql(
             """
-            UPDATE recipe SET name = :name, target_plugin_id = :target, device_profile_id = :profile,
-                   spec = CAST(:spec AS jsonb), spec_version = :version, updated_at = :now
+            UPDATE recipe SET name = :name, spec = CAST(:spec AS jsonb), spec_version = :version, updated_at = :now
             WHERE id = :id
             """,
-        ).param("id", id).param("name", name).param("target", targetPluginId).param("profile", deviceProfileId)
+        ).param("id", id).param("name", name)
             .param("spec", json.writeValueAsString(spec)).param("version", RecipeSpec.VERSION).param("now", Timestamp.from(now))
             .update()
+        saveTargets(id, targets)
+    }
+
+    private fun saveTargets(recipeId: Long, targets: List<RecipeTarget>) {
+        jdbc.sql("DELETE FROM recipe_target WHERE recipe_id = :id").param("id", recipeId).update()
+        targets.forEachIndexed { position, target ->
+            jdbc.sql(
+                """
+                INSERT INTO recipe_target (recipe_id, position, target_plugin_id, device_profile_id)
+                VALUES (:id, :position, :plugin, :profile)
+                """,
+            ).param("id", recipeId).param("position", position).param("plugin", target.targetPluginId)
+                .param("profile", target.deviceProfileId).update()
+        }
     }
 
     fun delete(id: Long) {
@@ -84,11 +102,18 @@ class RecipeRepository(private val jdbc: JdbcClient, private val json: JsonMappe
         id = rs.getLong("id"),
         ownerId = rs.getLong("owner_id"),
         name = rs.getString("name"),
-        targetPluginId = rs.getString("target_plugin_id"),
-        deviceProfileId = rs.getString("device_profile_id"),
+        targets = json.readTree(rs.getString("targets")).toList().map { RecipeTarget(it[0].asString(), it[1].asString()) },
         spec = spec(rs.getString("spec"), rs.getInt("spec_version")),
         specVersion = rs.getInt("spec_version"),
         createdAt = rs.getTimestamp("created_at").toInstant(),
         updatedAt = rs.getTimestamp("updated_at").toInstant(),
     )
+
+    private companion object {
+        /** A recipe with its targets in order, as a JSON array of `[plugin, profile]` pairs. */
+        const val SELECT = """
+            SELECT r.*, (SELECT coalesce(json_agg(json_build_array(t.target_plugin_id, t.device_profile_id) ORDER BY t.position), '[]')
+                         FROM recipe_target t WHERE t.recipe_id = r.id) AS targets
+            FROM recipe r"""
+    }
 }

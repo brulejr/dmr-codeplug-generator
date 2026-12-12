@@ -28,7 +28,7 @@ import io.brulejr.pluginapi.place.Places
  * A recipe as the form and the REST API send it. Checkboxes absent from a post are false, so
  * [NEW] holds the defaults a new recipe's form starts with.
  *
- * @property target the target plugin and device profile, `target-qdmr/qdmr-generic`
+ * @property targets the targets in order, each a target plugin and device profile, `target-qdmr/dm32uv`
  * @property regions regions separated by commas
  * @property contactCountries the contacts' countries, separated by commas, as the contact source spells them
  * @property contactRegions the contacts' regions, separated by commas
@@ -36,7 +36,7 @@ import io.brulejr.pluginapi.place.Places
  */
 data class RecipeForm(
     val name: String = "",
-    val target: String? = null,
+    val targets: List<String> = emptyList(),
     val sourceIds: List<Long> = emptyList(),
     val includeManual: Boolean = false,
     val country: String? = null,
@@ -60,7 +60,7 @@ data class RecipeForm(
 
         fun of(recipe: Recipe) = RecipeForm(
             name = recipe.name,
-            target = recipe.target,
+            targets = recipe.targets.map { it.value },
             sourceIds = recipe.spec.selection.sourceIds,
             includeManual = recipe.spec.selection.includeManual,
             country = recipe.spec.selection.country,

@@ -45,6 +45,8 @@ import io.brulejr.pluginapi.transform.TransformPlugin
 import io.brulejr.recipe.Recipe
 import io.brulejr.recipe.RecipeContacts
 import io.brulejr.recipe.RecipeService
+import io.brulejr.recipe.RecipeTarget
+import io.brulejr.recipe.TargetChoice
 import org.slf4j.LoggerFactory
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import java.nio.file.Files
@@ -78,30 +80,38 @@ class GenerationService(
     private val slots = Semaphore(datafill.maxConcurrent)
 
     /**
-     * Starts a generation of the viewer's recipe and returns its run, still queued.
+     * Starts one generation of the viewer's recipe per target, side by side (ADR-0028), or of
+     * [target] alone, and returns the runs, still queued, in the recipe's target order.
      *
-     * @throws GenerationRefusedException when the profile lacks a callsign or DMR ID, or the
-     *   recipe's target is not loaded
+     * @param target one of the recipe's targets, `plugin/profile`; null for all of them
+     * @throws GenerationRefusedException when the profile lacks a callsign or DMR ID, [target] is
+     *   not one of the recipe's, or a target to run is not loaded
      * @throws NoSuchElementException if the recipe is not the viewer's
      */
-    fun start(viewer: Account, recipeId: Long): GenerationRun {
+    fun start(viewer: Account, recipeId: Long, target: String? = null): List<GenerationRun> {
         val recipe = recipeService.recipe(viewer, recipeId)
         val callsign = viewer.callsign
         val dmrId = viewer.dmrId
         if (callsign.isNullOrBlank() || dmrId == null) {
             throw GenerationRefusedException("Set your callsign and DMR ID in your profile first: the codeplug needs them.", needsProfile = true)
         }
-        try {
-            recipeService.target(recipe)
-        } catch (e: IllegalStateException) {
-            throw GenerationRefusedException("This recipe cannot run: ${e.message}.")
+        val targets = if (target == null) recipe.targets else recipe.targets.filter { it.value == target }
+        if (targets.isEmpty()) throw GenerationRefusedException("The recipe has no target ${target ?: ""}.".replace(" .", "."))
+        targets.forEach {
+            try {
+                recipeService.resolve(it)
+            } catch (e: IllegalStateException) {
+                throw GenerationRefusedException("This recipe cannot run: ${e.message}. Remove that target or load its plugin.")
+            }
         }
-        val runId = repository.insert(recipe.id, viewer.id!!, recipe.name, recipe, Instant.now(clock))
-        progress.started(runId)
-        progress.publish(runId, ProgressEvent("queued", "Waiting for a free slot", 0))
         val settings = RadioSettings(callsign = callsign, dmrId = dmrId, introLines = listOf(callsign))
-        executor.submit { execute(runId, viewer, recipe, settings) }
-        return run(viewer, runId)
+        return targets.map { recipeTarget ->
+            val runId = repository.insert(recipe.id, viewer.id!!, recipe.name, recipeTarget, recipe, Instant.now(clock))
+            progress.started(runId)
+            progress.publish(runId, ProgressEvent("queued", "Waiting for a free slot", 0))
+            executor.submit { execute(runId, viewer, recipe, recipeTarget, settings) }
+            run(viewer, runId)
+        }
     }
 
     fun run(viewer: Account, id: Long): GenerationRun = repository.run(viewer.id!!, id) ?: throw NoSuchElementException("no generation $id")
@@ -155,7 +165,10 @@ class GenerationService(
 
     fun datafill(): GenerationDatafill = datafill
 
-    private fun execute(runId: Long, viewer: Account, recipe: Recipe, settings: RadioSettings) {
+    /** The loaded targets by `plugin/profile`, for showing each run's radio. */
+    fun targets(): Map<String, TargetChoice> = recipeService.targets().associateBy { it.value }
+
+    private fun execute(runId: Long, viewer: Account, recipe: Recipe, recipeTarget: RecipeTarget, settings: RadioSettings) {
         try {
             slots.acquire()
         } catch (e: InterruptedException) {
@@ -165,7 +178,7 @@ class GenerationService(
         }
         try {
             repository.markRunning(runId)
-            val path = generate(runId, viewer, recipe, settings)
+            val path = generate(runId, viewer, recipe, recipeTarget, settings)
             log.info("Generation {} of recipe {} wrote {}", runId, recipe.id, path.fileName)
         } catch (e: Exception) {
             log.warn("Generation {} of recipe {} failed", runId, recipe.id, e)
@@ -177,10 +190,10 @@ class GenerationService(
         }
     }
 
-    private fun generate(runId: Long, viewer: Account, recipe: Recipe, settings: RadioSettings): Path {
+    private fun generate(runId: Long, viewer: Account, recipe: Recipe, recipeTarget: RecipeTarget, settings: RadioSettings): Path {
         val startedAt = Instant.now(clock)
         val entries = mutableListOf<ReportEntry>()
-        val (target, profile) = recipeService.target(recipe)
+        val (target, profile) = recipeService.resolve(recipeTarget)
 
         progress.publish(runId, ProgressEvent("select", "Selecting from your pool", 10))
         val selection = recipeService.select(viewer, recipe)
@@ -237,7 +250,7 @@ class GenerationService(
             counts = counts,
             entries = entries.toList(),
         )
-        val zipName = "${StableIds.slug(recipe.name)}-${target.descriptor.id}-${STAMP.format(finishedAt)}.zip"
+        val zipName = "${StableIds.slug(recipe.name)}-${target.descriptor.id}-${StableIds.slug(profile.id)}-${STAMP.format(finishedAt)}.zip"
         val zip = packager.pack(runDir, zipName, files, report)
         deleteTree(staging)
         repository.succeed(runId, zip.toString(), counts, finishedAt)

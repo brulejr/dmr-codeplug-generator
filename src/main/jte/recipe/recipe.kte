@@ -28,20 +28,20 @@
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param recipe: Recipe
-@param targetLabel: String
 @param preview: RecipePreview
 @param form: RecipeForm
 @param errors: Map<String, String>
 @param targets: List<TargetChoice>
 @param sources: List<SourceListing>
 @param profileReady: Boolean
+@param targetsAction: String
 
 @template.layout(title = recipe.name, active = "recipes", page = page, content = @`
     <div class="page-header">
         <div>
             <div class="small mb-1"><a href="/recipes" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Recipes</a></div>
             <h1>${recipe.name}</h1>
-            <p class="lead-text">${targetLabel}.</p>
+            <p class="lead-text">${preview.targets.joinToString(", ") { it.label }}.</p>
         </div>
         <div class="actions">
             <form method="post" action="/recipes/${recipe.id}/delete" hx-post="/recipes/${recipe.id}/delete"
@@ -63,8 +63,7 @@
                         <p class="small mb-2"><i class="bi bi-person-lines-fill me-1"></i>Contacts from
                             ${if (contacts.countries.isEmpty()) "every country" else contacts.countries.joinToString(", ")}@if(contacts.regions.isNotEmpty())
                             (${contacts.regions.joinToString(", ") { Places.shortRegion(it)!! }})@endif,
-                            @if(contacts.cap != null)up to ${"%,d".format(contacts.cap)}@if(contacts.cappedByDevice), the radio's limit@endif@else
-                            no limit@endif.
+                            each radio's share shown below.
                             !{val downloadedAt = contacts.cache?.downloadedAt}
                             @if(contacts.cache == null)
                                 <span class="text-danger">The contact source is not loaded.</span>
@@ -88,12 +87,36 @@
                             @template.generation.refused(message = "Set your callsign and DMR ID in your profile first: the codeplug needs them.", needsProfile = true)
                         @endif
                     </div>
+                    <ul class="list-group mb-3" id="recipe-target-runs">
+                        @for(target in preview.targets)
+                            <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                                <span class="flex-grow-1">
+                                    <span class="fw-semibold">${target.label}</span>
+                                    @if(!target.loaded)<span class="badge text-bg-danger ms-1">not loaded</span>@endif
+                                    @if(target.contactCap != null)
+                                        <span class="small text-body-secondary d-block">Up to ${"%,d".format(target.contactCap)} contacts@if(target.contactsCappedByDevice), the radio's limit@endif</span>
+                                    @elseif(preview.contacts != null)
+                                        <span class="small text-body-secondary d-block">Every matching contact</span>
+                                    @endif
+                                </span>
+                                @if(preview.targets.size > 1)
+                                    <form method="post" action="/recipes/${recipe.id}/generations" hx-post="/recipes/${recipe.id}/generations"
+                                          hx-target="#generate-message">
+                                        <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                                        <input type="hidden" name="target" value="${target.value}">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary" title="Generate for ${target.label} only"
+                                                disabled="${!target.loaded}"><i class="bi bi-play-fill me-1"></i>This one</button>
+                                    </form>
+                                @endif
+                            </li>
+                        @endfor
+                    </ul>
                     <form method="post" action="/recipes/${recipe.id}/generations" hx-post="/recipes/${recipe.id}/generations"
                           hx-target="#generate-message">
                         <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
                         <button type="submit" class="btn btn-primary">
                             <span class="htmx-indicator spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
-                            <i class="bi bi-play-fill me-1"></i>Generate</button>
+                            <i class="bi bi-play-fill me-1"></i>@if(preview.targets.size > 1)Generate all ${preview.targets.size}@else Generate@endif</button>
                     </form>
                 </div>
             </div>
@@ -108,8 +131,8 @@
             <div class="card">
                 <div class="card-header"><i class="bi bi-sliders"></i>Recipe</div>
                 <div class="card-body">
-                    @template.recipe.recipeForm(page = page, action = "/recipes/${recipe.id}", submitLabel = "Save", form = form,
-                        errors = errors, targets = targets, sources = sources)
+                    @template.recipe.recipeForm(page = page, action = "/recipes/${recipe.id}", targetsAction = targetsAction,
+                        submitLabel = "Save", form = form, errors = errors, targets = targets, sources = sources)
                 </div>
             </div>
         </div>
