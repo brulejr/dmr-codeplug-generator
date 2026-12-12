@@ -19,6 +19,7 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
+@import io.brulejr.ingest.ScheduleForm
 @import io.brulejr.ingest.Source
 @import io.brulejr.ingest.SourceRun
 @import io.brulejr.pluginapi.parameter.ParameterSpec
@@ -35,6 +36,10 @@
 @param uploadLabel: String
 @param uploadAccept: String
 @param uploadHelp: String
+@param feed: Boolean = false
+@param scheduleForm: ScheduleForm
+@param scheduleErrors: Map<String, String>
+@param scheduleZone: String
 
 @template.layout(title = source.name, active = "sources", page = page, content = @`
     <div class="page-header">
@@ -45,6 +50,13 @@
         </div>
         @if(canChange)
             <div class="actions">
+                @if(feed)
+                    <form method="post" action="/sources/${source.id}/runs" hx-post="/sources/${source.id}/runs"
+                          hx-target="#runs" hx-swap="outerHTML">
+                        <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-play-fill me-1"></i>Run now</button>
+                    </form>
+                @endif
                 <form method="post" action="/sources/${source.id}/delete" hx-post="/sources/${source.id}/delete"
                       hx-confirm="Delete ${source.name}, its runs, and everything only it reports?" data-confirm-label="Delete">
                     <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
@@ -55,11 +67,15 @@
     </div>
     <div class="row g-4">
         <div class="col-xl-5">
+            @if(feed)
+                @template.ingest.schedule(page = page, source = source, canChange = canChange, scheduleForm = scheduleForm,
+                    scheduleErrors = scheduleErrors, scheduleZone = scheduleZone)
+            @endif
             @if(settingSpecs.isNotEmpty())
                 @template.ingest.settings(page = page, source = source, canChange = canChange, settingSpecs = settingSpecs,
                     settingValues = source.params, settingErrors = settingErrors)
             @endif
-            @if(canChange)
+            @if(canChange && !feed)
                 <div class="card">
                     <div class="card-header"><i class="bi bi-upload"></i>Upload</div>
                     <div class="card-body">
@@ -94,7 +110,7 @@
         <div class="col-xl-7">
             <div class="card">
                 <div class="card-header"><i class="bi bi-clock-history"></i>Runs</div>
-                @template.ingest.runs(runs = runs, error = error)
+                @template.ingest.runs(source = source, runs = runs, error = error, feed = feed)
             </div>
         </div>
     </div>

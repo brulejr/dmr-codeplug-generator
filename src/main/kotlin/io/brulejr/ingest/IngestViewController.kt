@@ -84,7 +84,69 @@ class IngestViewController(
         model.addAttribute("paramSpecs", ingestService.settingSpecs(pluginId))
         model.addAttribute("paramValues", emptyMap<String, String>())
         model.addAttribute("errors", emptyMap<String, String>())
+        model.addAttribute("feed", ingestService.isFeed(pluginId))
+        model.addAttribute("schedule", ingestService.datafill().defaultSchedule)
+        model.addAttribute("scheduleZone", ingestService.datafill().scheduleZone.id)
         return "ingest/sourceParams"
+    }
+
+    /** The run history alone, which the page polls while a run is going. */
+    @GetMapping("/sources/{id}/runs")
+    fun runs(authentication: Authentication, @PathVariable id: Long, model: Model): String {
+        val viewer = viewer(authentication)
+        val source = ingestService.source(viewer, id)
+        model.addAttribute("source", source)
+        model.addAttribute("runs", ingestService.runs(viewer, id))
+        model.addAttribute("feed", ingestService.isFeed(source.pluginId))
+        model.addAttribute("error", null)
+        return "ingest/runs"
+    }
+
+    /** "Run now": starts a feed run and returns the run history, which then follows it. */
+    @PostMapping("/sources/{id}/runs")
+    fun runNow(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String {
+        val viewer = viewer(authentication)
+        val error = try {
+            ingestService.runNow(viewer, id)
+            null
+        } catch (e: RunInProgressException) {
+            e.message
+        } catch (e: IllegalArgumentException) {
+            e.message
+        }
+        if (htmx == null && error == null) return redirect(null, response, "/sources/$id")
+        sourceModel(authentication, csrf, id, model, error)
+        model.addAttribute("announce", htmx != null)
+        model.addAttribute("started", error == null)
+        return if (htmx == null) "ingest/source" else "ingest/runs"
+    }
+
+    @PostMapping("/sources/{id}/schedule")
+    fun saveSchedule(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestParam(required = false) schedule: String?,
+        @RequestParam(required = false) enabled: Boolean?,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String {
+        val form = ScheduleForm(schedule, enabled == true)
+        val errors = ingestService.updateSchedule(viewer(authentication), id, form)
+        if (htmx == null && errors.isEmpty()) return redirect(null, response, "/sources/$id")
+        sourceModel(authentication, csrf, id, model, null)
+        if (errors.isNotEmpty()) model.addAttribute("scheduleForm", form)
+        model.addAttribute("scheduleErrors", errors)
+        model.addAttribute("scheduleSaved", errors.isEmpty())
+        return if (htmx == null) "ingest/source" else "ingest/schedule"
     }
 
     @PostMapping("/sources/{id}/params")
@@ -131,6 +193,8 @@ class IngestViewController(
             }
         } catch (e: IllegalArgumentException) {
             e.message
+        } catch (e: RunInProgressException) {
+            e.message
         }
         if (htmx == null && error == null) return redirect(null, response, "/sources/$id")
         sourceModel(authentication, csrf, id, model, error)
@@ -153,9 +217,13 @@ class IngestViewController(
     @ExceptionHandler(NoSuchElementException::class)
     fun notFound(): Nothing = throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
+    /** Deleting a source while it runs: the toast says to wait. */
+    @ExceptionHandler(RunInProgressException::class)
+    fun conflict(e: RunInProgressException): Nothing = throw ResponseStatusException(HttpStatus.CONFLICT, e.message)
+
     private fun sourcesModel(authentication: Authentication, csrf: CsrfToken, model: Model, form: SourceForm, errors: Map<String, String>) {
         val viewer = viewer(authentication)
-        val plugins = ingestService.uploadPlugins()
+        val plugins = ingestService.creatablePlugins(viewer)
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("sources", ingestService.sources(viewer))
         model.addAttribute("plugins", plugins)
@@ -163,6 +231,9 @@ class IngestViewController(
         model.addAttribute("form", chosen)
         model.addAttribute("errors", errors)
         model.addAttribute("paramSpecs", ingestService.settingSpecs(chosen.pluginId))
+        model.addAttribute("feed", ingestService.isFeed(chosen.pluginId))
+        model.addAttribute("schedule", chosen.schedule ?: ingestService.datafill().defaultSchedule)
+        model.addAttribute("scheduleZone", ingestService.datafill().scheduleZone.id)
     }
 
     private fun sourceModel(
@@ -189,6 +260,10 @@ class IngestViewController(
         model.addAttribute("runs", ingestService.runs(viewer, id))
         model.addAttribute("maxUploadMb", ingestService.datafill().maxUploadSize.toMegabytes())
         model.addAttribute("error", error)
+        model.addAttribute("feed", ingestService.isFeed(source.pluginId))
+        model.addAttribute("scheduleForm", ScheduleForm(source.schedule, source.enabled))
+        model.addAttribute("scheduleErrors", emptyMap<String, String>())
+        model.addAttribute("scheduleZone", ingestService.datafill().scheduleZone.id)
     }
 
     /** htmx follows `HX-Redirect`; a plain form post gets an ordinary redirect. */

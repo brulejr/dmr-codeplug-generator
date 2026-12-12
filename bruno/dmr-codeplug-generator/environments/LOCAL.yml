@@ -6,6 +6,10 @@ variables:
     value: operator
   - name: operator_password
     value: '{{process.env.LOCAL_OPERATOR_PASSWORD}}'
+  - name: admin_username
+    value: admin
+  - name: admin_password
+    value: '{{process.env.LOCAL_ADMIN_PASSWORD}}'
   - name: source_id
     value: '1'
   - name: repeater_id

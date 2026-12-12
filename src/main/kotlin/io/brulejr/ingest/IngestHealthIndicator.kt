@@ -38,8 +38,11 @@ class IngestHealthIndicator(private val ingestService: IngestService) : HealthIn
             false
         }
         val builder = if (writable) Health.up() else Health.down().withDetail("uploadDir", "not writable")
+        // A failing feed keeps its last good data in the pool, so it is reported, not DOWN (ADR-0026).
         return builder
             .withDetail("sources", ingestService.countSources())
+            .withDetail("scheduledFeeds", ingestService.scheduledFeeds())
+            .withDetail("failedFeeds", ingestService.failedFeeds())
             .withDetail("runsLastDay", ingestService.recentRunCounts())
             .build()
     }

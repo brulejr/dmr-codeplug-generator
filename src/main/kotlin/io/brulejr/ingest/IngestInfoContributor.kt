@@ -34,6 +34,9 @@ class IngestInfoContributor(private val ingestService: IngestService) : InfoCont
                 "maxUploadSize" to ingestService.datafill().maxUploadSize.toString(),
                 "sources" to ingestService.countSources(),
                 "uploadPlugins" to ingestService.uploadPlugins().map { it.id },
+                "feedPlugins" to ingestService.feedPlugins().map { it.id },
+                "defaultSchedule" to ingestService.datafill().defaultSchedule,
+                "scheduleZone" to ingestService.datafill().scheduleZone.id,
             ),
         )
     }

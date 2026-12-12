@@ -20,26 +20,48 @@
   SOFTWARE.
 --%>
 @import io.brulejr.ingest.RunStatus
+@import io.brulejr.ingest.RunTrigger
+@import io.brulejr.ingest.Source
 @import io.brulejr.ingest.SourceRun
+@param source: Source
 @param runs: List<SourceRun>
 @param error: String?
+@param feed: Boolean = false
 @param announce: Boolean = false
+@param started: Boolean = false
 
-<div id="runs">
+<%-- A source's run history. While a run is going it asks for itself again every two seconds. --%>
+!{val polling = runs.any { it.status == RunStatus.RUNNING }}
+!{val pollUrl: String? = if (polling) "/sources/${source.id}/runs" else null}
+!{val pollTrigger: String? = if (polling) "every 2s" else null}
+<div id="runs" hx-get="${pollUrl}" hx-trigger="${pollTrigger}" hx-swap="outerHTML">
     @if(error != null && !announce)
         <div class="alert alert-danger m-3 mb-0"><i class="bi bi-exclamation-circle me-1"></i>${error}</div>
     @endif
     @if(runs.isEmpty())
-        @template.ui.empty(icon = "bi-clock-history", heading = "No runs yet", text = "Each upload is a run, with what it imported and any warnings.")
+        @template.ui.empty(icon = "bi-clock-history", heading = "No runs yet",
+            text = if (feed) "Each scheduled or manual fetch is a run, with what it brought in and any warnings."
+                   else "Each upload is a run, with what it imported and any warnings.")
     @else
         <div class="table-responsive">
             <table class="table">
-                <thead><tr><th>Started</th><th>File</th><th>Result</th></tr></thead>
+                <thead><tr><th>Started</th><th>Run</th><th>Result</th></tr></thead>
                 <tbody>
                 @for(run in runs)
                     <tr>
                         <td class="small text-nowrap">@template.ui.time(instant = run.startedAt)</td>
-                        <td class="text-break">${run.uploadName ?: run.trigger.name.lowercase()}</td>
+                        <td class="text-break">
+                            @if(run.trigger == RunTrigger.UPLOAD)
+                                ${run.uploadName ?: "upload"}
+                            @elseif(run.trigger == RunTrigger.SCHEDULE)
+                                <i class="bi bi-alarm me-1 text-body-secondary"></i>Scheduled
+                            @else
+                                <i class="bi bi-play-circle me-1 text-body-secondary"></i>Run now
+                            @endif
+                            @if(run.trigger != RunTrigger.SCHEDULE && run.startedByName != null)
+                                <div class="small text-body-secondary">by ${run.startedByName}</div>
+                            @endif
+                        </td>
                         <td>
                             @template.ui.runStatus(status = run.status)
                             @if(run.error != null)<div class="small text-danger mt-1">${run.error}</div>@endif
@@ -72,6 +94,8 @@
     !{val latest = runs.firstOrNull()}
     @if(error != null)
         @template.ui.toast(message = error, level = "warning")
+    @elseif(started)
+        @template.ui.toast(message = "Run started; its result appears here when it finishes")
     @elseif(latest != null && latest.status == RunStatus.SUCCEEDED)
         @template.ui.toast(message = "Imported ${latest.counts["repeaters"] ?: 0} repeaters and ${latest.counts["simplex"] ?: 0} simplex channels")
     @elseif(latest != null && latest.status == RunStatus.FAILED)

@@ -80,6 +80,7 @@
                         <li class="list-group-item">
                             <span class="min-w-0 flex-grow-1">
                                 <a href="/sources/${listing.source.id}" class="fw-medium text-decoration-none">${listing.source.name}</a>
+                                @if(listing.source.shared)<span class="badge text-bg-info ms-1">shared</span>@endif
                                 <span class="small text-body-secondary d-block text-truncate">${listing.pluginName}</span>
                             </span>
                             @if(lastRun == null)

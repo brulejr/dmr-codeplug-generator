@@ -69,6 +69,11 @@ dmr:
     # Uploaded files, kept with their runs; the uploads volume in containers.
     upload-dir: data/uploads
     max-upload-size: 5MB
+    # Feeds (ADR-0026): the schedule a new feed source gets, in this zone, and the shortest
+    # gap a schedule may leave between runs.
+    default-schedule: "0 0 6 * * *"
+    schedule-zone: UTC
+    min-schedule-interval: 1h
   catalog:
     # Feed records missing from this many successful runs in a row are retired; an upload
     # retires what it lacks at once.

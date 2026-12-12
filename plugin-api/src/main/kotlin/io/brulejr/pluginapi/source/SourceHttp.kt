@@ -25,9 +25,11 @@ package io.brulejr.pluginapi.source
 import java.net.URI
 
 /**
- * The only way a source plugin reaches the network (ADR-0014). The application's
- * implementation applies PLAN.md §7: its User-Agent, back-off on 429 with `Retry-After`, no
- * retry on authentication errors, and no following redirects on authenticated calls.
+ * The only way a source plugin reaches the network (ADR-0014, ADR-0026). The application's
+ * implementation sends PLAN.md §7's User-Agent, applies connect and read timeouts, and does
+ * not retry within a run. It returns only successful (2xx) responses: anything else, and a
+ * service that cannot be reached, throws [SourceHttpException], which fails the run.
+ * Redirects are followed, except on requests that carry an `Authorization` header.
  */
 fun interface SourceHttp {
     fun get(uri: URI, headers: Map<String, String>): SourceResponse

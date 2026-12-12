@@ -85,3 +85,27 @@ Research (2026-12-11, read-only requests with a generic User-Agent):
   widens it when needed (owner chose countries).
 - **Operators create shared sources:** against §3's roles.
 - **Quartz or ShedLock:** unnecessary for one instance (§10).
+
+## Amendments
+
+- 2026-12-12, step 3b (implementation; no decision changes):
+  - **Which sources are feeds:** a stored (`PERSIST`) source plugin without an upload
+    parameter. Feed kinds are offered to admins only and always create a shared source,
+    so the form has no separate "Shared" box: choosing a feed kind is that choice. Upload
+    kinds always create private sources.
+  - **`SourceHttp`** returns only 2xx answers. Any other status, a timeout, or a service
+    that cannot be reached throws `SourceHttpException` (in `plugin-api`), and the run fails
+    with its message, for example "… is limiting requests (HTTP 429; retry after 120)".
+    Redirects are followed, except on requests that carry an `Authorization` header.
+    Timeouts: `dmr.ingest.connect-timeout` (10 s) and `read-timeout` (2 min).
+  - **Schedules** are checked when saved: a Spring cron expression (six fields) whose next
+    50 runs are at least `dmr.ingest.min-schedule-interval` apart (1 hour), so a typo such as
+    `* * * * * *` cannot hammer a public service. `enabled` is shown as "Run on this
+    schedule": off stops scheduled runs, and "Run now" still works.
+  - **Runs** of feeds work in the background on a two-thread scheduler; the run history
+    polls every two seconds while one is going. "One run per source at a time" also covers
+    uploads, and deleting a source while it runs is refused (HTTP 409).
+  - **Health** details add `scheduledFeeds` and `failedFeeds` (the shared sources whose
+    latest scheduled run failed); the status stays `UP`.
+  - **Bruno** gains Run Source Now and Update Source Schedule, which log in as the local
+    `admin`; `bootstrap.sh` now copies `LOCAL_ADMIN_PASSWORD` into the collection's `.env`.

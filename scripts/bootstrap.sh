@@ -68,15 +68,18 @@ ensure_env LOCAL_OPERATOR_PASSWORD "$(password)"
 ensure_env LOCAL_ADMIN_PASSWORD "$(password)"
 
 echo "Bruno:"
-# The collection reads the operator's password from its own .env (gitignored there).
+# The collection reads the local users' passwords from its own .env (gitignored there):
+# the operator's for most requests, the admin's for shared feeds.
 bruno_env=bruno/dmr-codeplug-generator/.env
-if [ -f "$bruno_env" ] && grep -q "^LOCAL_OPERATOR_PASSWORD=" "$bruno_env"; then
-  echo "  $bruno_env already set, left alone"
-else
-  grep "^LOCAL_OPERATOR_PASSWORD=" .env >> "$bruno_env"
-  chmod 600 "$bruno_env"
-  echo "  $bruno_env written"
-fi
+for key in LOCAL_OPERATOR_PASSWORD LOCAL_ADMIN_PASSWORD; do
+  if [ -f "$bruno_env" ] && grep -q "^$key=" "$bruno_env"; then
+    echo "  $key already in $bruno_env, left alone"
+  else
+    grep "^$key=" .env >> "$bruno_env"
+    chmod 600 "$bruno_env"
+    echo "  $key written to $bruno_env"
+  fi
+done
 
 echo
 echo "Settings are in .env, which is gitignored. Keep it out of version control."

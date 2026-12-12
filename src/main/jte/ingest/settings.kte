@@ -40,7 +40,7 @@
                 <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
                 @template.plugin.parameterFields(specs = settingSpecs, values = settingValues, errors = settingErrors)
                 <button type="submit" class="btn btn-outline-primary"><i class="bi bi-check-lg me-1"></i>Save settings</button>
-                <div class="form-text">The next upload uses them.</div>
+                <div class="form-text">The next run uses them.</div>
             </form>
         @else
             <dl class="props">
