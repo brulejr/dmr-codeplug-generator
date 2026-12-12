@@ -22,6 +22,7 @@
 
 package io.brulejr.catalog
 
+import io.brulejr.pluginapi.place.Places
 import io.brulejr.pluginapi.radio.Tone
 import io.brulejr.pluginapi.source.RepeaterStatus
 import java.math.BigDecimal
@@ -111,8 +112,8 @@ fun normalizeField(field: String, raw: String?): String? {
         "lat" -> coordinate(text, 90.0)
         "lon" -> coordinate(text, 180.0)
         "city", "region" -> atMost(200)
-        "country" -> text.uppercase().also { require(COUNTRY.matches(it)) { "must be a two-letter code, such as US" } }
-        "network" -> atMost(100)
+        "country" -> Places.country(text)!!.also { require(COUNTRY.matches(it)) { "must be a country code or name, such as US or United States" } }
+        "network" -> Places.network(atMost(100))
         "status" -> text.uppercase().replace(' ', '_').also { s ->
             require(RepeaterStatus.entries.any { it.name == s }) { "must be on air, off air, testing or unknown" }
         }

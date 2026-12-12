@@ -55,3 +55,20 @@ for M3, when the feeds arrive.
 - **A geodata library or service:** heavier than two fixed lists for the places in use;
   `plugin-api` must stay dependency-free.
 - **Full names as the stored form:** longer, and not what §4.1 promises.
+
+## Amendments
+
+- 2026-12-11, step 3a:
+  - The normalizer is `pluginapi.place.Places`; the core applies it to each batch before
+    merging (`BatchNormalizer`). A talkgroup's network that normalizes to none keeps its
+    own text, since a talkgroup always has a network.
+  - A recipe's country, and each contact country, must normalize to an ISO code; other
+    text is refused with a message. Contact regions take the single contact country when
+    there is one, else US then Canada.
+  - An edited region takes the country edited with it, else the repeater's.
+  - The migration is `V7__Normalize_places` (Kotlin). Where two talkgroups become one,
+    the one already spelled right is kept and takes the other's name (if it has none) and
+    plans.
+  - The RadioID contact plugin compares normalized places but writes RadioID's own
+    spelling (`Vermont`) to the call-sign database, so the radio shows full names.
+

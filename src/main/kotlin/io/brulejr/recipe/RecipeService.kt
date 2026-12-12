@@ -29,6 +29,7 @@ import io.brulejr.contacts.ContactsService
 import io.brulejr.ingest.IngestService
 import io.brulejr.ingest.SourceListing
 import io.brulejr.plugin.PluginService
+import io.brulejr.pluginapi.place.Places
 import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.pluginapi.target.TargetPlugin
 import java.time.Clock
@@ -131,10 +132,10 @@ class RecipeService(
         if (form.target == null || targets().none { it.value == form.target }) put("target", "Choose a target.")
         val visible = sources(viewer).map { it.source.id }.toSet()
         if (!visible.containsAll(form.sourceIds)) put("sourceIds", "Choose only sources you can see.")
-        if ((form.country?.trim()?.length ?: 0) > MAX_PLACE) put("country", "Use at most $MAX_PLACE characters.")
+        if (!form.country.isNullOrBlank() && !Places.isCountryCode(form.country)) put("country", "Give a country code or name, such as US or United States.")
         if (form.regionList().any { it.length > MAX_PLACE }) put("regions", "Each region can have at most $MAX_PLACE characters.")
         if (form.contactsEnabled && pluginService.contactSources().isEmpty()) put("contactsEnabled", "No contact source is loaded.")
-        if (form.contactCountryList().any { it.length > MAX_PLACE }) put("contactCountries", "Each country can have at most $MAX_PLACE characters.")
+        form.contactCountryList().firstOrNull { !Places.isCountryCode(it) }?.let { put("contactCountries", "$it is not a country RadioID knows; give a code or name, such as US or United States.") }
         if (form.contactRegionList().any { it.length > MAX_PLACE }) put("contactRegions", "Each region can have at most $MAX_PLACE characters.")
         if (!form.contactLimit.isNullOrBlank() && contactLimit(form) == null) {
             put("contactLimit", "Give a whole number from 1 to ${"%,d".format(MAX_CONTACT_LIMIT)}, or leave it empty.")
@@ -146,8 +147,8 @@ class RecipeService(
         selection = RecipeSelection(
             sourceIds = form.sourceIds.distinct().sorted(),
             includeManual = form.includeManual,
-            country = form.country?.trim()?.ifEmpty { null },
-            regions = form.regionList(),
+            country = Places.country(form.country),
+            regions = form.regionList().map { Places.region(it, form.country)!! }.distinct(),
             includeSimplex = form.includeSimplex,
         ),
         contacts = RecipeContacts(
@@ -155,8 +156,8 @@ class RecipeService(
             pluginId = previous?.contacts?.pluginId?.takeIf { id -> pluginService.contactSources().any { it.descriptor.id == id } }
                 ?: pluginService.contactSources().firstOrNull()?.descriptor?.id
                 ?: RecipeContacts.DEFAULT_PLUGIN,
-            countries = form.contactCountryList(),
-            regions = form.contactRegionList(),
+            countries = form.contactCountryList().map { Places.country(it)!! }.distinct(),
+            regions = form.contactRegionList().map { Places.region(it, form.contactCountryList().singleOrNull())!! }.distinct(),
             limit = contactLimit(form),
         ),
     )

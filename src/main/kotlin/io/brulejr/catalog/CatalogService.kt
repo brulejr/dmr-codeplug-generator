@@ -52,7 +52,8 @@ class CatalogService(
 ) {
 
     /** Merges one run's batch into the pool. */
-    fun merge(batch: SourceBatch, origin: BatchOrigin): MergeResult {
+    fun merge(raw: SourceBatch, origin: BatchOrigin): MergeResult {
+        val batch = BatchNormalizer.normalize(raw)
         val now = Instant.now(clock)
         repository.lockMerges()
         val warnings = mutableListOf<String>()

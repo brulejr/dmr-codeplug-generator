@@ -28,8 +28,8 @@ package io.brulejr.catalog
  *
  * @property sourceIds records any of these sources report; empty means every source
  * @property includeManual also the records the user added by hand
- * @property country only repeaters in this country (trimmed, case ignored); null means any
- * @property regions only repeaters in one of these regions (trimmed, case ignored); empty means any
+ * @property country only repeaters in this country, an ISO 3166-1 code (ADR-0027); null means any
+ * @property regions only repeaters in one of these regions, normalized (ADR-0027); empty means any
  * @property includeSimplex also simplex channels; they have no place, so the area does not apply
  */
 data class CandidateQuery(

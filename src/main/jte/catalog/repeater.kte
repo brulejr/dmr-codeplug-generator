@@ -19,6 +19,7 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
+@import io.brulejr.pluginapi.place.Places
 @import io.brulejr.catalog.EditRow
 @import io.brulejr.catalog.RepeaterDetail
 @import io.brulejr.web.PageContext
@@ -39,7 +40,7 @@
                 @elseif(repeater.owned)<span class="badge text-bg-light border align-middle fs-6">mine</span>@endif
                 @if(repeater.hidden)<span class="badge text-bg-secondary align-middle fs-6">hidden</span>@endif
             </h1>
-            <p class="lead-text">${listOfNotNull(f.city, f.region, f.country).joinToString(", ").ifEmpty { "No place given" }}${if (f.network != null) ", " + f.network else ""}</p>
+            <p class="lead-text">${listOfNotNull(f.city, Places.shortRegion(f.region), f.country).joinToString(", ").ifEmpty { "No place given" }}${if (f.network != null) ", " + f.network else ""}</p>
         </div>
         <div class="actions">
             @if(repeater.manual)

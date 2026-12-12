@@ -22,6 +22,8 @@
 
 package io.brulejr.recipe
 
+import io.brulejr.pluginapi.place.Places
+
 /**
  * A recipe as the form and the REST API send it. Checkboxes absent from a post are false, so
  * [NEW] holds the defaults a new recipe's form starts with.
@@ -62,11 +64,11 @@ data class RecipeForm(
             sourceIds = recipe.spec.selection.sourceIds,
             includeManual = recipe.spec.selection.includeManual,
             country = recipe.spec.selection.country,
-            regions = recipe.spec.selection.regions.joinToString(", "),
+            regions = recipe.spec.selection.regions.joinToString(", ") { Places.shortRegion(it)!! },
             includeSimplex = recipe.spec.selection.includeSimplex,
             contactsEnabled = recipe.spec.contacts.enabled,
             contactCountries = recipe.spec.contacts.countries.joinToString(", "),
-            contactRegions = recipe.spec.contacts.regions.joinToString(", "),
+            contactRegions = recipe.spec.contacts.regions.joinToString(", ") { Places.shortRegion(it)!! },
             contactLimit = recipe.spec.contacts.limit?.toString(),
         )
     }

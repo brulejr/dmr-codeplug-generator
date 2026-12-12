@@ -22,10 +22,11 @@
 
 package io.brulejr.catalog
 
+import io.brulejr.pluginapi.place.Places
 import io.brulejr.pluginapi.source.RepeaterStatus
-import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 import java.time.Instant
+import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * Pool editing (ADR-0022): each user's edits, hidden rows and talkgroup plans over the merged
@@ -49,7 +50,7 @@ class PoolEditService(
      */
     fun editRepeater(viewer: Long, id: Long, changes: Map<String, String?>): RepeaterDetail {
         val detail = repeater(viewer, id)
-        val normalized = normalize(changes, REPEATER_EDITABLE)
+        val normalized = withRegion(normalize(changes, REPEATER_EDITABLE)) { detail.fields.country }
         val result = detail.fields.withEdits(normalized)
         if ((result.lat == null) != (result.lon == null)) {
             throw PoolEditException(mapOf((if (result.lat == null) "lat" else "lon") to "is needed with the other coordinate"))
@@ -130,7 +131,7 @@ class PoolEditService(
             input["mode"]?.trim()?.uppercase().takeIf { it in setOf("DMR", "FM", "MIXED") }
                 ?: throw IllegalArgumentException("must be DMR, FM or MIXED")
         }
-        val values = REPEATER_EDITABLE.associateWith { field -> read(field) { normalizeField(field, input[field]) } }
+        val values = withRegion(REPEATER_EDITABLE.associateWith { field -> read(field) { normalizeField(field, input[field]) } }) { null }
         if (errors.isEmpty() && (values["lat"] == null) != (values["lon"] == null)) {
             errors[if (values["lat"] == null) "lat" else "lon"] = "is needed with the other coordinate"
         }
@@ -235,6 +236,13 @@ class PoolEditService(
         return normalized
     }
 
+    /** [values] with its region normalized for the country edited alongside it, else [country] (ADR-0027). */
+    private fun withRegion(values: Map<String, String?>, country: () -> String?): Map<String, String?> {
+        if (!values.containsKey("region")) return values
+        val region = Places.region(values["region"], if (values.containsKey("country")) values["country"] else country())
+        return values + ("region" to region)
+    }
+
     /** [current] edits with [changes] applied: a change back to the merged value drops that edit. */
     private fun layered(current: Map<String, String?>, changes: Map<String, String?>, merged: (String) -> String?): Map<String, String?> {
         val result = current.toMutableMap()
@@ -244,6 +252,8 @@ class PoolEditService(
 
     /** A talkgroup the user can see, or a new one of their own. */
     private fun talkgroupId(viewer: Long, entry: PlanInput): Long =
-        edits.visibleTalkgroup(viewer, entry.network, entry.number)
-            ?: repository.upsertTalkgroup(viewer, entry.network.trim(), entry.number, entry.name?.trim()?.ifEmpty { null }, null)
+        (Places.network(entry.network) ?: entry.network.trim()).let { network ->
+            edits.visibleTalkgroup(viewer, network, entry.number)
+                ?: repository.upsertTalkgroup(viewer, network, entry.number, entry.name?.trim()?.ifEmpty { null }, null)
+        }
 }

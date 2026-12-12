@@ -22,11 +22,17 @@
 
 package io.brulejr.catalog
 
+import io.brulejr.pluginapi.place.Places
+
 // Edit forms for the pool pages (ADR-0022): values as people type them, tones in hertz.
 
-/** A field's value as shown in a form: tones as `110.9` or `D023N`. */
+/** A field's value as shown in a form: tones as `110.9` or `D023N`, regions short (`VT`). */
 fun displayValue(field: String, stored: String?): String =
-    (if (field == "rxTone" || field == "txTone") toneLabel(stored) else stored) ?: ""
+    when (field) {
+        "rxTone", "txTone" -> toneLabel(stored)
+        "region" -> Places.shortRegion(stored)
+        else -> stored
+    } ?: ""
 
 /** The rows of a repeater's edit form; [submitted] and [shown] hold a form sent back with errors. */
 fun repeaterEditRows(

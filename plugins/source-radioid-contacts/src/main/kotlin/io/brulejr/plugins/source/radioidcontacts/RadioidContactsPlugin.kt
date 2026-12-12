@@ -25,6 +25,7 @@ package io.brulejr.plugins.source.radioidcontacts
 import io.brulejr.pluginapi.PluginDescriptor
 import io.brulejr.pluginapi.PluginKind
 import io.brulejr.pluginapi.ir.PrivateContact
+import io.brulejr.pluginapi.place.Places
 import io.brulejr.pluginapi.radio.DmrLimits
 import io.brulejr.pluginapi.source.ContactDownload
 import io.brulejr.pluginapi.source.ContactFilter
@@ -53,12 +54,17 @@ class RadioidContactsPlugin(datafill: RadioidContactsDatafill) : ContactSourcePl
         val parser = FORMAT.parse(input.bufferedReader(Charsets.UTF_8))
         val missing = COLUMNS.filterNot { it in parser.headerMap.keys }
         require(missing.isEmpty()) { "the contact file has no ${missing.joinToString(", ")} column; is it RadioID's user.csv?" }
-        val countries = filter.countries.map(::key).toSet()
-        val regions = filter.regions.map(::key).toSet()
+        // Both sides normalized (ADR-0027), so `US`, `VT` and `Vermont` match RadioID's spelling.
+        val countries = filter.countries.map { key(Places.country(it)) }.toSet()
+        val regions = filter.regions.map { key(Places.region(it)) }.toSet()
+        val countryKeys = HashMap<String?, String>()
+        val regionKeys = HashMap<Pair<String?, String?>, String>()
+        fun countryKey(c: PrivateContact) = countryKeys.getOrPut(c.country) { key(Places.country(c.country)) }
+        fun regionKey(c: PrivateContact) = regionKeys.getOrPut(c.region to c.country) { key(Places.region(c.region, c.country)) }
         val contacts = parser.asSequence()
             .mapNotNull { record -> contact(record, skipped) }
-            .filter { countries.isEmpty() || key(it.country) in countries }
-            .filter { regions.isEmpty() || key(it.region) in regions }
+            .filter { countries.isEmpty() || countryKey(it) in countries }
+            .filter { regions.isEmpty() || regionKey(it) in regions }
         return filter.limit?.let { contacts.take(it) } ?: contacts
     }
 

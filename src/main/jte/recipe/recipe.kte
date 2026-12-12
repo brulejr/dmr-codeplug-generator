@@ -19,6 +19,7 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
+@import io.brulejr.pluginapi.place.Places
 @import io.brulejr.ingest.SourceListing
 @import io.brulejr.recipe.Recipe
 @import io.brulejr.recipe.RecipeForm
@@ -61,7 +62,7 @@
                         !{val contacts = preview.contacts!!}
                         <p class="small mb-2"><i class="bi bi-person-lines-fill me-1"></i>Contacts from
                             ${if (contacts.countries.isEmpty()) "every country" else contacts.countries.joinToString(", ")}@if(contacts.regions.isNotEmpty())
-                            (${contacts.regions.joinToString(", ")})@endif,
+                            (${contacts.regions.joinToString(", ") { Places.shortRegion(it)!! }})@endif,
                             @if(contacts.cap != null)up to ${"%,d".format(contacts.cap)}@if(contacts.cappedByDevice), the radio's limit@endif@else
                             no limit@endif.
                             !{val downloadedAt = contacts.cache?.downloadedAt}
