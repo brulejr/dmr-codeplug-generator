@@ -109,7 +109,7 @@ class QdmrTargetPluginTest {
     @Test
     fun `the DM-32UV profile holds 50,000 contacts and names its radio in the README`() {
         QdmrTargetPlugin.DM32UV.limits.maxContacts shouldBe 50_000
-        plugin.deviceProfiles.map { it.id } shouldContainExactly listOf("qdmr-generic", "dm32uv", "d168uv")
+        plugin.deviceProfiles.map { it.id } shouldContainExactly listOf("qdmr-generic", "dm32uv", "d168uv", "radiofoundry")
         val files = linkedMapOf<String, ByteArrayOutputStream>()
 
         plugin.write(
@@ -135,6 +135,71 @@ class QdmrTargetPluginTest {
         powers.toSet() shouldBe setOf("Low", "High")
         entries.filter { it.code == "POWER_MAPPED" }.map { it.subject }.toSet() shouldBe setOf("min power", "mid power", "max power")
         files.getValue("README.txt").toString(Charsets.UTF_8) shouldContain "dmrconf write-db --radio=d168uv --database=callsign-db.json"
+    }
+
+    @Test
+    fun `the RadioFoundry profile writes the editor's YAML, a RadioID users file and a README, matching their goldens`() {
+        val entries = mutableListOf<ReportEntry>()
+        val files = linkedMapOf<String, ByteArrayOutputStream>()
+        val contacts = sequenceOf(
+            PrivateContact(1234501, "N0CALL", "Alex Sample", "Sampleton", "Vermont", "United States"),
+            PrivateContact(1234502, "N1CALL", "Bo \"Quote\", Jr", "Line\nBreak", "Québec", "Canada"),
+            PrivateContact(1234503, "N2CALL"),
+        )
+
+        val report = plugin.write(
+            QdmrSamples.MIXED, contacts, { name -> ByteArrayOutputStream().also { files[name] = it } },
+            context(entries, QdmrTargetPlugin.RADIOFOUNDRY),
+        )
+
+        report.files shouldContainExactly listOf("codeplug.yaml", "radioid-users.csv", "README.txt")
+        report.counts shouldBe mapOf("channels" to 7, "zones" to 2, "rxGroupLists" to 2, "talkgroups" to 5, "contacts" to 3)
+        val mismatched = listOf(
+            "radiofoundry.yaml" to "codeplug.yaml",
+            "radioid-users.csv" to "radioid-users.csv",
+            "radiofoundry-README.txt" to "README.txt",
+        ).filterNot { (golden, file) -> matchesGolden(golden, files.getValue(file).toString(Charsets.UTF_8)) }
+        mismatched.shouldBeEmpty()
+        entries.map { it.code } shouldContainExactly listOf("SCAN_LISTS_DROPPED")
+    }
+
+    @Test
+    fun `the RadioFoundry YAML keeps boot text in the boot block and has no scan lists`() {
+        val files = linkedMapOf<String, ByteArrayOutputStream>()
+        plugin.write(
+            QdmrSamples.MIXED, emptySequence(), { name -> ByteArrayOutputStream().also { files[name] = it } },
+            context(mutableListOf(), QdmrTargetPlugin.RADIOFOUNDRY),
+        )
+        val doc = Yaml().load<Map<String, Any?>>(files.getValue("codeplug.yaml").toString(Charsets.UTF_8))
+
+        val settings = doc["settings"] as Map<*, *>
+        (settings["boot"] as Map<*, *>)["message1"] shouldBe QdmrSamples.MIXED.settings.callsign
+        settings.containsKey("introLine1") shouldBe false
+        list(doc["scanLists"]).shouldBeEmpty()
+        list(doc["channels"]).map { it.values.single() as Map<*, *> }.forEach { it.containsKey("scanListRef") shouldBe false }
+    }
+
+    @Test
+    fun `the RadioFoundry README leaves out the contacts step when there are none`() {
+        val files = linkedMapOf<String, ByteArrayOutputStream>()
+
+        val report = plugin.write(
+            QdmrSamples.MINIMAL, emptySequence(), { name -> ByteArrayOutputStream().also { files[name] = it } },
+            context(mutableListOf(), QdmrTargetPlugin.RADIOFOUNDRY),
+        )
+
+        report.files shouldContainExactly listOf("codeplug.yaml", "README.txt")
+        val readme = files.getValue("README.txt").toString(Charsets.UTF_8)
+        readme shouldContain "3. Write to the radio."
+        (readme.contains("radioid-users.csv")) shouldBe false
+    }
+
+    @Test
+    fun `users CSV fields are quoted only when they must be`() {
+        RadioIdUsersWriter.field("Sampleton") shouldBe "Sampleton"
+        RadioIdUsersWriter.field("Bo, Jr") shouldBe "\"Bo, Jr\""
+        RadioIdUsersWriter.field("Bo \"Q\"") shouldBe "\"Bo \"\"Q\"\"\""
+        RadioIdUsersWriter.field("a\r\nb") shouldBe "a b"
     }
 
     @Test
@@ -179,13 +244,16 @@ class QdmrTargetPluginTest {
     }
 
     private fun golden(ir: CodeplugIR, name: String) {
-        val actual = String(write(ir), Charsets.UTF_8)
-        val expected = javaClass.getResource("/golden/$name")!!.readText()
-        if (actual != expected) {
-            val dir = Path.of("build", "golden-actual").also(Files::createDirectories)
-            Files.writeString(dir.resolve(name), actual)
-        }
-        actual shouldBe expected
+        matchesGolden(name, String(write(ir), Charsets.UTF_8)) shouldBe true
+    }
+
+    /** Whether [actual] matches the golden file [name]; a mismatch is saved to build/golden-actual. */
+    private fun matchesGolden(name: String, actual: String): Boolean {
+        val expected = javaClass.getResource("/golden/$name")?.readText()
+        if (actual == expected) return true
+        val dir = Path.of("build", "golden-actual").also(Files::createDirectories)
+        Files.writeString(dir.resolve(name), actual)
+        return false
     }
 
     private fun write(ir: CodeplugIR): ByteArray {

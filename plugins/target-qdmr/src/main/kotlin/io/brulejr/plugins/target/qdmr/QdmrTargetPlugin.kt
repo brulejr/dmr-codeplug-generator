@@ -51,12 +51,14 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
         version = "1.0.0",
         kind = PluginKind.TARGET,
         name = "qdmr",
-        description = "A qdmr ${QdmrYamlWriter.FORMAT_VERSION} YAML codeplug, for qdmr or dmrconf to write to the radio.",
+        description = "A qdmr ${QdmrYamlWriter.FORMAT_VERSION} YAML codeplug, for qdmr or dmrconf to write to the radio, " +
+            "or for the RadioFoundry Codeplug Editor.",
     )
 
-    override val deviceProfiles = listOf(GENERIC, DM32UV, D168UV)
+    override val deviceProfiles = listOf(GENERIC, DM32UV, D168UV, RADIOFOUNDRY)
 
     override fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport {
+        if (ctx.deviceProfile.id == RADIOFOUNDRY.id) return writeRadioFoundry(ir, contacts, out, ctx)
         val codeplug = withPowersOf(ir, ctx)
         out.file(datafill.fileName).use { it.write(QdmrYamlWriter().write(codeplug).toByteArray(Charsets.UTF_8)) }
         val written = CallsignDbWriter().write(contacts.iterator()) { out.file(CALLSIGN_DB) }
@@ -76,6 +78,67 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
                 if (written > 0) put("contacts", written)
             },
         )
+    }
+
+    /**
+     * The codeplug for the RadioFoundry Codeplug Editor (ADR-0031): qdmr YAML with the boot text
+     * in qdmr's `boot` block, no scan lists (the editor drops them; the radio scans a zone), and
+     * the contacts as a RadioID `user.csv` for the editor's DMR ID Database tab. Its README says
+     * how to load both.
+     */
+    private fun writeRadioFoundry(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport {
+        if (ir.scanLists.isNotEmpty()) {
+            ctx.report.add(
+                ReportEntry(
+                    Severity.INFO, ReportStage.WRITE, "SCAN_LISTS_DROPPED", "${ir.scanLists.size} scan lists",
+                    "RadioFoundry has no scan lists; the radio scans the channels of a zone, so none are written",
+                ),
+            )
+        }
+        val codeplug = ir.copy(
+            scanLists = emptyList(),
+            channels = ir.channels.map { channel ->
+                when (channel) {
+                    is DigitalChannel -> channel.copy(scanListId = null)
+                    is AnalogChannel -> channel.copy(scanListId = null)
+                }
+            },
+        )
+        out.file(datafill.fileName).use { it.write(QdmrYamlWriter(bootSection = true).write(codeplug).toByteArray(Charsets.UTF_8)) }
+        val written = RadioIdUsersWriter().write(contacts.iterator()) { out.file(USERS_CSV) }
+        out.file(README).use { it.write(radioFoundryReadme(written).toByteArray(Charsets.UTF_8)) }
+        return WriteReport(
+            files = listOf(datafill.fileName) + (if (written > 0) listOf(USERS_CSV) else emptyList()) + README,
+            counts = buildMap {
+                put("channels", codeplug.channels.size)
+                put("zones", codeplug.zones.size)
+                put("rxGroupLists", codeplug.rxGroupLists.size)
+                put("talkgroups", codeplug.talkgroups.size)
+                if (written > 0) put("contacts", written)
+            },
+        )
+    }
+
+    private fun radioFoundryReadme(contacts: Int): String = buildString {
+        val file = datafill.fileName
+        appendLine("Codeplug for a radio running RadioFoundry")
+        appendLine()
+        appendLine("Use the Codeplug Editor at https://radiofoundry.org/codeplug/ in Chrome or Edge, with")
+        appendLine("the radio on its programming cable:")
+        appendLine()
+        appendLine("1. Read the radio, so the editor holds its settings and DMR ID database.")
+        appendLine("2. Open $file. It replaces the channels, zones, talkgroups, RX group lists and")
+        appendLine("   the radio name and boot text; the radio's other settings stay as read.")
+        if (contacts > 0) {
+            appendLine("3. On the DMR ID Database tab, import $USERS_CSV ($contacts contacts, in the")
+            appendLine("   columns of RadioID.net's user.csv). If the database is too big for the radio,")
+            appendLine("   the editor offers to cut it to fit when you write.")
+            appendLine("4. Write to the radio.")
+        } else {
+            appendLine("3. Write to the radio.")
+        }
+        appendLine()
+        appendLine("RadioFoundry has no scan lists: the radio scans the channels of a zone.")
     }
 
     /**
@@ -133,6 +196,7 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
         const val ID = "target-qdmr"
         const val CALLSIGN_DB = "callsign-db.json"
         const val README = "README.txt"
+        const val USERS_CSV = "radioid-users.csv"
 
         /** Any radio qdmr supports; qdmr itself checks the radio's limits when it writes. */
         val GENERIC = DeviceProfile(id = "qdmr-generic", name = "Any radio qdmr supports")
@@ -183,6 +247,32 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
                 maxTalkgroupsPerRxGroupList = 64,
                 maxTalkgroups = 10_000,
                 maxContacts = 500_000,
+                channelNameLength = 16,
+                zoneNameLength = 16,
+                scanListNameLength = 16,
+                rxGroupListNameLength = 16,
+                talkgroupNameLength = 16,
+            ),
+        )
+
+        /**
+         * A radio running RadioFoundry firmware, such as the Baofeng DM-32UV, written for the
+         * RadioFoundry Codeplug Editor (ADR-0031). Limits are the editor's, the same on every
+         * RadioFoundry radio (`site/static/js/codeplug/records.js`): 1,024 channels, 68 zones of
+         * 80 channels, 1,024 contacts (talkgroups), 76 RX group lists of 32, 16-character names.
+         * Scan lists are not written. The DMR ID database has no fixed size: the editor cuts it
+         * to the radio's room.
+         */
+        val RADIOFOUNDRY = DeviceProfile(
+            id = "radiofoundry",
+            name = "RadioFoundry firmware (e.g. Baofeng DM-32UV)",
+            limits = DeviceLimits(
+                maxChannels = 1024,
+                maxZones = 68,
+                maxChannelsPerZone = 80,
+                maxRxGroupLists = 76,
+                maxTalkgroupsPerRxGroupList = 32,
+                maxTalkgroups = 1024,
                 channelNameLength = 16,
                 zoneNameLength = 16,
                 scanListNameLength = 16,

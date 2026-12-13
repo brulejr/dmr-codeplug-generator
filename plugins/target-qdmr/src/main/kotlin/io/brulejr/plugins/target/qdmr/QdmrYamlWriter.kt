@@ -38,7 +38,7 @@ import java.math.BigDecimal
  * always gives the same bytes (ADR-0014, ADR-0023). Keys and enum names are those qdmr 0.15.1
  * reads and writes; anything left out takes qdmr's default.
  */
-class QdmrYamlWriter {
+class QdmrYamlWriter(private val bootSection: Boolean = false) {
 
     fun write(ir: CodeplugIR): String {
         val channelIds = qdmrIds("ch", ir.channels.map { it.id })
@@ -51,8 +51,17 @@ class QdmrYamlWriter {
         out.line("---")
         out.line("version: $FORMAT_VERSION")
         out.line("settings:")
-        out.line("  introLine1: ${quote(ir.settings.introLines.getOrNull(0) ?: ir.settings.callsign)}")
-        out.line("  introLine2: ${quote(ir.settings.introLines.getOrNull(1) ?: "")}")
+        val message1 = quote(ir.settings.introLines.getOrNull(0) ?: ir.settings.callsign)
+        val message2 = quote(ir.settings.introLines.getOrNull(1) ?: "")
+        if (bootSection) {
+            // qdmr 0.15's own form; the RadioFoundry Codeplug Editor reads only this one (ADR-0031)
+            out.line("  boot:")
+            out.line("    message1: $message1")
+            out.line("    message2: $message2")
+        } else {
+            out.line("  introLine1: $message1")
+            out.line("  introLine2: $message2")
+        }
         out.line("  micLevel: 3")
         out.line("  speech: false")
         out.line("  power: High")

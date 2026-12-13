@@ -587,7 +587,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 2   | Streamed contacts         | In progress (2a, 2b done; DM-32UV contacts check pending) |
 | 3   | Online feeds              | In progress (3a–3f done; manual checks pending) |
 | 4   | Recipes and transforms    | In progress (4a–4d done; qdmr and on-air check pending) |
-| 5   | The owner's other radios  | In progress (5a–5c done; qdmr and CPS checks pending) |
+| 5   | The owner's other radios  | In progress (5a–5d done; qdmr, CPS and RadioFoundry checks pending) |
 | 6   | Multi-user polish         | Not started |
 | 7   | Scrapers and RepeaterBook | Not started |
 
@@ -671,8 +671,9 @@ M5 so the DM-32UV can be programmed before qdmr runs on the owner's machine.
 | 5a (done; qdmr check pending) | qdmr `d168uv` device profile for the GD-168: limits from qdmr 0.15.1 and the GD-168 manual; `README.txt` names `dmrconf --radio=d168uv` | [auto] golden for the `d168uv` profile; [manual] the codeplug loads in qdmr and writes to the GD-168 |
 | 5b (done) | per-target settings: a recipe's target carries its plugin's parameters, including an uploaded base file, edited on the recipe page and passed as `TargetContext.params` | [auto] settings are checked when saved and reach the plugin; [auto] a base file is private and removed with its recipe |
 | 5c (done) | `target-dm32uv-cps`: the DM-32UV CPS CSV set (channels, zones, talkgroups, RX group lists, scan lists) in the CPS's own export layout | [auto] goldens; [manual] imported into the DM-32UV CPS, written to the radio and used on air |
-| 5d | `target-anytone-cps` with a `gd168` profile: `Channel`, `RadioIDList`, `Zone`, `ScanList`, `TalkGroups`, `ReceiveGroupCallList`, `DigitalContactList` CSVs and an `.LST`; settings files from an optional base export | [auto] goldens; [manual] imported into the GD-168 CPS, written to the radio and used on air |
-| 5e | `target-cpeditor` with a `db25d` profile: a CPEditor `.json` from the uploaded base, with channels, zones, talkgroups, RX groups, scan lists and contacts replaced | [auto] goldens; [auto] the CPEditor import reads the output back to the same repeaters; [manual] opened in CPEditor, written to the DB25-D and used on air |
+| 5d (done) | qdmr `radiofoundry` device profile for radios running RadioFoundry firmware, such as the DM-32UV: the Codeplug Editor's limits, boot text in qdmr's `boot` block, no scan lists, contacts as a RadioID `user.csv`, a README with the editor's steps (ADR-0031) | [auto] goldens for the YAML, the users file and the README; [manual] opened in the RadioFoundry Codeplug Editor, written to the DM-32UV and used on air |
+| 5e | `target-anytone-cps` with a `gd168` profile: `Channel`, `RadioIDList`, `Zone`, `ScanList`, `TalkGroups`, `ReceiveGroupCallList`, `DigitalContactList` CSVs and an `.LST`; settings files from an optional base export | [auto] goldens; [manual] imported into the GD-168 CPS, written to the radio and used on air |
+| 5f | `target-cpeditor` with a `db25d` profile: a CPEditor `.json` from the uploaded base, with channels, zones, talkgroups, RX groups, scan lists and contacts replaced | [auto] goldens; [auto] the CPEditor import reads the output back to the same repeaters; [manual] opened in CPEditor, written to the DB25-D and used on air |
 
 ### M2–M7
 
@@ -766,3 +767,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D28 | One recipe, several radios; removing a generation | A recipe has one or more targets; Generate starts one generation per target; the owner deletes finished generations (steps 3e, 3f) | 0028 |
 | D29 | Fitting a codeplug to its radio; the first transforms | fit to device is a core step after the transforms, cutting and splitting in a fixed order with every change reported; full DM-32UV limits; `transform-core` with Zones, Names, Scan lists, Order; Transforms card in the recipe editor; power, bandwidth, network and mode in recipes | 0029 |
 | D30 | Targets for the owner's other radios | GD-168 through qdmr (`d168uv`) and its CPS's AnyTone CSV set; DB25-D through CPEditor `.json` from an uploaded base; a DM-32UV CPS CSV target; per-target settings in recipes | 0030 |
+| D31 | RadioFoundry firmware | A qdmr profile `radiofoundry` with the Codeplug Editor's limits; contacts as a RadioID `user.csv` | 0031 |
