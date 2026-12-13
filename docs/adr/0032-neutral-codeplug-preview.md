@@ -47,15 +47,25 @@ later (owner, 2026-12-13).
 6. **A row budget.** The card lists at most `dmr.generation.preview-channel-rows`
    channels (default 2,000) across all zones. Zones past the budget show their name and
    channel count only, with a note saying so.
-7. **REST.** `GET /api/recipes/{id}/codeplug` returns the same preview as JSON: the
+7. **DMR contacts.** When the recipe's contacts section is on, the card says how many
+   contacts of the cached list match its countries and regions, and how many each of the
+   recipe's radios gets: the smaller of the matches, the recipe's limit and the radio's
+   maximum (owner, 2026-12-13). The count reads the cached file only. With no file it says
+   the list is not downloaded yet, and it never starts the download, which stays with
+   generation. `ContactsService` keeps each count by filter and by the file's time, so a
+   reload reads the 17 MB list again only when the filter or the file changes.
+8. **REST.** `GET /api/recipes/{id}/codeplug` returns the same preview as JSON: the
    channels, zones, scan lists, RX group lists and talkgroups, with every channel and
    no budget, plus the counts and the report entries. It leaves out the placeholder
-   radio settings. The Bruno collection gets the request.
+   radio settings. With contacts on it includes the contact counts. The Bruno collection gets
+   the request.
 
 ## Consequences
 
 - The owner sees what a recipe makes, and what each transform did to it, before
   generating.
+- A first contact count reads the whole cached list, about 0.3 s for RadioID's 17 MB
+  file in QA; counts kept after that come back at once.
 - A recipe that selects a whole country builds a large IR on each page view. The row
   budget keeps the page small, but the build still runs; a cache can come later if the
   owner finds it slow.

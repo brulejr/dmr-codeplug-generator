@@ -182,6 +182,29 @@ class ContactsServiceTest {
     }
 
     @Test
+    fun `a count reads only a cached file, never downloading, and is kept until the file changes`() {
+        service.count("contacts-test", emptySet(), emptySet()) shouldBe null
+        requests.get() shouldBe 0
+        Files.list(cacheDir).use { files -> files.toList() }.shouldBeEmpty()
+
+        callsigns()
+        val file = cacheDir.resolve("test-users.csv")
+        val first = service.count("contacts-test", emptySet(), emptySet())!!
+        first.matching shouldBe 2
+        first.downloadedAt shouldBe clock.instant()
+
+        // Rewritten with the same time, the kept count stands; with a new time, it is counted again.
+        val time = Files.getLastModifiedTime(file)
+        Files.writeString(file, "1234501,N0CALL\n1234502,N1CALL\n1234503,N2CALL\n")
+        Files.setLastModifiedTime(file, time)
+        service.count("contacts-test", emptySet(), emptySet())!!.matching shouldBe 2
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.from(clock.instant().plusSeconds(60)))
+        service.count("contacts-test", emptySet(), emptySet())!!.matching shouldBe 3
+        requests.get() shouldBe 1
+        shouldThrow<NoSuchElementException> { service.count("nope", emptySet(), emptySet()) }
+    }
+
+    @Test
     fun `an unknown contact source is refused`() {
         shouldThrow<NoSuchElementException> { service.stream("nope", ContactFilter(), {}) { it.count() } }
     }

@@ -150,6 +150,35 @@ class GenerationService(
             rxGroupLists = ir.rxGroupLists,
             talkgroups = ir.talkgroups,
             entries = built.entries,
+            contacts = previewContacts(recipe),
+        )
+    }
+
+    /** The recipe's contacts counted in the cached list, never downloading it; null with contacts off. */
+    private fun previewContacts(recipe: Recipe): PreviewContacts? {
+        val contacts = recipe.spec.contacts
+        if (!contacts.enabled) return null
+        val count = try {
+            contactsService.count(contacts.pluginId, contacts.countries.toSet(), contacts.regions.toSet())
+        } catch (e: NoSuchElementException) {
+            return PreviewContacts(contacts.countries, contacts.regions, false, null, null, emptyList())
+        }
+        val matching = count?.matching
+        return PreviewContacts(
+            countries = contacts.countries,
+            regions = contacts.regions,
+            sourceLoaded = true,
+            matching = matching,
+            downloadedAt = count?.downloadedAt,
+            targets = recipeService.targetPreviews(recipe).map { target ->
+                val cap = target.contactCap
+                PreviewContactTarget(
+                    label = target.label,
+                    cap = cap,
+                    cappedByDevice = target.contactsCappedByDevice,
+                    contacts = matching?.let { if (cap == null) it else minOf(it, cap) },
+                )
+            },
         )
     }
 

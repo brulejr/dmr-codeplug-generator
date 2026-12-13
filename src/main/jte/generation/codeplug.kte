@@ -30,7 +30,12 @@
 @if(preview == null)
     <div class="card-body"><div class="alert alert-danger mb-0"><i class="bi bi-x-octagon me-1"></i>${error ?: "The codeplug cannot be built."}</div></div>
 @elseif(preview.channels.isEmpty())
-    <div class="card-body text-body-secondary">The recipe makes no channels from your pool now.</div>
+    <div class="card-body">
+        <p class="text-body-secondary mb-0">The recipe makes no channels from your pool now.</p>
+        @if(preview.contacts != null)
+            @template.generation.codeplugContacts(contacts = preview.contacts!!)
+        @endif
+    </div>
 @else
     !{val zones = preview.zonesWithin(budget)}
     <div class="card-body">
@@ -41,6 +46,9 @@
                 <span class="badge bg-body-tertiary text-body border">${entry.key} <span class="fw-semibold">${entry.value}</span></span>
             @endfor
         </div>
+        @if(preview.contacts != null)
+            @template.generation.codeplugContacts(contacts = preview.contacts!!)
+        @endif
     </div>
     <div class="list-group list-group-flush">
         <details class="list-group-item" open="${zones.size == 1}">

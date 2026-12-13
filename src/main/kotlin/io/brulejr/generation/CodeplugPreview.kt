@@ -34,6 +34,7 @@ import io.brulejr.pluginapi.report.ReportEntry
  *
  * @property counts the selection and the codeplug, by kind, with the report's warnings and errors
  * @property entries the report entries of selection, expansion and the transforms
+ * @property contacts the recipe's DMR contacts; null when its contacts section is off
  */
 data class CodeplugPreview(
     val counts: Map<String, Int>,
@@ -43,6 +44,7 @@ data class CodeplugPreview(
     val rxGroupLists: List<RxGroupList>,
     val talkgroups: List<TalkgroupContact>,
     val entries: List<ReportEntry>,
+    val contacts: PreviewContacts? = null,
 ) {
     /** The ids of the channels in no zone. */
     fun unzoned(): List<String> {

@@ -63,6 +63,7 @@ class ContactsService(
 ) {
     private val locks = ConcurrentHashMap<String, ReentrantLock>()
     private val lastErrors = ConcurrentHashMap<String, String>()
+    private val counts = ConcurrentHashMap<CountKey, Int>()
 
     fun datafill(): ContactsDatafill = datafill
 
@@ -100,6 +101,28 @@ class ContactsService(
             )
         }
         return result
+    }
+
+    /**
+     * How many contacts of a source's cached list pass [countries] and [regions], for the recipe
+     * page (ADR-0032). It never downloads: with no cached file it returns null. Counts are kept
+     * per filter until the file changes.
+     *
+     * @throws NoSuchElementException if no contact source has that id
+     */
+    fun count(pluginId: String, countries: Set<String>, regions: Set<String>): ContactCount? {
+        val plugin = contactSource(pluginId)
+        val file = cacheFile(plugin)
+        if (!Files.isRegularFile(file)) return null
+        val downloadedAt = modified(file)
+        val key = CountKey(pluginId, countries, regions, downloadedAt)
+        val matching = counts[key] ?: Files.newInputStream(file).buffered().use { input ->
+            plugin.read(input, ContactFilter(countries = countries, regions = regions)).count()
+        }.also {
+            if (counts.size >= MAX_COUNTS) counts.clear()
+            counts[key] = it
+        }
+        return ContactCount(matching, downloadedAt)
     }
 
     /** The cached file of a source, downloading it first when needed (see [stream]). */
@@ -179,8 +202,12 @@ class ContactsService(
         }
     }
 
+    /** A count's filter and the cached file it was made from, by its time. */
+    private data class CountKey(val pluginId: String, val countries: Set<String>, val regions: Set<String>, val downloadedAt: Instant)
+
     private companion object {
         const val MAX_SKIP_EXAMPLES = 3
+        const val MAX_COUNTS = 64
         val log = LoggerFactory.getLogger(ContactsService::class.java)
     }
 }
