@@ -588,7 +588,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 3   | Online feeds              | In progress (3a–3f done; manual checks pending) |
 | 4   | Recipes and transforms    | In progress (4a–4e done; qdmr, on-air and preview checks pending) |
 | 5   | The owner's other radios  | In progress (5a–5f done; qdmr, CPS, RadioFoundry and CPEditor checks pending) |
-| 6   | Multi-user polish         | Not started |
+| 6   | Sharing and admin screens | Planned (ADR-0035) |
 | 7   | Scrapers and RepeaterBook | Not started |
 
 ### M0 Walking skeleton
@@ -673,8 +673,23 @@ M5 so the DM-32UV can be programmed before qdmr runs on the owner's machine.
 | 5b (done) | per-target settings: a recipe's target carries its plugin's parameters, including an uploaded base file, edited on the recipe page and passed as `TargetContext.params` | [auto] settings are checked when saved and reach the plugin; [auto] a base file is private and removed with its recipe |
 | 5c (done) | `target-dm32uv-cps`: the DM-32UV CPS CSV set (channels, zones, talkgroups, RX group lists, scan lists) in the CPS's own export layout | [auto] goldens; [manual] imported into the DM-32UV CPS, written to the radio and used on air |
 | 5d (done) | qdmr `radiofoundry` device profile for radios running RadioFoundry firmware, such as the DM-32UV: the Codeplug Editor's limits, boot text in qdmr's `boot` block, no scan lists, contacts as a RadioID `user.csv`, a README with the editor's steps (ADR-0031) | [auto] goldens for the YAML, the users file and the README; [manual] opened in the RadioFoundry Codeplug Editor, written to the DM-32UV and used on air |
-| 5e | `target-anytone-cps` with a `gd168` profile (ADR-0033): `Channel`, `RadioIDList`, `Zone`, `ScanList`, `TalkGroups`, `ReceiveGroupCallList` and, with contacts, `DigitalContactList` CSVs in the CPS export's form, a `codeplug.LST` under the export's file numbers, and a README; power Low, Middle, High, Turbo; an optional base export (ZIP of a CPS export folder) whose settings files and `.LST` are carried into the output | [auto] goldens; [auto] names plain, unique and within 16 characters; [auto] with a base export, its settings files and numbering are kept and the generated files replace theirs; [auto] contacts streamed into `DigitalContactList.CSV`; [manual] imported into the GD-168 CPS (with and without a base export), written to the radio and used on air |
-| 5f | `target-cpeditor` with a `db25d` profile (ADR-0034): `codeplug.json`, the uploaded base CPEditor `.json` (required) with its `Contacts`, `RX groups`, `Scan lists` and `Zones` replaced and the radio name and DMR ID set, every other setting kept; channels in no zone go to added `Other` zones; talkgroups and private contacts share the 2000-entry contact list; names of 10 characters; low and high power; APRS channel references reset | [auto] goldens; [auto] the CPEditor import reads the output back to the same repeaters; [auto] the base's settings are kept; [auto] without a base the generation is refused; [manual] opened in CPEditor, written to the DB25-D and used on air |
+| 5e (done; [manual] checks pending) | `target-anytone-cps` with a `gd168` profile (ADR-0033): `Channel`, `RadioIDList`, `Zone`, `ScanList`, `TalkGroups`, `ReceiveGroupCallList` and, with contacts, `DigitalContactList` CSVs in the CPS export's form, a `codeplug.LST` under the export's file numbers, and a README; power Low, Middle, High, Turbo; an optional base export (ZIP of a CPS export folder) whose settings files and `.LST` are carried into the output | [auto] goldens; [auto] names plain, unique and within 16 characters; [auto] with a base export, its settings files and numbering are kept and the generated files replace theirs; [auto] contacts streamed into `DigitalContactList.CSV`; [manual] imported into the GD-168 CPS (with and without a base export), written to the radio and used on air |
+| 5f (done; [manual] checks pending) | `target-cpeditor` with a `db25d` profile (ADR-0034): `codeplug.json`, the uploaded base CPEditor `.json` (required) with its `Contacts`, `RX groups`, `Scan lists` and `Zones` replaced and the radio name and DMR ID set, every other setting kept; channels in no zone go to added `Other` zones; talkgroups and private contacts share the 2000-entry contact list; names of 10 characters; low and high power; APRS channel references reset | [auto] goldens; [auto] the CPEditor import reads the output back to the same repeaters; [auto] the base's settings are kept; [auto] without a base the generation is refused; [manual] opened in CPEditor, written to the DB25-D and used on air |
+
+### M6 Sharing and admin screens
+
+Planning (ADR-0035): operators share imports and recipes read-only with named users; a
+shared recipe is viewed and copied, not generated from as it stands. Admins get Users,
+Schedules, Retention and Plugins pages; plugins switch on and off at runtime. Artifact
+retention itself was built in step 1g (daily purge after `dmr.generation.retention`, with
+its test); 6a shows it.
+
+| Step | Delivers | Exit criteria |
+| ---- | -------- | ------------- |
+| 6a | `admin` feature: admin-only pages under `/admin` and an Admin sidebar section; Users (accounts with role, logins and counts, read-only), Schedules (shared sources with cron, next and last run), Retention (period, ZIPs and their size, last purge); the same as JSON under `/api/admin` | [auto] operators get 403 on every admin page and endpoint, and no Admin section; [auto] each page lists what the database holds; [manual] the pages in light and dark |
+| 6b | plugins on and off at runtime: `plugin_setting` table, admin Plugins page with kind, version, health and a switch; an off plugin is not offered for new sources, targets or transforms, does not run (scheduled runs skipped and recorded, Run now and uploads refused), fails a generation that needs it up front, and shows as off where it is used; required plugins cannot be switched off | [auto] each of those effects; [auto] switching back on restores recipes and sources unchanged; [auto] operators cannot switch plugins |
+| 6c | sharing imports: `source_share`; the owner shares a private source with users by username and takes it back; the user sees it read-only, marked "shared by", and its records in the pool and in recipe selection, without the owner's pool edits or hidden records | [auto] a second user sees nothing of the first's private sources until shared, and nothing after it is taken back; [auto] the owner's edits and hidden records stay private; [auto] the user cannot upload, edit, run or delete it |
+| 6d | sharing recipes: `recipe_share`; a "Shared with me" list; the shared recipe read-only with its Codeplug preview built from the viewer's own visibility; Copy makes the viewer's own recipe without base files or sources the viewer cannot see, listing what was left out | [auto] a second user sees nothing of the first's recipes until shared; [auto] the viewer's preview holds nothing private of the owner's that is not shared; [auto] the copy is independent and leaves out base files and unseen sources; [auto] a shared recipe cannot be generated from or changed by the viewer |
 
 ### M2–M7
 
@@ -686,7 +701,6 @@ coding.
 | 2   | Streamed contacts: steps above (ADR-0025) | see steps 2a and 2b |
 | 3   | Online feeds: steps above (ADR-0026, ADR-0027) | see steps 3a to 3f |
 | 4   | Recipes and transforms: steps above (ADR-0029) | see steps 4a to 4d |
-| 6   | Sharing, admin screens (plugins, schedules, users), artifact retention                                                                    | [auto] second user cannot see first user's private data; [auto] retention purge                                                                |
 | 7   | First scraper plugin; RepeaterBook live source (`CACHE_TTL`) once approved                                                                | [auto] scraper recorded tests; [auto] RepeaterBook data never in pool tables; [manual] attribution shown                                       |
 
 ### 12.1 Backlog (unscheduled)
@@ -772,3 +786,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D32 | Seeing a recipe's codeplug before generating | the codeplug before device fitting, from the same select, expand and transform code as a generation; a Codeplug card on the recipe page with a row budget; `GET /api/recipes/{id}/codeplug` | 0032 |
 | D33 | The GD-168 CPS CSV set | the export's form and `.LST` numbers; channel defaults from the export; Low, Middle, High, Turbo; an optional base export carries the settings files | 0033 |
 | D34 | The DB25-D CPEditor codeplug | the base `.json` with its contacts, RX groups, scan lists and zones replaced and every other setting kept; 2000 contacts shared with talkgroups; names of 10; low and high power | 0034 |
+| D35 | Sharing and the admin screens | imports and recipes shared read-only with named users; shared recipes viewed and copied, not generated from; Users, Schedules, Retention and Plugins pages for admins; plugins on and off at runtime | 0035 |
