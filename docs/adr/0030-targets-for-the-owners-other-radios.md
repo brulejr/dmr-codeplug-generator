@@ -1,6 +1,6 @@
 # ADR-0030: Targets for the owner's other radios
 
-- Status: proposed
+- Status: accepted (2026-12-12)
 - Date: 2026-12-12
 - Deciders: owner, Claude
 
