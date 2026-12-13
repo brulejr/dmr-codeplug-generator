@@ -1,6 +1,6 @@
 # ADR-0032: A neutral codeplug preview on the recipe page
 
-- Status: proposed
+- Status: accepted (2026-12-13)
 - Date: 2026-12-13
 
 ## Context
@@ -32,18 +32,19 @@ later (owner, 2026-12-13).
    a generation's first three steps.
 5. **On the page.** A Codeplug card below Generations loads by htmx when the page loads.
    It shows:
-   - the counts;
-   - each zone as a collapsed section with its channels (name, receive and transmit MHz,
-     mode, color code and timeslot or tones, talkgroup or RX group list, power, scan
-     list);
-   - channels in no zone;
-   - the talkgroups, the RX group lists and the scan lists;
-   - the report entries from selection, expansion and the transforms, at most 200 per
-     code as on the report page.
+    - the counts;
+    - each zone as a collapsed section with its channels (name, receive and transmit MHz,
+      mode, color code and timeslot or tones, talkgroup or RX group list, power, scan
+      list);
+    - channels in no zone;
+    - the talkgroups, the RX group lists and the scan lists;
+    - the report entries from selection, expansion and the transforms, at most 200 per
+      code as on the report page.
 
-   It reloads when the Transforms card changes the chain: those responses send
-   `HX-Trigger` with the card as the event's target. Saving the recipe form reloads the
-   whole page already.
+    It reloads when the Transforms card changes the chain: those responses send
+    `HX-Trigger` with the card as the event's target. Saving the recipe form reloads the
+    whole page already.
+
 6. **A row budget.** The card lists at most `dmr.generation.preview-channel-rows`
    channels (default 2,000) across all zones. Zones past the budget show their name and
    channel count only, with a note saying so.
