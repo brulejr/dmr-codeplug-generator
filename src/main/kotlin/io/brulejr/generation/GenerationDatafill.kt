@@ -35,6 +35,8 @@ import java.time.Duration
  * @property maxConcurrent how many generations run at once; later ones wait their turn
  * @property retention how long a ZIP is kept before the daily purge removes it
  * @property history how many recent runs the generations page shows
+ * @property previewChannelRows how many channels the recipe page's codeplug preview lists before
+ *   it shows the remaining zones by their counts only (ADR-0032)
  */
 @Validated
 @ConfigurationProperties(prefix = "dmr.generation")
@@ -47,4 +49,6 @@ data class GenerationDatafill(
     val retention: Duration = Duration.ofDays(7),
     @field:Min(1) @field:Max(500)
     val history: Int = 50,
+    @field:Min(1) @field:Max(20_000)
+    val previewChannelRows: Int = 2_000,
 )

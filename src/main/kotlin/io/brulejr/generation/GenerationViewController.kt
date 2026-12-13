@@ -83,6 +83,21 @@ class GenerationViewController(
         return "generation/runList"
     }
 
+    /** The recipe's codeplug before the fit to a device, for the Codeplug card on its page (ADR-0032). */
+    @GetMapping("/recipes/{id}/codeplug")
+    fun codeplug(authentication: Authentication, @PathVariable id: Long, model: Model): String {
+        val viewer = viewer(authentication)
+        try {
+            model.addAttribute("preview", generationService.preview(viewer, id))
+            model.addAttribute("error", null)
+        } catch (e: GenerationRefusedException) {
+            model.addAttribute("preview", null)
+            model.addAttribute("error", e.message)
+        }
+        model.addAttribute("budget", generationService.datafill().previewChannelRows)
+        return "generation/codeplug"
+    }
+
     @GetMapping("/generations")
     fun runs(authentication: Authentication, csrf: CsrfToken, model: Model): String {
         model.addAttribute("page", PageContext.of(authentication, csrf))

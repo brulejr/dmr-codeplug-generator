@@ -38,16 +38,8 @@ data class GenerationReport(
     val entries: List<ReportEntry>,
 ) {
     /** The entries to show on a page: the first [limit] of each code, in order (ADR-0029). */
-    fun shownEntries(limit: Int = SHOWN_PER_CODE): List<ReportEntry> {
-        val seen = mutableMapOf<String, Int>()
-        return entries.filter { seen.merge(it.code, 1, Int::plus)!! <= limit }
-    }
+    fun shownEntries(limit: Int = SHOWN_PER_CODE): List<ReportEntry> = shownEntries(entries, limit)
 
     /** How many entries of each code [shownEntries] leaves out; only codes with some left out. */
-    fun hiddenCounts(limit: Int = SHOWN_PER_CODE): Map<String, Int> =
-        entries.groupingBy { it.code }.eachCount().mapValues { it.value - limit }.filterValues { it > 0 }
-
-    companion object {
-        const val SHOWN_PER_CODE = 200
-    }
+    fun hiddenCounts(limit: Int = SHOWN_PER_CODE): Map<String, Int> = hiddenCounts(entries, limit)
 }

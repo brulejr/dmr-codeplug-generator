@@ -55,7 +55,7 @@ object ReportHtml {
             append("</table>\n")
             val hidden = report.hiddenCounts()
             if (hidden.isNotEmpty()) {
-                append("<p>Only the first ").append(GenerationReport.SHOWN_PER_CODE).append(" entries of each code are shown here; ")
+                append("<p>Only the first ").append(SHOWN_PER_CODE).append(" entries of each code are shown here; ")
                 append(hidden.entries.joinToString(", ") { (code, n) -> "${esc(code)} has $n more" })
                 append(". <code>report.json</code> holds them all.</p>\n")
             }

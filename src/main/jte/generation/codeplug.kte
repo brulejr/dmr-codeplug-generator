@@ -1,0 +1,146 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.generation.CodeplugPreview
+@import io.brulejr.generation.SHOWN_PER_CODE
+@import io.brulejr.pluginapi.report.Severity
+@param preview: CodeplugPreview?
+@param error: String?
+@param budget: Int
+
+<%-- The recipe's codeplug before the fit to a device (ADR-0032), swapped into the Codeplug card's #codeplug-preview. --%>
+@if(preview == null)
+    <div class="card-body"><div class="alert alert-danger mb-0"><i class="bi bi-x-octagon me-1"></i>${error ?: "The codeplug cannot be built."}</div></div>
+@elseif(preview.channels.isEmpty())
+    <div class="card-body">
+        <p class="text-body-secondary mb-0">The recipe makes no channels from your pool now.</p>
+        @if(preview.contacts != null)
+            @template.generation.codeplugContacts(contacts = preview.contacts!!)
+        @endif
+    </div>
+@else
+    !{val zones = preview.zonesWithin(budget)}
+    <div class="card-body">
+        <p class="small text-body-secondary mb-2">Built from your pool now, before fitting to a radio: names are whole and
+            zones are not split. Each radio's generation report lists what fitting changes.</p>
+        <div class="d-flex flex-wrap gap-2">
+            @for(entry in preview.counts.entries)
+                <span class="badge bg-body-tertiary text-body border">${entry.key} <span class="fw-semibold">${entry.value}</span></span>
+            @endfor
+        </div>
+        @if(preview.contacts != null)
+            @template.generation.codeplugContacts(contacts = preview.contacts!!)
+        @endif
+    </div>
+    <div class="list-group list-group-flush">
+        <details class="list-group-item" open="${zones.size == 1}">
+            <summary class="fw-semibold">Zones <span class="text-body-secondary fw-normal">${preview.zones.size}</span></summary>
+            @for(zone in zones)
+                <details class="mt-2 ms-2" open="${zones.size == 1}">
+                    <summary>@if(zone.name == null)<em>In no zone</em>@else${zone.name}@endif
+                        <span class="text-body-secondary small">${zone.channelCount} channels</span></summary>
+                    @if(zone.channels == null)
+                        <p class="small text-body-secondary mt-1 mb-0">Not listed: the page lists ${budget} channels.
+                            <code>GET /api/recipes/{id}/codeplug</code> returns them all.</p>
+                    @else
+                        <div class="table-responsive mt-1">
+                            <table class="table table-sm table-striped mb-0 small">
+                                <thead><tr><th>Name</th><th>RX / TX MHz</th><th>Mode, power</th><th>Talkgroup, RX list</th><th>Scan list</th></tr></thead>
+                                <tbody>
+                                @for(c in zone.channels!!)
+                                    <tr>
+                                        <td class="text-nowrap">${c.name}</td>
+                                        <td class="freq text-nowrap">${c.rxMhz} / ${c.txMhz}</td>
+                                        <td class="text-nowrap">${c.mode} @if(c.mode == "DMR")CC${c.colorCode} TS${c.timeslot}@else<span title="transmit / receive tone">${c.txTone ?: "no tone"} / ${c.rxTone ?: "no tone"}</span> ${c.bandwidth}@endif, ${c.power}</td>
+                                        <td>${c.talkgroup ?: ""}@if(c.rxGroupList != null)<div class="text-body-secondary">${c.rxGroupList}</div>@endif</td>
+                                        <td>${c.scanList ?: ""}</td>
+                                    </tr>
+                                @endfor
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </details>
+            @endfor
+        </details>
+        <details class="list-group-item">
+            <summary class="fw-semibold">Talkgroups <span class="text-body-secondary fw-normal">${preview.talkgroups.size}</span></summary>
+            <div class="table-responsive mt-1">
+                <table class="table table-sm table-striped mb-0 small">
+                    <thead><tr><th>Name</th><th>Number</th><th>Call</th></tr></thead>
+                    <tbody>
+                    @for(tg in preview.talkgroups)
+                        <tr><td>${tg.name}</td><td>${tg.number}</td><td>${tg.callType.name.lowercase()}</td></tr>
+                    @endfor
+                    </tbody>
+                </table>
+            </div>
+        </details>
+        <details class="list-group-item">
+            <summary class="fw-semibold">RX group lists <span class="text-body-secondary fw-normal">${preview.rxGroupLists.size}</span></summary>
+            <ul class="small mt-1 mb-0">
+                @for(list in preview.rxGroupLists)
+                    <li><span class="fw-semibold">${list.name}</span>: ${preview.talkgroupNames(list).joinToString(", ")}</li>
+                @endfor
+            </ul>
+        </details>
+        <details class="list-group-item">
+            <summary class="fw-semibold">Scan lists <span class="text-body-secondary fw-normal">${preview.scanLists.size}</span></summary>
+            <ul class="small mt-1 mb-0">
+                @for(list in preview.scanLists)
+                    <li>${list.name} <span class="text-body-secondary">${list.channelIds.size} channels</span></li>
+                @endfor
+            </ul>
+        </details>
+        <details class="list-group-item">
+            <summary class="fw-semibold">Report <span class="text-body-secondary fw-normal">${preview.entries.size}</span></summary>
+            @if(preview.entries.isEmpty())
+                <p class="small text-body-secondary mt-1 mb-0">Nothing to report.</p>
+            @else
+                <div class="table-responsive mt-1">
+                    <table class="table table-sm table-striped mb-0 small">
+                        <thead><tr><th>Severity</th><th>Stage</th><th>Code</th><th>Subject</th><th>Detail</th></tr></thead>
+                        <tbody>
+                        @for(entry in preview.shownEntries())
+                            <tr>
+                                <td>
+                                    @if(entry.severity == Severity.ERROR)<span class="badge text-bg-danger">error</span>
+                                    @elseif(entry.severity == Severity.WARN)<span class="badge text-bg-warning">warning</span>
+                                    @else<span class="badge text-bg-secondary">info</span>@endif
+                                </td>
+                                <td>${entry.stage}</td>
+                                <td><code>${entry.code}</code></td>
+                                <td>${entry.subject}</td>
+                                <td>${entry.detail ?: ""}</td>
+                            </tr>
+                        @endfor
+                        </tbody>
+                    </table>
+                </div>
+                !{val hidden = preview.hiddenCounts()}
+                @if(hidden.isNotEmpty())
+                    <p class="small text-body-secondary mt-1 mb-0">Only the first ${SHOWN_PER_CODE} entries of each code are shown:
+                        ${hidden.entries.joinToString(", ") { "${it.key} has ${it.value} more" }}.</p>
+                @endif
+            @endif
+        </details>
+    </div>
+@endif

@@ -213,4 +213,31 @@ class ContactsGenerationIntegrationTest(
         recipe(erin, """{"name": "Big $tag", "targets": ["target-qdmr/qdmr-generic"], "contactsEnabled": true, "contactLimit": "2,000,000"}""")["errors"]["contactLimit"].asString() shouldContain "whole number"
         recipe(erin, """{"name": "Fine $tag", "targets": ["target-qdmr/qdmr-generic"], "contactsEnabled": true, "contactLimit": "10,000"}""")["spec"]["contacts"]["limit"].asInt() shouldBe 10_000
     }
+
+    @Test
+    fun `the Codeplug card counts the matching contacts and what each radio gets, from the cached list`() {
+        val dana = user()
+        val both = recipe(dana, """{"name": "Count $tag", "targets": ["target-qdmr/qdmr-generic", "target-two-contacts/two-contacts"],
+            "contactsEnabled": true, "contactCountries": "united states", "contactRegions": "Vermont"}""")["id"].asLong()
+
+        val contacts = json.readTree(mockMvc.get("/api/recipes/$both/codeplug") { with(dana) }.andExpect { status { isOk() } }
+            .andReturn().response.contentAsString)["contacts"]
+        contacts["matching"].asInt() shouldBe 3
+        contacts["targets"].toList().map { it["contacts"].asInt() } shouldContainExactly listOf(3, 2)
+        contacts["targets"][1]["cappedByDevice"].asBoolean() shouldBe true
+
+        val card = mockMvc.get("/recipes/$both/codeplug") { with(dana) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
+        card shouldContain "<strong>3</strong> match"
+        card shouldContain "the radio's limit"
+
+        // The recipe's own limit cuts every radio.
+        val limited = recipe(dana, """{"name": "Limited $tag", "targets": ["target-qdmr/qdmr-generic", "target-two-contacts/two-contacts"],
+            "contactsEnabled": true, "contactCountries": "united states", "contactRegions": "Vermont", "contactLimit": "1"}""")["id"].asLong()
+        json.readTree(mockMvc.get("/api/recipes/$limited/codeplug") { with(dana) }.andReturn().response.contentAsString)["contacts"]["targets"]
+            .toList().map { it["contacts"].asInt() } shouldContainExactly listOf(1, 1)
+
+        // With contacts off, there is no count.
+        val off = recipe(dana, """{"name": "Off $tag", "targets": ["target-qdmr/qdmr-generic"]}""")["id"].asLong()
+        json.readTree(mockMvc.get("/api/recipes/$off/codeplug") { with(dana) }.andReturn().response.contentAsString)["contacts"].isNull shouldBe true
+    }
 }

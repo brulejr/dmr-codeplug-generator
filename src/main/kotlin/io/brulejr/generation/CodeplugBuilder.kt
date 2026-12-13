@@ -1,0 +1,97 @@
+/*
+ * Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package io.brulejr.generation
+
+import io.brulejr.account.Account
+import io.brulejr.plugin.ParameterResult
+import io.brulejr.plugin.PluginService
+import io.brulejr.pluginapi.candidate.Candidate
+import io.brulejr.pluginapi.ir.CodeplugIR
+import io.brulejr.pluginapi.ir.RadioSettings
+import io.brulejr.pluginapi.report.ReportEntry
+import io.brulejr.pluginapi.report.ReportSink
+import io.brulejr.pluginapi.target.DeviceProfile
+import io.brulejr.pluginapi.transform.TransformContext
+import io.brulejr.recipe.Recipe
+import io.brulejr.recipe.RecipeService
+
+/**
+ * The first three steps of a generation (PLAN.md §5.1): select from the viewer's pool, expand
+ * (ADR-0013), and run the recipe's transform chain with [DeviceProfile] as the transforms'
+ * device. A generation fits and writes what this makes; the preview shows it (ADR-0032).
+ */
+class CodeplugBuilder(
+    private val recipeService: RecipeService,
+    private val pluginService: PluginService,
+) {
+
+    /**
+     * @param onStep told as each step starts: `select`, `expand` (with the repeater count) or `transform`
+     * @throws IllegalStateException when a transform of the chain is not loaded or has bad settings
+     */
+    fun build(
+        viewer: Account,
+        recipe: Recipe,
+        settings: RadioSettings,
+        profile: DeviceProfile,
+        onStep: (step: String, repeaters: Int) -> Unit = { _, _ -> },
+    ): BuiltCodeplug {
+        val entries = mutableListOf<ReportEntry>()
+        onStep("select", 0)
+        val selection = recipeService.select(viewer, recipe)
+        entries += selection.report
+
+        onStep("expand", selection.candidates.repeaters.size)
+        val expansion = Expander(recipe.name, settings, recipe.spec.power(), recipe.spec.bandwidth()).expand(selection.candidates)
+        entries += expansion.report
+
+        onStep("transform", selection.candidates.repeaters.size)
+        val transformed = transform(expansion.ir, recipe, profile, entries) { selection.candidates.candidate(it) }
+        return BuiltCodeplug(selection, transformed, entries.toList())
+    }
+
+    private fun transform(
+        input: CodeplugIR,
+        recipe: Recipe,
+        profile: DeviceProfile,
+        entries: MutableList<ReportEntry>,
+        candidate: (String) -> Candidate?,
+    ): CodeplugIR = recipe.spec.transforms.fold(input) { ir, step ->
+        val plugin = pluginService.transforms().firstOrNull { it.descriptor.id == step.pluginId }
+            ?: throw IllegalStateException("the transform ${step.pluginId} is not loaded")
+        val params = when (val parsed = pluginService.parseParameters(step.pluginId, step.params)) {
+            is ParameterResult.Valid -> parsed.values
+            is ParameterResult.Invalid ->
+                throw IllegalStateException("the transform ${step.pluginId} has bad settings: ${parsed.errors.joinToString { "${it.key} ${it.message}" }}")
+        }
+        plugin.apply(
+            ir,
+            params,
+            object : TransformContext {
+                override val deviceProfile = profile
+                override val report = ReportSink { entries += it }
+                override fun candidate(id: String) = candidate(id)
+            },
+        )
+    }
+}
