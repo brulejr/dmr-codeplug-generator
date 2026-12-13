@@ -91,7 +91,7 @@ class FitGoldenTest {
             override val deviceProfile = profile
             override val report = ReportSink { entries += it }
         }
-        QdmrTargetPlugin(QdmrTargetDatafill()).write(fitted.ir, emptySequence(), { yaml }, context)
+        QdmrTargetPlugin(QdmrTargetDatafill()).write(fitted.ir, emptySequence(), { if (it == "codeplug.yaml") yaml else ByteArrayOutputStream() }, context)
         // Both files are compared before either fails, so both actual outputs are left behind.
         val results = listOf(compare("$name.yaml", yaml.toString(Charsets.UTF_8)), compare("$name-report.txt", entries.joinToString("") { line(it) }))
         results.forEach { (actual, expected) -> actual shouldBe expected }

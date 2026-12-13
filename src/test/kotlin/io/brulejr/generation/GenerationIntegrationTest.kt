@@ -165,7 +165,7 @@ class GenerationIntegrationTest(
             .andExpect { status { isOk() }; header { string("Content-Type", "application/zip") } }.andReturn().response
         download.getHeader("Content-Disposition")!! shouldContain "vermont-$tag-target-qdmr-"
         val files = unzip(download.contentAsByteArray)
-        files.keys shouldContainExactlyInAnyOrder setOf("codeplug.yaml", "report.json", "report.html")
+        files.keys shouldContainExactlyInAnyOrder setOf("codeplug.yaml", "README.txt", "report.json", "report.html")
 
         val yaml = files.getValue("codeplug.yaml")
         yaml shouldContain "name: \"Hill $tag TG 91\""

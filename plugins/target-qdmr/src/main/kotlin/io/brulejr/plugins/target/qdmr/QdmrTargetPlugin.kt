@@ -50,7 +50,7 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
         id = ID,
         version = "1.0.0",
         kind = PluginKind.TARGET,
-        name = "qdmr",
+        name = "qdmr / dmrconf",
         description = "A qdmr ${QdmrYamlWriter.FORMAT_VERSION} YAML codeplug, for qdmr or dmrconf to write to the radio, " +
             "or for the RadioFoundry Codeplug Editor.",
     )
@@ -62,11 +62,8 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
         val codeplug = withPowersOf(ir, ctx)
         out.file(datafill.fileName).use { it.write(QdmrYamlWriter().write(codeplug).toByteArray(Charsets.UTF_8)) }
         val written = CallsignDbWriter().write(contacts.iterator()) { out.file(CALLSIGN_DB) }
-        val files = mutableListOf(datafill.fileName)
-        if (written > 0) {
-            out.file(README).use { it.write(readme(ctx.deviceProfile, codeplug.settings.dmrId, written).toByteArray(Charsets.UTF_8)) }
-            files += listOf(CALLSIGN_DB, README)
-        }
+        out.file(README).use { it.write(readme(ctx.deviceProfile, codeplug.settings.dmrId, written).toByteArray(Charsets.UTF_8)) }
+        val files = listOf(datafill.fileName) + (if (written > 0) listOf(CALLSIGN_DB) else emptyList()) + README
         return WriteReport(
             files = files,
             counts = buildMap {
@@ -171,34 +168,55 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
     }
 
     /**
-     * How to load the call-sign database, with the radio's dmrconf name when the profile has one.
-     * The command passes the radio's DMR ID, so a radio too small for the whole database keeps the
-     * contacts whose IDs share its leading digits; and it warns that dmrconf 0.15's progress bar stays at 0% while it writes
-     * (the bar follows the radio's read progress, and writing the database reports none).
+     * How to write the codeplug and, when there are contacts, the call-sign database, with the radio's
+     * dmrconf name when the profile has one. dmrconf 0.15 checks a codeplug against the radio but writes it
+     * even when the check finds critical problems, so the README says to back up first and to stop at a
+     * "Crit" line. The database command passes the radio's DMR ID, so a radio too small for the whole
+     * database keeps the contacts whose IDs share its leading digits; and it warns that dmrconf 0.15's
+     * progress bar stays at 0% while it writes (the bar follows the radio's read progress, and writing the
+     * database reports none).
      */
     private fun readme(profile: DeviceProfile, dmrId: Int, contacts: Int): String {
-        val radio = DMRCONF_RADIOS[profile.id]
-        val command = "dmrconf write-db --radio=${radio ?: "<radio>"} --id=$dmrId --database=$CALLSIGN_DB"
+        val radio = DMRCONF_RADIOS[profile.id] ?: "<radio>"
+        val yaml = datafill.fileName
         return buildString {
-            appendLine("DMR contacts for qdmr's call-sign database")
+            appendLine("Codeplug for qdmr and dmrconf")
             appendLine()
-            appendLine("$CALLSIGN_DB holds $contacts contacts in the format qdmr reads. With the radio")
-            appendLine("connected, write them to it with dmrconf, which comes with qdmr:")
+            appendLine("$yaml is the codeplug. Open it in qdmr and write it to the radio from there, or")
+            appendLine("use dmrconf, which comes with qdmr. With the radio connected, first save what is on it:")
             appendLine()
-            appendLine("    $command")
+            appendLine("    dmrconf read --radio=$radio radio-backup.yaml")
             appendLine()
-            appendLine("--id is the codeplug's DMR ID: if the radio cannot hold every contact, dmrconf keeps")
-            appendLine("those whose IDs share the most leading digits with it.")
+            appendLine("then write the codeplug:")
             appendLine()
-            appendLine("dmrconf's progress bar stays at 0% while it writes the database, and it returns")
-            appendLine("without a message when it is done. An error says \"Could not upload call-sign DB\".")
-            appendLine("To watch the write instead, add --verbose.")
+            appendLine("    dmrconf write --radio=$radio --verbose $yaml")
             appendLine()
-            if (radio == null) {
-                appendLine("Replace <radio> with your radio's name; \"dmrconf --help\" lists them, for example")
-                appendLine("dm32uv for the Baofeng DM-32UV.")
-            } else {
-                appendLine("The radio keeps the contacts apart from the codeplug, so writing ${datafill.fileName}")
+            appendLine("dmrconf checks the codeplug against the radio before it writes, but it writes even")
+            appendLine("when the check fails. If it prints a line with \"Crit\", the radio may be left")
+            appendLine("unusable: write radio-backup.yaml back the same way and send the output in.")
+            appendLine("Give dmrconf only $yaml or a backup it made; it cannot read other files.")
+            if (radio == "<radio>") {
+                appendLine()
+                appendLine("Replace <radio> with your radio's name; \"dmrconf --list-radios\" lists them, for")
+                appendLine("example dm32uv for the Baofeng DM-32UV.")
+            }
+            if (contacts > 0) {
+                appendLine()
+                appendLine()
+                appendLine("DMR contacts for qdmr's call-sign database")
+                appendLine()
+                appendLine("$CALLSIGN_DB holds $contacts contacts in the format qdmr reads. Write them with:")
+                appendLine()
+                appendLine("    dmrconf write-db --radio=$radio --id=$dmrId --database=$CALLSIGN_DB")
+                appendLine()
+                appendLine("--id is the codeplug's DMR ID: if the radio cannot hold every contact, dmrconf keeps")
+                appendLine("those whose IDs share the most leading digits with it.")
+                appendLine()
+                appendLine("dmrconf's progress bar stays at 0% while it writes the database, and it returns")
+                appendLine("without a message when it is done. An error says \"Could not upload call-sign DB\".")
+                appendLine("To watch the write instead, add --verbose.")
+                appendLine()
+                appendLine("The radio keeps the contacts apart from the codeplug, so writing $yaml")
                 appendLine("leaves them in place, and writing them leaves the codeplug in place.")
             }
         }

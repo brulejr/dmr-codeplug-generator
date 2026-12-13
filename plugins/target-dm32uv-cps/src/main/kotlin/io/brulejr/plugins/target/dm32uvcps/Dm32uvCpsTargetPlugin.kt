@@ -51,7 +51,7 @@ class Dm32uvCpsTargetPlugin : TargetPlugin {
         id = ID,
         version = "1.0.0",
         kind = PluginKind.TARGET,
-        name = "DM-32UV CPS",
+        name = "DM-32UV CPS (Windows CSV import)",
         description = "CSV files for the Baofeng DM-32UV's own CPS to import: channels, zones, talkgroups, " +
             "RX group lists, scan lists, your DMR ID and, when the recipe has them, contacts.",
     )
@@ -126,6 +126,10 @@ class Dm32uvCpsTargetPlugin : TargetPlugin {
 
     private fun readme(contacts: Int): String = buildString {
         appendLine("Baofeng DM-32UV codeplug for the radio's own CPS")
+        appendLine()
+        appendLine("For the radio's Windows CPS only. dmrconf and qdmr cannot read these files, and")
+        appendLine("dmrconf writes an empty codeplug when given one. For dmrconf or qdmr, add the")
+        appendLine("\"qdmr / dmrconf\" target to the recipe instead: it gives a codeplug.yaml.")
         appendLine()
         appendLine("These CSV files use the layout of the CPS's own export. Start from a codeplug read")
         appendLine("from the radio (never File > New), then import them in this order, because each one")
