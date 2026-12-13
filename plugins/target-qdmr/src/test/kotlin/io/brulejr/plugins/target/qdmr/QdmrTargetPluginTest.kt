@@ -109,7 +109,7 @@ class QdmrTargetPluginTest {
     @Test
     fun `the DM-32UV profile holds 50,000 contacts and names its radio in the README`() {
         QdmrTargetPlugin.DM32UV.limits.maxContacts shouldBe 50_000
-        plugin.deviceProfiles.map { it.id } shouldContainExactly listOf("qdmr-generic", "dm32uv")
+        plugin.deviceProfiles.map { it.id } shouldContainExactly listOf("qdmr-generic", "dm32uv", "d168uv")
         val files = linkedMapOf<String, ByteArrayOutputStream>()
 
         plugin.write(
@@ -118,6 +118,34 @@ class QdmrTargetPluginTest {
         )
 
         files.getValue("README.txt").toString(Charsets.UTF_8) shouldContain "dmrconf write-db --radio=dm32uv --database=callsign-db.json"
+    }
+
+    @Test
+    fun `the GD-168 profile writes only low and high power and names d168uv in the README`() {
+        val entries = mutableListOf<ReportEntry>()
+        val files = linkedMapOf<String, ByteArrayOutputStream>()
+
+        plugin.write(
+            QdmrSamples.MIXED, sequenceOf(PrivateContact(1234501, "N0CALL")),
+            { name -> ByteArrayOutputStream().also { files[name] = it } }, context(entries, QdmrTargetPlugin.D168UV),
+        )
+
+        val yaml = Yaml().load<Map<String, Any?>>(files.getValue("codeplug.yaml").toString(Charsets.UTF_8))
+        val powers = list(yaml["channels"]).map { channel -> (channel.values.single() as Map<*, *>)["power"] }
+        powers.toSet() shouldBe setOf("Low", "High")
+        entries.filter { it.code == "POWER_MAPPED" }.map { it.subject }.toSet() shouldBe setOf("min power", "mid power", "max power")
+        files.getValue("README.txt").toString(Charsets.UTF_8) shouldContain "dmrconf write-db --radio=d168uv --database=callsign-db.json"
+    }
+
+    @Test
+    fun `other profiles keep every power level`() {
+        val entries = mutableListOf<ReportEntry>()
+        val yaml = ByteArrayOutputStream()
+
+        plugin.write(QdmrSamples.MIXED, emptySequence(), { yaml }, context(entries, QdmrTargetPlugin.DM32UV))
+
+        yaml.toString(Charsets.UTF_8) shouldContain "power: Mid"
+        entries.filter { it.code == "POWER_MAPPED" }.shouldBeEmpty()
     }
 
     @Test

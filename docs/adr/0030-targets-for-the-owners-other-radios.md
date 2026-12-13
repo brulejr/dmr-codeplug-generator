@@ -76,3 +76,13 @@ copied into the repository) and at qdmr 0.15.1's source:
 - **A DB25-D codeplug written from scratch, without a base file:** the `.json` holds radio
   settings the generator does not model; reproducing them invites a codeplug that loads
   but behaves differently. Rejected.
+
+## Amendments
+
+- 2026-12-12, step 5a (implementation notes; no decision changes): the `d168uv` profile on
+  the qdmr target uses qdmr 0.15.1's limits (4,000 channels, 250 zones, 250 scan lists of
+  31, 250 RX group lists of 64, 10,000 talkgroups, 500,000 call-sign entries, 16-character
+  names), with 160 channels per zone from the GD-168 manual rather than qdmr's 250. The
+  radio has only low and high power, so the qdmr target writes Min and Low as Low, and
+  Mid and Max as High, for that profile, with one `POWER_MAPPED` report entry per level
+  changed. `README.txt` names `dmrconf write-db --radio=d168uv`.
