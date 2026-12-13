@@ -46,8 +46,8 @@ data class PluginDescriptor(
         require(name.isNotBlank()) { "plugin '$id' needs a name" }
         val duplicates = parameters.groupBy { it.key }.filterValues { it.size > 1 }.keys
         require(duplicates.isEmpty()) { "plugin '$id' has duplicate parameter keys $duplicates" }
-        require(kind == PluginKind.SOURCE || parameters.none { it.type is ParameterType.Upload }) {
-            "plugin '$id': only source plugins take uploads"
+        require(kind in UPLOADING_KINDS || parameters.none { it.type is ParameterType.Upload }) {
+            "plugin '$id': only source and target plugins take uploads"
         }
     }
 
@@ -56,5 +56,8 @@ data class PluginDescriptor(
         const val ID_REGEX = "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
 
         private val ID_PATTERN = Regex(ID_REGEX)
+
+        /** Sources take the file they import; targets a base file kept with the recipe (ADR-0030). */
+        private val UPLOADING_KINDS = setOf(PluginKind.SOURCE, PluginKind.TARGET)
     }
 }

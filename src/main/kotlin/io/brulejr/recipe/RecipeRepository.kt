@@ -99,6 +99,45 @@ class RecipeRepository(private val jdbc: JdbcClient, private val json: JsonMappe
         jdbc.sql("DELETE FROM recipe WHERE id = :id").param("id", id).update()
     }
 
+    /** The files kept for [recipeId]'s targets, by target and key. */
+    fun files(recipeId: Long): List<RecipeFile> =
+        jdbc.sql("SELECT * FROM recipe_file WHERE recipe_id = :id ORDER BY target, param_key").param("id", recipeId)
+            .query { rs, _ -> file(rs) }.list()
+
+    /** Where the file for [target]'s [key] is kept, relative to the file folder; null when there is none. */
+    fun filePath(recipeId: Long, target: String, key: String): String? =
+        jdbc.sql("SELECT path FROM recipe_file WHERE recipe_id = :id AND target = :target AND param_key = :key")
+            .param("id", recipeId).param("target", target).param("key", key).query(String::class.java).optional().orElse(null)
+
+    /** Records [file] at [path], replacing the target's earlier file for the same key. */
+    fun saveFile(recipeId: Long, file: RecipeFile, path: String) {
+        jdbc.sql(
+            """
+            INSERT INTO recipe_file (recipe_id, target, param_key, filename, content_type, size_bytes, path, uploaded_at)
+            VALUES (:id, :target, :key, :filename, :type, :size, :path, :at)
+            ON CONFLICT (recipe_id, target, param_key) DO UPDATE SET filename = EXCLUDED.filename,
+                content_type = EXCLUDED.content_type, size_bytes = EXCLUDED.size_bytes, path = EXCLUDED.path,
+                uploaded_at = EXCLUDED.uploaded_at
+            """,
+        ).param("id", recipeId).param("target", file.target).param("key", file.key).param("filename", file.filename)
+            .param("type", file.contentType).param("size", file.size).param("path", path)
+            .param("at", Timestamp.from(file.uploadedAt)).update()
+    }
+
+    fun deleteFile(recipeId: Long, target: String, key: String) {
+        jdbc.sql("DELETE FROM recipe_file WHERE recipe_id = :id AND target = :target AND param_key = :key")
+            .param("id", recipeId).param("target", target).param("key", key).update()
+    }
+
+    private fun file(rs: ResultSet) = RecipeFile(
+        target = rs.getString("target"),
+        key = rs.getString("param_key"),
+        filename = rs.getString("filename"),
+        contentType = rs.getString("content_type"),
+        size = rs.getLong("size_bytes"),
+        uploadedAt = rs.getTimestamp("uploaded_at").toInstant(),
+    )
+
     /** Version 1 is the only one so far; later versions migrate older specs here (ADR-0009). */
     private fun spec(text: String, version: Int): RecipeSpec {
         check(version == RecipeSpec.VERSION) { "recipe spec version $version is not known" }

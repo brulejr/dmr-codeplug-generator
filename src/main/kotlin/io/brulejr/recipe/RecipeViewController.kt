@@ -41,6 +41,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.multipart.MultipartFile
 
 @Controller
 class RecipeViewController(
@@ -185,6 +186,77 @@ class RecipeViewController(
         return if (htmx == null) "recipe/recipe" else "recipe/transforms"
     }
 
+    /** Saves one target's settings (ADR-0030), or shows why they were refused. */
+    @PostMapping("/recipes/{id}/target-settings")
+    fun saveTargetSettings(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestParam target: String,
+        request: HttpServletRequest,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String {
+        val viewer = viewer(authentication)
+        val view = recipeService.targetSettings(recipeService.recipe(viewer, id)).firstOrNull { it.target == target }
+            ?: throw NoSuchElementException("no settings for $target")
+        val raw = ParameterForm.read(view.values, request.parameterMap)
+        val errors = recipeService.saveTargetSettings(viewer, id, target, raw)
+        if (htmx == null && errors.isEmpty()) return redirect(null, response, "/recipes/$id")
+        model.addAttribute("settingsTarget", target)
+        model.addAttribute("settingsValues", raw)
+        model.addAttribute("settingsErrors", errors)
+        model.addAttribute("message", if (errors.isEmpty()) "Settings saved" else null)
+        return settingsView(authentication, csrf, viewer, id, htmx, model)
+    }
+
+    /** Keeps an uploaded file for one of a target's upload parameters, replacing the one before. */
+    @PostMapping("/recipes/{id}/target-files")
+    fun uploadTargetFile(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestParam target: String,
+        @RequestParam key: String,
+        @RequestParam(required = false) file: MultipartFile?,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String {
+        val viewer = viewer(authentication)
+        val error = try {
+            if (file == null || file.isEmpty) "Choose a file to upload." else {
+                file.inputStream.use { recipeService.uploadTargetFile(viewer, id, target, key, file.originalFilename, file.contentType, it) }
+                null
+            }
+        } catch (e: IllegalArgumentException) {
+            e.message?.replaceFirstChar { it.uppercase() } + "."
+        }
+        if (htmx == null && error == null) return redirect(null, response, "/recipes/$id")
+        model.addAttribute("fileErrors", if (error == null) emptyMap() else mapOf("$target $key" to error))
+        model.addAttribute("message", if (error == null) "File uploaded" else null)
+        return settingsView(authentication, csrf, viewer, id, htmx, model)
+    }
+
+    @PostMapping("/recipes/{id}/target-files/delete")
+    fun deleteTargetFile(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestParam target: String,
+        @RequestParam key: String,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String {
+        val viewer = viewer(authentication)
+        recipeService.deleteTargetFile(viewer, id, target, key)
+        if (htmx == null) return redirect(null, response, "/recipes/$id")
+        model.addAttribute("message", "File removed")
+        return settingsView(authentication, csrf, viewer, id, htmx, model)
+    }
+
     @PostMapping("/recipes/{id}/delete")
     fun delete(
         authentication: Authentication,
@@ -225,7 +297,25 @@ class RecipeViewController(
         model.addAttribute("action", "/recipes/${recipe.id}")
         model.addAttribute("targetsAction", "/recipes/${recipe.id}/targets")
         model.addAttribute("transformChoices", recipeService.transformChoices())
+        model.addAttribute("targetSettings", recipeService.targetSettings(recipe))
+        model.addAttribute("maxFileMb", recipeService.datafill().maxFileSize.toMegabytes())
         model.addAttribute("submitLabel", "Save")
+    }
+
+    /** The Target settings card for htmx; the whole recipe page, with the card's state, otherwise. */
+    private fun settingsView(authentication: Authentication, csrf: CsrfToken, viewer: Account, id: Long, htmx: String?, model: Model): String {
+        val recipe = recipeService.recipe(viewer, id)
+        if (htmx == null) {
+            recipeModel(authentication, csrf, viewer, recipe, model)
+            model.addAttribute("form", RecipeForm.of(recipe))
+            model.addAttribute("errors", emptyMap<String, String>())
+            return "recipe/recipe"
+        }
+        model.addAttribute("page", PageContext.of(authentication, csrf))
+        model.addAttribute("recipeId", recipe.id)
+        model.addAttribute("views", recipeService.targetSettings(recipe))
+        model.addAttribute("maxFileMb", recipeService.datafill().maxFileSize.toMegabytes())
+        return "recipe/targetSettings"
     }
 
     private fun transformsModel(authentication: Authentication, csrf: CsrfToken, recipe: Recipe, model: Model) {

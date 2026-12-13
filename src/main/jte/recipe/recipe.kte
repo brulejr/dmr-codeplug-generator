@@ -26,6 +26,7 @@
 @import io.brulejr.recipe.RecipeForm
 @import io.brulejr.recipe.RecipePreview
 @import io.brulejr.recipe.TargetChoice
+@import io.brulejr.recipe.TargetSettingsView
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param recipe: Recipe
@@ -40,6 +41,12 @@
 @param editIndex: Int? = null
 @param editValues: Map<String, String> = emptyMap()
 @param editErrors: Map<String, String> = emptyMap()
+@param targetSettings: List<TargetSettingsView>
+@param maxFileMb: Long
+@param settingsTarget: String? = null
+@param settingsValues: Map<String, String> = emptyMap()
+@param settingsErrors: Map<String, String> = emptyMap()
+@param fileErrors: Map<String, String> = emptyMap()
 
 @template.layout(title = recipe.name, active = "recipes", page = page, content = @`
     <div class="page-header">
@@ -142,6 +149,8 @@
             </div>
             @template.recipe.transforms(page = page, recipe = recipe, choices = transformChoices, editIndex = editIndex,
                 editValues = editValues, editErrors = editErrors)
+            @template.recipe.targetSettings(page = page, recipeId = recipe.id, views = targetSettings, maxFileMb = maxFileMb,
+                settingsTarget = settingsTarget, settingsValues = settingsValues, settingsErrors = settingsErrors, fileErrors = fileErrors)
         </div>
     </div>
 `)

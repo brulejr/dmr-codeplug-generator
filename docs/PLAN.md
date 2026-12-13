@@ -587,7 +587,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 2   | Streamed contacts         | In progress (2a, 2b done; DM-32UV contacts check pending) |
 | 3   | Online feeds              | In progress (3a–3f done; manual checks pending) |
 | 4   | Recipes and transforms    | In progress (4a–4d done; qdmr and on-air check pending) |
-| 5   | The owner's other radios  | In progress (5a done; qdmr check pending) |
+| 5   | The owner's other radios  | In progress (5a–5b done; qdmr check pending) |
 | 6   | Multi-user polish         | Not started |
 | 7   | Scrapers and RepeaterBook | Not started |
 
@@ -669,7 +669,7 @@ M5 so the DM-32UV can be programmed before qdmr runs on the owner's machine.
 | Step | Delivers | Exit criteria |
 | ---- | -------- | ------------- |
 | 5a (done; qdmr check pending) | qdmr `d168uv` device profile for the GD-168: limits from qdmr 0.15.1 and the GD-168 manual; `README.txt` names `dmrconf --radio=d168uv` | [auto] golden for the `d168uv` profile; [manual] the codeplug loads in qdmr and writes to the GD-168 |
-| 5b | per-target settings: a recipe's target carries its plugin's parameters, including an uploaded base file, edited on the recipe page and passed as `TargetContext.params` | [auto] settings are checked when saved and reach the plugin; [auto] a base file is private and removed with its recipe |
+| 5b (done) | per-target settings: a recipe's target carries its plugin's parameters, including an uploaded base file, edited on the recipe page and passed as `TargetContext.params` | [auto] settings are checked when saved and reach the plugin; [auto] a base file is private and removed with its recipe |
 | 5c | `target-dm32uv-cps`: the DM-32UV CPS CSV set (channels, zones, talkgroups, RX group lists, scan lists) in the CPS's own export layout | [auto] goldens; [manual] imported into the DM-32UV CPS, written to the radio and used on air |
 | 5d | `target-anytone-cps` with a `gd168` profile: `Channel`, `RadioIDList`, `Zone`, `ScanList`, `TalkGroups`, `ReceiveGroupCallList`, `DigitalContactList` CSVs and an `.LST`; settings files from an optional base export | [auto] goldens; [manual] imported into the GD-168 CPS, written to the radio and used on air |
 | 5e | `target-cpeditor` with a `db25d` profile: a CPEditor `.json` from the uploaded base, with channels, zones, talkgroups, RX groups, scan lists and contacts replaced | [auto] goldens; [auto] the CPEditor import reads the output back to the same repeaters; [manual] opened in CPEditor, written to the DB25-D and used on air |

@@ -1,0 +1,18 @@
+info:
+  name: List Recipe Files
+  type: http
+  seq: 10
+
+http:
+  method: GET
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/files"
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

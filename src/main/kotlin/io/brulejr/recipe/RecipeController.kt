@@ -36,8 +36,10 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.multipart.MultipartFile
 
 /** A user's recipes. Bodies are [RecipeForm]: absent checkboxes are false, as in the form. */
 @RestController
@@ -69,6 +71,48 @@ class RecipeController(
     fun saveTransforms(authentication: Authentication, @PathVariable id: Long, @RequestBody steps: List<TransformStep>): ResponseEntity<Any> =
         saved(recipeService.saveTransforms(viewer(authentication), id, steps), HttpStatus.OK)
 
+    /** The files kept for the recipe's targets (ADR-0030); their settings are in the recipe's `spec.targetSettings`. */
+    @GetMapping("/{id}/files")
+    fun files(authentication: Authentication, @PathVariable id: Long): List<RecipeFile> =
+        recipeService.files(recipeService.recipe(viewer(authentication), id))
+
+    /** Replaces one target's settings, checked against its plugin's parameters; uploads are not values. */
+    @PutMapping("/{id}/targets/{plugin}/{profile}/settings")
+    fun saveTargetSettings(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable plugin: String,
+        @PathVariable profile: String,
+        @RequestBody settings: Map<String, String>,
+    ): ResponseEntity<Any> {
+        val viewer = viewer(authentication)
+        val errors = recipeService.saveTargetSettings(viewer, id, "$plugin/$profile", settings)
+        return if (errors.isEmpty()) ResponseEntity.ok(recipeService.recipe(viewer, id)) else ResponseEntity.badRequest().body(mapOf("errors" to errors))
+    }
+
+    /** Keeps `file` for one of the target's upload parameters, replacing the earlier one. */
+    @PutMapping("/{id}/targets/{plugin}/{profile}/files/{key}")
+    fun uploadTargetFile(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable plugin: String,
+        @PathVariable profile: String,
+        @PathVariable key: String,
+        @RequestParam file: MultipartFile,
+    ): RecipeFile = file.inputStream.use {
+        recipeService.uploadTargetFile(viewer(authentication), id, "$plugin/$profile", key, file.originalFilename, file.contentType, it)
+    }
+
+    @DeleteMapping("/{id}/targets/{plugin}/{profile}/files/{key}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteTargetFile(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable plugin: String,
+        @PathVariable profile: String,
+        @PathVariable key: String,
+    ) = recipeService.deleteTargetFile(viewer(authentication), id, "$plugin/$profile", key)
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(authentication: Authentication, @PathVariable id: Long) = recipeService.delete(viewer(authentication), id)
@@ -82,6 +126,9 @@ class RecipeController(
 
     @ExceptionHandler(NoSuchElementException::class)
     fun notFound(): ResponseEntity<Any> = ResponseEntity.notFound().build()
+
+    @ExceptionHandler(IllegalArgumentException::class)
+    fun refused(e: IllegalArgumentException): ResponseEntity<Any> = ResponseEntity.badRequest().body(mapOf("error" to e.message))
 
     private fun saved(result: RecipeResult, status: HttpStatus): ResponseEntity<Any> =
         if (result.recipe != null) ResponseEntity.status(status).body(result.recipe)

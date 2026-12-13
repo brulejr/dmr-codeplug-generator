@@ -34,6 +34,7 @@ services:
       LOCAL_ADMIN_PASSWORD: ${LOCAL_ADMIN_PASSWORD:?run scripts/bootstrap.sh first}
       # Uploaded source files, kept with their runs (PLAN.md §6.3).
       DMR_INGEST_UPLOAD_DIR: /data/uploads
+      DMR_RECIPE_FILE_DIR: /data/uploads/recipes
       DMR_GENERATION_ARTIFACT_DIR: /data/artifacts
       DMR_CONTACTS_CACHE_DIR: /data/contacts-cache
     ports:

@@ -86,3 +86,16 @@ copied into the repository) and at qdmr 0.15.1's source:
   radio has only low and high power, so the qdmr target writes Min and Low as Low, and
   Mid and Max as High, for that profile, with one `POWER_MAPPED` report entry per level
   changed. `README.txt` names `dmrconf write-db --radio=d168uv`.
+- 2026-12-12, step 5b (implementation notes; no decision changes): target plugins may now
+  declare `Upload` parameters, as sources could. A target's value settings live in the
+  recipe's spec (`targetSettings`, keyed `plugin/profile`) and are checked against the
+  plugin's parameters when saved. Uploaded files are recorded in `recipe_file` (migration
+  V9) and kept under `dmr.recipe.file-dir` (`/data/uploads/recipes` in the `uploads`
+  volume), one per target and key, up to `dmr.recipe.max-file-size` (5 MB); a new upload
+  replaces the old one. The plugin reads a file through `TargetContext.file(key)`.
+  Generating is refused, naming the target, while its settings are invalid or a required
+  file is missing. Taking a target off a recipe removes its settings and files, and
+  deleting the recipe removes all of them. The recipe page has a Target settings card,
+  shown when a target has settings; the REST API has
+  `PUT /api/recipes/{id}/targets/{plugin}/{profile}/settings`,
+  `PUT` and `DELETE .../files/{key}`, and `GET /api/recipes/{id}/files`.

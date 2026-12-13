@@ -103,6 +103,11 @@ class GenerationService(
             } catch (e: IllegalStateException) {
                 throw GenerationRefusedException("This recipe cannot run: ${e.message}. Remove that target or load its plugin.")
             }
+            try {
+                recipeService.targetInput(recipe, it)
+            } catch (e: IllegalStateException) {
+                throw GenerationRefusedException("This recipe cannot run yet: ${e.message}.")
+            }
         }
         val settings = RadioSettings(callsign = callsign, dmrId = dmrId, introLines = listOf(callsign))
         return targets.map { recipeTarget ->
@@ -222,10 +227,12 @@ class GenerationService(
             files[name] = file
             Files.newOutputStream(file)
         }
+        val input = recipeService.targetInput(recipe, recipeTarget)
         val context = object : TargetContext {
-            override val params = ParameterValues()
+            override val params = input.params
             override val deviceProfile = profile
             override val report = ReportSink { entries += it }
+            override fun file(key: String) = input.files[key]
         }
         val contacts = recipe.spec.contacts
         val written = if (contacts.enabled) {

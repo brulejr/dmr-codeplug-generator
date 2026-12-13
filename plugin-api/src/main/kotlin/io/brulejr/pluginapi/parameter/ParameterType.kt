@@ -82,7 +82,10 @@ sealed interface ParameterType {
         override val kind: String get() = "distance"
     }
 
-    /** A file uploaded with an import; it reaches the plugin as `SourceContext.upload`, not as a value. */
+    /**
+     * A file, never a value: a source's import reaches it as `SourceContext.upload`, a target's
+     * base file, kept with the recipe, as `TargetContext.file(key)` (ADR-0030).
+     */
     data class Upload(val accept: List<String>) : ParameterType {
         override val kind: String get() = "upload"
     }

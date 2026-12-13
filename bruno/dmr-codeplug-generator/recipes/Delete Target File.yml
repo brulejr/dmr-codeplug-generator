@@ -1,0 +1,18 @@
+info:
+  name: Delete Target File
+  type: http
+  seq: 12
+
+http:
+  method: DELETE
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/targets/target-qdmr/qdmr-generic/files/base"
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
