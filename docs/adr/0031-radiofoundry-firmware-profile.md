@@ -1,6 +1,6 @@
 # ADR-0031: A qdmr profile for radios running RadioFoundry firmware
 
-- Status: proposed
+- Status: accepted (2026-12-13)
 - Date: 2026-12-13
 - Deciders: owner, Claude
 
@@ -38,13 +38,13 @@ DB25-D stays on stock firmware, so the CPEditor step stays.
 2. **Limits** are the editor's: 1,024 channels; 68 zones of 80 channels; 1,024 talkgroups; 76 RX group lists of 32;
    16-character names. No contact cap: the editor fits the ID database to the radio.
 3. **What the profile writes differently from other qdmr profiles:**
-   1. The boot text goes in `settings.boot` (`message1`, `message2`), qdmr 0.15's own form, which the editor reads.
-      Other profiles keep `introLine1`/`introLine2` and their goldens unchanged.
-   2. No scan lists, and channels name none. The run report says how many were dropped (`SCAN_LISTS_DROPPED`).
-   3. Contacts go to `radioid-users.csv`, in the columns of RadioID's `user.csv`
-      (`RADIO_ID,CALLSIGN,FIRST_NAME,LAST_NAME,CITY,STATE,COUNTRY`), not `callsign-db.json`.
-   4. A `README.txt` is always written. It gives the editor steps: read the radio, open `codeplug.yaml`, import
-      `radioid-users.csv` on the DMR ID Database tab, write.
+    1. The boot text goes in `settings.boot` (`message1`, `message2`), qdmr 0.15's own form, which the editor reads.
+       Other profiles keep `introLine1`/`introLine2` and their goldens unchanged.
+    2. No scan lists, and channels name none. The run report says how many were dropped (`SCAN_LISTS_DROPPED`).
+    3. Contacts go to `radioid-users.csv`, in the columns of RadioID's `user.csv`
+       (`RADIO_ID,CALLSIGN,FIRST_NAME,LAST_NAME,CITY,STATE,COUNTRY`), not `callsign-db.json`.
+    4. A `README.txt` is always written. It gives the editor steps: read the radio, open `codeplug.yaml`, import
+       `radioid-users.csv` on the DMR ID Database tab, write.
 4. **Power levels** are written as for other profiles (`Min`..`Max`). The firmware maps qdmr's levels onto the
    radio's own.
 
