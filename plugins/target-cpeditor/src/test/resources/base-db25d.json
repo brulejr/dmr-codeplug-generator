@@ -1,0 +1,93 @@
+{
+  "Device info": {
+    "Factory Number": "0000000",
+    "Serial Number": "00000000",
+    "Model Number": "DB_25D",
+    "FW Version": "MADE.UP.FIRMWARE",
+    "Frequency range": "F136-480",
+    "Update date": "01/01/2026 00:00",
+    "Firmware ID": "MADE-UP",
+    "FrequencyRangeSet": [
+      "136-174",
+      "400-480"
+    ]
+  },
+  "Basic parameters": {
+    "Radio name": "OLDNAME",
+    "DMR ID": 7654321,
+    "Language": "English",
+    "TimeoutTimer": 180,
+    "Squelch A level": 3
+  },
+  "Common menu parameters": {
+    "Contact list": "ON",
+    "Zone list on/off": "ON"
+  },
+  "Prompt Tone": {
+    "Key tone": "OFF",
+    "Key tone vol": 4
+  },
+  "APRS": {
+    "Beacon": "OFF",
+    "AX25 Your Callsign": "N0CALL",
+    "DMR channels": [
+      {
+        "Zone ID": 65535,
+        "Channel ID": 65535,
+        "Call Type": "PRIVATE",
+        "PTT": "OFF",
+        "Report Slot": "CURRENT",
+        "APRS TG": 0
+      },
+      {
+        "Zone ID": 2,
+        "Channel ID": 3,
+        "Call Type": "GROUP",
+        "PTT": "OFF",
+        "Report Slot": "CURRENT",
+        "APRS TG": 9
+      }
+    ]
+  },
+  "Encryption": {
+    "Encryption Level": "Off",
+    "Encryption Data": []
+  },
+  "Quick messages": [
+    "Hello",
+    "Made-up message"
+  ],
+  "Contacts": [
+    {
+      "ID": 1,
+      "Name": "Old TG",
+      "DMR ID": 1,
+      "Type": "Group"
+    }
+  ],
+  "Scan lists": [
+    {
+      "Name": "Old scan",
+      "Talkback": "Off",
+      "Scan TX Mode": "Current Channel",
+      "Appointed channel group ID": 0,
+      "Appointed channel channel ID": 0,
+      "Selected channels": []
+    }
+  ],
+  "RX groups": [
+    {
+      "Name": "Old group",
+      "Contacts": [
+        "Old TG"
+      ]
+    }
+  ],
+  "Zones": [
+    {
+      "ID": 1,
+      "Name": "Old zone",
+      "Channels": []
+    }
+  ]
+}
