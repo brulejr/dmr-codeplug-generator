@@ -20,6 +20,7 @@
   SOFTWARE.
 --%>
 @import io.brulejr.generation.GenerationReport
+@import io.brulejr.generation.SHOWN_PER_CODE
 @import io.brulejr.generation.GenerationRun
 @import io.brulejr.generation.GenerationStatus
 @import io.brulejr.pluginapi.report.Severity
@@ -82,7 +83,7 @@
                 </div>
                 !{val hidden = report.hiddenCounts()}
                 @if(hidden.isNotEmpty())
-                    <div class="card-footer small text-body-secondary">Only the first ${GenerationReport.SHOWN_PER_CODE} entries of each code are shown:
+                    <div class="card-footer small text-body-secondary">Only the first ${SHOWN_PER_CODE} entries of each code are shown:
                         ${hidden.entries.joinToString(", ") { "${it.key} has ${it.value} more" }}. The ZIP's <code>report.json</code> holds them all.</div>
                 @endif
             @endif

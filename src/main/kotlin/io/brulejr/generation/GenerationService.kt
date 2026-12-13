@@ -24,24 +24,19 @@ package io.brulejr.generation
 
 import io.brulejr.account.Account
 import io.brulejr.contacts.ContactsService
-import io.brulejr.plugin.ParameterResult
-import io.brulejr.plugin.PluginService
 import io.brulejr.pluginapi.StableIds
-import io.brulejr.pluginapi.candidate.Candidate
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.RadioSettings
-import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportSink
 import io.brulejr.pluginapi.report.ReportStage
 import io.brulejr.pluginapi.report.Severity
 import io.brulejr.pluginapi.target.ArtifactSink
+import io.brulejr.pluginapi.target.DeviceLimits
 import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.pluginapi.target.TargetContext
 import io.brulejr.pluginapi.target.TargetPlugin
 import io.brulejr.pluginapi.target.WriteReport
-import io.brulejr.pluginapi.transform.TransformContext
-import io.brulejr.pluginapi.transform.TransformPlugin
 import io.brulejr.recipe.Recipe
 import io.brulejr.recipe.RecipeContacts
 import io.brulejr.recipe.RecipeService
@@ -67,7 +62,7 @@ import java.util.concurrent.Semaphore
 class GenerationService(
     private val repository: GenerationRepository,
     private val recipeService: RecipeService,
-    private val pluginService: PluginService,
+    private val builder: CodeplugBuilder,
     private val contactsService: ContactsService,
     private val packager: ArtifactPackager,
     private val progress: GenerationProgress,
@@ -117,6 +112,45 @@ class GenerationService(
             executor.submit { execute(runId, viewer, recipe, recipeTarget, settings) }
             run(viewer, runId)
         }
+    }
+
+    /**
+     * The viewer's recipe as a codeplug before the fit to a device (ADR-0032): selected, expanded
+     * and run through its transform chain with no device limits, from the pool as it is now.
+     *
+     * @throws GenerationRefusedException when a transform of the chain is not loaded or has bad settings
+     * @throws NoSuchElementException if the recipe is not the viewer's
+     */
+    fun preview(viewer: Account, recipeId: Long): CodeplugPreview {
+        val recipe = recipeService.recipe(viewer, recipeId)
+        val built = try {
+            builder.build(viewer, recipe, PREVIEW_SETTINGS, NO_RADIO)
+        } catch (e: IllegalStateException) {
+            throw GenerationRefusedException("The codeplug cannot be built: ${e.message}.")
+        }
+        val ir = built.ir
+        val channels = PreviewChannel.of(ir)
+        return CodeplugPreview(
+            counts = linkedMapOf(
+                "repeaters" to built.selection.candidates.repeaters.size,
+                "simplex" to built.selection.candidates.simplex.size,
+                "channels" to channels.size,
+                "dmrChannels" to channels.count { it.mode == "DMR" },
+                "fmChannels" to channels.count { it.mode == "FM" },
+                "zones" to ir.zones.size,
+                "scanLists" to ir.scanLists.size,
+                "rxGroupLists" to ir.rxGroupLists.size,
+                "talkgroups" to ir.talkgroups.size,
+                "warnings" to built.entries.count { it.severity == Severity.WARN },
+                "errors" to built.entries.count { it.severity == Severity.ERROR },
+            ),
+            channels = channels,
+            zones = ir.zones,
+            scanLists = ir.scanLists,
+            rxGroupLists = ir.rxGroupLists,
+            talkgroups = ir.talkgroups,
+            entries = built.entries,
+        )
     }
 
     fun run(viewer: Account, id: Long): GenerationRun = repository.run(viewer.id!!, id) ?: throw NoSuchElementException("no generation $id")
@@ -200,16 +234,16 @@ class GenerationService(
         val entries = mutableListOf<ReportEntry>()
         val (target, profile) = recipeService.resolve(recipeTarget)
 
-        progress.publish(runId, ProgressEvent("select", "Selecting from your pool", 10))
-        val selection = recipeService.select(viewer, recipe)
-        entries += selection.report
-
-        progress.publish(runId, ProgressEvent("expand", "Making channels from ${selection.candidates.repeaters.size} repeaters", 30))
-        val expansion = Expander(recipe.name, settings, recipe.spec.power(), recipe.spec.bandwidth()).expand(selection.candidates)
-        entries += expansion.report
-
-        progress.publish(runId, ProgressEvent("transform", "Running the transform chain", 50))
-        val transformed = transform(expansion.ir, recipe, profile, entries) { selection.candidates.candidate(it) }
+        val built = builder.build(viewer, recipe, settings, profile) { step, repeaters ->
+            when (step) {
+                "select" -> progress.publish(runId, ProgressEvent("select", "Selecting from your pool", 10))
+                "expand" -> progress.publish(runId, ProgressEvent("expand", "Making channels from $repeaters repeaters", 30))
+                "transform" -> progress.publish(runId, ProgressEvent("transform", "Running the transform chain", 50))
+            }
+        }
+        val selection = built.selection
+        val transformed = built.ir
+        entries += built.entries
 
         progress.publish(runId, ProgressEvent("fit", "Fitting to ${profile.name}", 60))
         val fitted = DeviceFitter(profile).fit(transformed)
@@ -313,40 +347,6 @@ class GenerationService(
         return result
     }
 
-    private fun transform(
-        input: CodeplugIR,
-        recipe: Recipe,
-        profile: DeviceProfile,
-        entries: MutableList<ReportEntry>,
-        candidate: (String) -> Candidate?,
-    ): CodeplugIR = recipe.spec.transforms.fold(input) { ir, step ->
-        val plugin = pluginService.transforms().firstOrNull { it.descriptor.id == step.pluginId }
-            ?: throw IllegalStateException("the transform ${step.pluginId} is not loaded")
-        val params = when (val parsed = pluginService.parseParameters(step.pluginId, step.params)) {
-            is ParameterResult.Valid -> parsed.values
-            is ParameterResult.Invalid ->
-                throw IllegalStateException("the transform ${step.pluginId} has bad settings: ${parsed.errors.joinToString { "${it.key} ${it.message}" }}")
-        }
-        apply(plugin, ir, params, profile, entries, candidate)
-    }
-
-    private fun apply(
-        plugin: TransformPlugin,
-        ir: CodeplugIR,
-        params: ParameterValues,
-        profile: DeviceProfile,
-        entries: MutableList<ReportEntry>,
-        candidate: (String) -> Candidate?,
-    ): CodeplugIR = plugin.apply(
-        ir,
-        params,
-        object : TransformContext {
-            override val deviceProfile = profile
-            override val report = ReportSink { entries += it }
-            override fun candidate(id: String) = candidate(id)
-        },
-    )
-
     private fun finishFailed(runId: Long, error: String) {
         repository.fail(runId, error, Instant.now(clock))
         progress.finished(runId)
@@ -359,6 +359,12 @@ class GenerationService(
 
     private companion object {
         const val STAGING = "staging"
+
+        /** The preview's radio settings: expansion needs some, and the preview never shows or writes them. */
+        val PREVIEW_SETTINGS = RadioSettings(callsign = "PREVIEW", dmrId = 1)
+
+        /** The transforms' device in the preview: a radio without limits, so nothing is fitted (ADR-0032). */
+        val NO_RADIO = DeviceProfile(id = "none", name = "No radio", limits = DeviceLimits.NONE)
         val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm").withZone(ZoneOffset.UTC)
     }
 }

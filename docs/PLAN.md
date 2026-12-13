@@ -538,7 +538,7 @@ light/dark toggle and a user menu, toasts for notices and errors, a confirm dial
 | Dashboard     | recent generations, source health badges (polling `hx-trigger="every 30s"`)                                                      |
 | Sources       | list, run now, run history; upload form with progress                                                                            |
 | Pool browser  | filter by area/network/mode, live search (`hx-trigger="keyup changed delay:300ms"`), provenance per record, edit fields and undo per field, add and hide records (step 1e), map later |
-| Recipe editor | selection filters, ordered transform chain (add, reorder, remove rows), one or more targets, each with a device (ADR-0028); preview counts update as filters change |
+| Recipe editor | selection filters, ordered transform chain (add, reorder, remove rows), one or more targets, each with a device (ADR-0028); preview counts update as filters change; the codeplug before device fitting, reloaded when the chain changes (ADR-0032) |
 | Generate      | run with live progress (SSE via htmx 4's `hx-sse` extension, §5.7), report, download                                             |
 | Profile       | callsign, DMR ID                                                                                                                 |
 | Admin         | plugins on/off, schedules, users                                                                                                 |
@@ -586,7 +586,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 1   | First end-to-end codeplug | In progress (qdmr and DM-32UV checks pending) |
 | 2   | Streamed contacts         | In progress (2a, 2b done; DM-32UV contacts check pending) |
 | 3   | Online feeds              | In progress (3a–3f done; manual checks pending) |
-| 4   | Recipes and transforms    | In progress (4a–4d done; qdmr and on-air check pending) |
+| 4   | Recipes and transforms    | In progress (4a–4e done; qdmr, on-air and preview checks pending) |
 | 5   | The owner's other radios  | In progress (5a–5d done; qdmr, CPS and RadioFoundry checks pending) |
 | 6   | Multi-user polish         | Not started |
 | 7   | Scrapers and RepeaterBook | Not started |
@@ -657,6 +657,7 @@ yet.
 | 4b (done) | `transform-core` module and the recipe editor's Transforms card (add, move, remove, parameters per plugin); first transform: Names (template, abbreviations, fitted to the device) | [auto] the chain runs in order with each step's parameters; [auto] bad parameters are refused when saving; [auto] Names goldens for two name lengths |
 | 4c (done) | Zones (site, city, region, network, band, one) and Scan lists (per zone, none) transforms; new recipes start with Zones, Names, Scan lists and Order | [auto] goldens per zone mode; [auto] each channel scans its zone's list |
 | 4d (done; on-air check pending) | Order transform; recipe settings for power and analog bandwidth; selection by network and mode | [auto] a one-repeater change gives a one-zone diff; [auto] power, bandwidth and filters reach the output; [manual] a DM-32UV codeplug from a real recipe loads in qdmr and works on air |
+| 4e (done; [manual] check pending) | neutral codeplug preview (ADR-0032): a Codeplug card below Generations on the recipe page with the codeplug before the fit to a device (select, expand, transform chain), with zones and their channels, talkgroups, RX group lists, scan lists and the report entries; reloads when the chain changes; a channel row budget; `GET /api/recipes/{id}/codeplug` | [auto] the preview matches a generation's codeplug for a profile without limits; [auto] names stay whole and zones are not split where a radio's profile would fit them; [auto] the card renders for an operator without a callsign, and not for another user's recipe; [auto] zones past the row budget show counts only; [auto] a Transforms card change asks the card to reload; [manual] the owner's GD-168 recipe shows its zones and channels before generating |
 
 ### M5 The owner's other radios
 
@@ -768,3 +769,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D29 | Fitting a codeplug to its radio; the first transforms | fit to device is a core step after the transforms, cutting and splitting in a fixed order with every change reported; full DM-32UV limits; `transform-core` with Zones, Names, Scan lists, Order; Transforms card in the recipe editor; power, bandwidth, network and mode in recipes | 0029 |
 | D30 | Targets for the owner's other radios | GD-168 through qdmr (`d168uv`) and its CPS's AnyTone CSV set; DB25-D through CPEditor `.json` from an uploaded base; a DM-32UV CPS CSV target; per-target settings in recipes | 0030 |
 | D31 | RadioFoundry firmware | A qdmr profile `radiofoundry` with the Codeplug Editor's limits; contacts as a RadioID `user.csv` | 0031 |
+| D32 | Seeing a recipe's codeplug before generating (proposed) | the codeplug before device fitting, from the same select, expand and transform code as a generation; a Codeplug card on the recipe page with a row budget; `GET /api/recipes/{id}/codeplug` | 0032 |

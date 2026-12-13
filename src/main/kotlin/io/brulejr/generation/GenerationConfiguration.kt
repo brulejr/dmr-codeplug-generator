@@ -55,10 +55,14 @@ class GenerationConfiguration {
     fun generationExecutor(): ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
 
     @Bean
+    fun codeplugBuilder(recipeService: RecipeService, pluginService: PluginService): CodeplugBuilder =
+        CodeplugBuilder(recipeService, pluginService)
+
+    @Bean
     fun generationService(
         generationRepository: GenerationRepository,
         recipeService: RecipeService,
-        pluginService: PluginService,
+        codeplugBuilder: CodeplugBuilder,
         contactsService: ContactsService,
         artifactPackager: ArtifactPackager,
         generationProgress: GenerationProgress,
@@ -66,7 +70,7 @@ class GenerationConfiguration {
         generationDatafill: GenerationDatafill,
         clock: Clock,
     ): GenerationService = GenerationService(
-        generationRepository, recipeService, pluginService, contactsService, artifactPackager, generationProgress,
+        generationRepository, recipeService, codeplugBuilder, contactsService, artifactPackager, generationProgress,
         generationExecutor, generationDatafill, clock,
     )
 

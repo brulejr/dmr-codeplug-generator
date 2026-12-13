@@ -138,6 +138,12 @@
                     <div class="card-body text-body-secondary small">Loading...</div>
                 </div>
             </div>
+            <div class="card">
+                <div class="card-header"><i class="bi bi-diagram-3"></i>Codeplug</div>
+                <div id="codeplug-preview" hx-get="/recipes/${recipe.id}/codeplug" hx-trigger="load, recipe-chain-changed">
+                    <div class="card-body text-body-secondary small">Building the codeplug...</div>
+                </div>
+            </div>
         </div>
         <div class="col-xl-5">
             <div class="card">

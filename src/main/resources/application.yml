@@ -101,3 +101,5 @@ dmr:
     max-concurrent: 2
     # ZIPs older than this are removed by the daily purge.
     retention: 7d
+    # Channels the recipe page's codeplug preview lists; later zones show counts only.
+    preview-channel-rows: 2000

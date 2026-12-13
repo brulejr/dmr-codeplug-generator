@@ -149,6 +149,7 @@ class RecipeViewController(
     ): String {
         val recipe = recipeService.changeTransforms(viewer(authentication), id, op, index, addTransform)
         if (htmx == null) return redirect(null, response, "/recipes/$id")
+        response.setHeader("HX-Trigger", CHAIN_CHANGED)
         transformsModel(authentication, csrf, recipe, model)
         return "recipe/transforms"
     }
@@ -177,6 +178,7 @@ class RecipeViewController(
             model.addAttribute("form", RecipeForm.of(recipe))
             model.addAttribute("errors", emptyMap<String, String>())
         } else {
+            if (errors.isEmpty()) response.setHeader("HX-Trigger", CHAIN_CHANGED)
             transformsModel(authentication, csrf, recipe, model)
         }
         model.addAttribute("editIndex", index)
@@ -332,4 +334,9 @@ class RecipeViewController(
     }
 
     private fun viewer(authentication: Authentication): Account = accountService.currentAccount(LoginIdentity.of(authentication))
+
+    private companion object {
+        /** Asks the page's Codeplug card to reload, as the transform chain changed (ADR-0032). */
+        const val CHAIN_CHANGED = """{"recipe-chain-changed": {"target": "#codeplug-preview"}}"""
+    }
 }
