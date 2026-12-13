@@ -39,6 +39,7 @@ dependencies {
     implementation(project(":plugins:target-qdmr"))
     implementation(project(":plugins:target-dm32uv-cps"))
     implementation(project(":plugins:target-anytone-cps"))
+    implementation(project(":plugins:target-cpeditor"))
     implementation(project(":plugins:transform-core"))
     implementation(platform(libs.spring.boot.dependencies))
     implementation(libs.spring.boot.starter.webmvc)

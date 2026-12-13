@@ -1,0 +1,400 @@
+{
+  "Device info": {
+    "Factory Number": "0000000",
+    "Serial Number": "00000000",
+    "Model Number": "DB_25D",
+    "FW Version": "MADE.UP.FIRMWARE",
+    "Frequency range": "F136-480",
+    "Update date": "01/01/2026 00:00",
+    "Firmware ID": "MADE-UP",
+    "FrequencyRangeSet": [
+      "136-174",
+      "400-480"
+    ]
+  },
+  "Basic parameters": {
+    "Radio name": "N0CALL",
+    "DMR ID": 1234567,
+    "Language": "English",
+    "TimeoutTimer": 180,
+    "Squelch A level": 3
+  },
+  "Common menu parameters": {
+    "Contact list": "ON",
+    "Zone list on/off": "ON"
+  },
+  "Prompt Tone": {
+    "Key tone": "OFF",
+    "Key tone vol": 4
+  },
+  "APRS": {
+    "Beacon": "OFF",
+    "AX25 Your Callsign": "N0CALL",
+    "DMR channels": [
+      {
+        "Zone ID": 65535,
+        "Channel ID": 65535,
+        "Call Type": "PRIVATE",
+        "PTT": "OFF",
+        "Report Slot": "CURRENT",
+        "APRS TG": 0
+      },
+      {
+        "Zone ID": 65535,
+        "Channel ID": 65535,
+        "Call Type": "GROUP",
+        "PTT": "OFF",
+        "Report Slot": "CURRENT",
+        "APRS TG": 9
+      }
+    ]
+  },
+  "Encryption": {
+    "Encryption Level": "Off",
+    "Encryption Data": []
+  },
+  "Quick messages": [
+    "Hello",
+    "Made-up message"
+  ],
+  "Contacts": [
+    {
+      "ID": 1,
+      "Name": "Local",
+      "DMR ID": 9,
+      "Type": "Group"
+    },
+    {
+      "ID": 2,
+      "Name": "Worldwide",
+      "DMR ID": 91,
+      "Type": "Group"
+    },
+    {
+      "ID": 3,
+      "Name": "TAC 310",
+      "DMR ID": 310,
+      "Type": "Group"
+    },
+    {
+      "ID": 4,
+      "Name": "Parrot",
+      "DMR ID": 9990,
+      "Type": "Private"
+    },
+    {
+      "ID": 5,
+      "Name": "All Call",
+      "DMR ID": 16777215,
+      "Type": "All"
+    }
+  ],
+  "Scan lists": [
+    {
+      "Name": "FM",
+      "Talkback": "On",
+      "Scan TX Mode": "Current Channel",
+      "Appointed channel group ID": 0,
+      "Appointed channel channel ID": 0,
+      "Selected channels": [
+        {
+          "Group": "Repeaters",
+          "Channel": "Sample FM"
+        },
+        {
+          "Group": "Repeaters",
+          "Channel": "Odd \"FM|#2"
+        },
+        {
+          "Group": "Simplex",
+          "Channel": "2m Calling"
+        }
+      ]
+    }
+  ],
+  "RX groups": [
+    {
+      "Name": "Local",
+      "Contacts": [
+        "Local",
+        "TAC 310"
+      ]
+    },
+    {
+      "Name": "Wide area",
+      "Contacts": [
+        "Worldwide"
+      ]
+    }
+  ],
+  "Zones": [
+    {
+      "ID": 1,
+      "Name": "Repeaters",
+      "Channels": [
+        {
+          "ID": 1,
+          "Type": "DIGITAL",
+          "Name": "Sample Lcl",
+          "Rx Freq": 442000000,
+          "Tx Freq": 447000000,
+          "Tx Power": "HIGH",
+          "Rx only": "OFF",
+          "Alarm": "OFF",
+          "Prompt": "OFF",
+          "PCT": "PATCS",
+          "DMR Mode": "Double Slot",
+          "TS Rx": "TS2",
+          "TS Tx": "TS2",
+          "RX CC": 1,
+          "TX CC": 1,
+          "MSG Type": "UNCONFIRMED",
+          "TX Policy": "IMPOLITE",
+          "RXGroup Name": "Local",
+          "Scan List Name": "OFF",
+          "Contact Name": "Local",
+          "EAS": "OFF",
+          "Bandwidth": "12.5KHz",
+          "Tone Type Tx": "OFF",
+          "Tone Tx": "0",
+          "Tone Type Rx": "OFF",
+          "Tone Rx": "0",
+          "APRS Channel": 0,
+          "Relay Monitor": "OFF",
+          "Relay Mode": "OFF",
+          "Encryption": 0
+        },
+        {
+          "ID": 2,
+          "Type": "DIGITAL",
+          "Name": "Sample WW",
+          "Rx Freq": 442000000,
+          "Tx Freq": 447000000,
+          "Tx Power": "HIGH",
+          "Rx only": "OFF",
+          "Alarm": "OFF",
+          "Prompt": "OFF",
+          "PCT": "PATCS",
+          "DMR Mode": "Double Slot",
+          "TS Rx": "TS1",
+          "TS Tx": "TS1",
+          "RX CC": 1,
+          "TX CC": 1,
+          "MSG Type": "UNCONFIRMED",
+          "TX Policy": "IMPOLITE",
+          "RXGroup Name": "Wide area",
+          "Scan List Name": "OFF",
+          "Contact Name": "Worldwide",
+          "EAS": "OFF",
+          "Bandwidth": "12.5KHz",
+          "Tone Type Tx": "OFF",
+          "Tone Tx": "0",
+          "Tone Type Rx": "OFF",
+          "Tone Rx": "0",
+          "APRS Channel": 0,
+          "Relay Monitor": "OFF",
+          "Relay Mode": "OFF",
+          "Encryption": 0
+        },
+        {
+          "ID": 3,
+          "Type": "DIGITAL",
+          "Name": "Smpl Prrt",
+          "Rx Freq": 442000000,
+          "Tx Freq": 447000000,
+          "Tx Power": "HIGH",
+          "Rx only": "OFF",
+          "Alarm": "OFF",
+          "Prompt": "OFF",
+          "PCT": "PATCS",
+          "DMR Mode": "Double Slot",
+          "TS Rx": "TS1",
+          "TS Tx": "TS1",
+          "RX CC": 1,
+          "TX CC": 1,
+          "MSG Type": "UNCONFIRMED",
+          "TX Policy": "IMPOLITE",
+          "RXGroup Name": "OFF",
+          "Scan List Name": "OFF",
+          "Contact Name": "Parrot",
+          "EAS": "OFF",
+          "Bandwidth": "12.5KHz",
+          "Tone Type Tx": "OFF",
+          "Tone Tx": "0",
+          "Tone Type Rx": "OFF",
+          "Tone Rx": "0",
+          "APRS Channel": 0,
+          "Relay Monitor": "OFF",
+          "Relay Mode": "OFF",
+          "Encryption": 0
+        },
+        {
+          "ID": 4,
+          "Type": "ANALOG",
+          "Name": "Sample FM",
+          "Rx Freq": 146940000,
+          "Tx Freq": 146340000,
+          "Tx Power": "HIGH",
+          "Rx only": "OFF",
+          "Alarm": "OFF",
+          "Prompt": "OFF",
+          "PCT": "PATCS",
+          "DMR Mode": "Double Slot",
+          "TS Rx": "TS1",
+          "TS Tx": "TS1",
+          "RX CC": 1,
+          "TX CC": 1,
+          "MSG Type": "UNCONFIRMED",
+          "TX Policy": "IMPOLITE",
+          "RXGroup Name": "OFF",
+          "Scan List Name": "FM",
+          "Contact Name": "OFF",
+          "EAS": "OFF",
+          "Bandwidth": "25KHz",
+          "Tone Type Tx": "CTCSS",
+          "Tone Tx": "100.0",
+          "Tone Type Rx": "CTCSS",
+          "Tone Rx": "100.0",
+          "APRS Channel": 0,
+          "Relay Monitor": "OFF",
+          "Relay Mode": "OFF",
+          "Encryption": 0
+        },
+        {
+          "ID": 5,
+          "Type": "ANALOG",
+          "Name": "Odd \"FM|#2",
+          "Rx Freq": 445512500,
+          "Tx Freq": 440512500,
+          "Tx Power": "LOW",
+          "Rx only": "OFF",
+          "Alarm": "OFF",
+          "Prompt": "OFF",
+          "PCT": "PATCS",
+          "DMR Mode": "Double Slot",
+          "TS Rx": "TS1",
+          "TS Tx": "TS1",
+          "RX CC": 1,
+          "TX CC": 1,
+          "MSG Type": "UNCONFIRMED",
+          "TX Policy": "IMPOLITE",
+          "RXGroup Name": "OFF",
+          "Scan List Name": "FM",
+          "Contact Name": "OFF",
+          "EAS": "OFF",
+          "Bandwidth": "12.5KHz",
+          "Tone Type Tx": "DCS",
+          "Tone Tx": "023",
+          "Tone Type Rx": "DCS",
+          "Tone Rx": "023I",
+          "APRS Channel": 0,
+          "Relay Monitor": "OFF",
+          "Relay Mode": "OFF",
+          "Encryption": 0
+        }
+      ]
+    },
+    {
+      "ID": 2,
+      "Name": "Simplex",
+      "Channels": [
+        {
+          "ID": 1,
+          "Type": "ANALOG",
+          "Name": "2m Calling",
+          "Rx Freq": 146520000,
+          "Tx Freq": 146520000,
+          "Tx Power": "LOW",
+          "Rx only": "OFF",
+          "Alarm": "OFF",
+          "Prompt": "OFF",
+          "PCT": "PATCS",
+          "DMR Mode": "Simplex",
+          "TS Rx": "TS1",
+          "TS Tx": "TS1",
+          "RX CC": 1,
+          "TX CC": 1,
+          "MSG Type": "UNCONFIRMED",
+          "TX Policy": "IMPOLITE",
+          "RXGroup Name": "OFF",
+          "Scan List Name": "FM",
+          "Contact Name": "OFF",
+          "EAS": "OFF",
+          "Bandwidth": "25KHz",
+          "Tone Type Tx": "OFF",
+          "Tone Tx": "0",
+          "Tone Type Rx": "OFF",
+          "Tone Rx": "0",
+          "APRS Channel": 0,
+          "Relay Monitor": "OFF",
+          "Relay Mode": "OFF",
+          "Encryption": 0
+        },
+        {
+          "ID": 2,
+          "Type": "ANALOG",
+          "Name": "2m cllng~2",
+          "Rx Freq": 146550000,
+          "Tx Freq": 146550000,
+          "Tx Power": "HIGH",
+          "Rx only": "OFF",
+          "Alarm": "OFF",
+          "Prompt": "OFF",
+          "PCT": "PATCS",
+          "DMR Mode": "Simplex",
+          "TS Rx": "TS1",
+          "TS Tx": "TS1",
+          "RX CC": 1,
+          "TX CC": 1,
+          "MSG Type": "UNCONFIRMED",
+          "TX Policy": "IMPOLITE",
+          "RXGroup Name": "OFF",
+          "Scan List Name": "OFF",
+          "Contact Name": "OFF",
+          "EAS": "OFF",
+          "Bandwidth": "25KHz",
+          "Tone Type Tx": "OFF",
+          "Tone Tx": "0",
+          "Tone Type Rx": "OFF",
+          "Tone Rx": "0",
+          "APRS Channel": 0,
+          "Relay Monitor": "OFF",
+          "Relay Mode": "OFF",
+          "Encryption": 0
+        },
+        {
+          "ID": 3,
+          "Type": "DIGITAL",
+          "Name": "DMR Smplx",
+          "Rx Freq": 441000000,
+          "Tx Freq": 441000000,
+          "Tx Power": "HIGH",
+          "Rx only": "OFF",
+          "Alarm": "OFF",
+          "Prompt": "OFF",
+          "PCT": "PATCS",
+          "DMR Mode": "Simplex",
+          "TS Rx": "TS1",
+          "TS Tx": "TS1",
+          "RX CC": 15,
+          "TX CC": 15,
+          "MSG Type": "UNCONFIRMED",
+          "TX Policy": "IMPOLITE",
+          "RXGroup Name": "OFF",
+          "Scan List Name": "OFF",
+          "Contact Name": "All Call",
+          "EAS": "OFF",
+          "Bandwidth": "12.5KHz",
+          "Tone Type Tx": "OFF",
+          "Tone Tx": "0",
+          "Tone Type Rx": "OFF",
+          "Tone Rx": "0",
+          "APRS Channel": 0,
+          "Relay Monitor": "OFF",
+          "Relay Mode": "OFF",
+          "Encryption": 0
+        }
+      ]
+    }
+  ]
+}
