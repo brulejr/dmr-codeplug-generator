@@ -54,7 +54,7 @@ class AnytoneCpsTargetPlugin : TargetPlugin {
         id = ID,
         version = "1.0.0",
         kind = PluginKind.TARGET,
-        name = "AnyTone CPS",
+        name = "AnyTone CPS (Windows CSV import)",
         description = "CSV files and an .LST for the AnyTone CPS to import, such as the Radioddity GD-168's: channels, " +
             "zones, talkgroups, RX group lists, scan lists, your DMR ID and, when the recipe has them, contacts.",
         parameters = listOf(
@@ -207,6 +207,10 @@ class AnytoneCpsTargetPlugin : TargetPlugin {
 
     private fun readme(withBase: Boolean, contacts: Int, files: Int): String = buildString {
         appendLine("Radioddity GD-168 codeplug for the radio's own CPS")
+        appendLine()
+        appendLine("For the radio's Windows CPS only. dmrconf and qdmr cannot read these files, and")
+        appendLine("dmrconf writes an empty codeplug when given one. For dmrconf or qdmr, add the")
+        appendLine("\"qdmr / dmrconf\" target to the recipe instead: it gives a codeplug.yaml.")
         appendLine()
         appendLine("Unzip these files into one folder. In the CPS, read the radio first, then import:")
         appendLine("the import asks for an .LST file; choose $LST, which lists the $files CSV files")

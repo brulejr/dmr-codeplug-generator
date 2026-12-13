@@ -89,7 +89,7 @@ class Dm32uvCpsTargetPluginTest {
         val names = rows(files, "channels.csv").map { it[1] }
 
         names shouldContainAll listOf("Odd FM #2", "2m Calling", "2m calling~2")
-        files.values.forEach { it shouldNotContain "\"" }
+        files.filterKeys { it.endsWith(".csv") }.values.forEach { it shouldNotContain "\"" }
         entries.filter { it.code == "CPS_NAME" }.map { it.subject } shouldContainExactlyInAnyOrder
             listOf("Odd, \"FM\" | #2", "2m calling")
     }

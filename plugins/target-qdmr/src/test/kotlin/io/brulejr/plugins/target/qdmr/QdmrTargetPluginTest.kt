@@ -75,12 +75,28 @@ class QdmrTargetPluginTest {
     }
 
     @Test
-    fun `write reports its file and counts`() {
+    fun `write reports its files and counts`() {
         val (report, entries) = run(QdmrSamples.MIXED, emptySequence())
 
-        report.files shouldContainExactly listOf("codeplug.yaml")
+        report.files shouldContainExactly listOf("codeplug.yaml", "README.txt")
         report.counts shouldBe mapOf("channels" to 7, "zones" to 2, "scanLists" to 1, "rxGroupLists" to 2, "talkgroups" to 5)
         entries.shouldBeEmpty()
+    }
+
+    @Test
+    fun `the README says to back up, write only codeplug yaml and stop at a Crit line`() {
+        val files = linkedMapOf<String, ByteArrayOutputStream>()
+        plugin.write(
+            QdmrSamples.MIXED, emptySequence(),
+            { name -> ByteArrayOutputStream().also { files[name] = it } }, context(mutableListOf(), QdmrTargetPlugin.D168UV),
+        )
+        val readme = files.getValue("README.txt").toString(Charsets.UTF_8)
+
+        readme shouldContain "dmrconf read --radio=d168uv radio-backup.yaml"
+        readme shouldContain "dmrconf write --radio=d168uv --verbose codeplug.yaml"
+        readme shouldContain "\"Crit\""
+        readme shouldContain "Give dmrconf only codeplug.yaml"
+        readme.contains("write-db") shouldBe false
     }
 
     @Test
@@ -216,12 +232,12 @@ class QdmrTargetPluginTest {
     }
 
     @Test
-    fun `without contacts only the codeplug is written`() {
+    fun `without contacts no call-sign database is written`() {
         val files = linkedMapOf<String, ByteArrayOutputStream>()
 
         val report = plugin.write(QdmrSamples.MINIMAL, emptySequence(), { name -> ByteArrayOutputStream().also { files[name] = it } }, context(mutableListOf()))
 
-        files.keys shouldContainExactly setOf("codeplug.yaml")
+        files.keys shouldContainExactly setOf("codeplug.yaml", "README.txt")
         report.counts.containsKey("contacts") shouldBe false
     }
 
@@ -260,7 +276,7 @@ class QdmrTargetPluginTest {
 
     private fun write(ir: CodeplugIR): ByteArray {
         val bytes = ByteArrayOutputStream()
-        plugin.write(ir, emptySequence(), { bytes }, context(mutableListOf()))
+        plugin.write(ir, emptySequence(), { name -> if (name == "codeplug.yaml") bytes else ByteArrayOutputStream() }, context(mutableListOf()))
         return bytes.toByteArray()
     }
 
