@@ -64,7 +64,7 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
         val written = CallsignDbWriter().write(contacts.iterator()) { out.file(CALLSIGN_DB) }
         val files = mutableListOf(datafill.fileName)
         if (written > 0) {
-            out.file(README).use { it.write(readme(ctx.deviceProfile, written).toByteArray(Charsets.UTF_8)) }
+            out.file(README).use { it.write(readme(ctx.deviceProfile, codeplug.settings.dmrId, written).toByteArray(Charsets.UTF_8)) }
             files += listOf(CALLSIGN_DB, README)
         }
         return WriteReport(
@@ -170,10 +170,15 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
         return ir.copy(channels = channels)
     }
 
-    /** How to load the call-sign database, with the radio's dmrconf name when the profile has one. */
-    private fun readme(profile: DeviceProfile, contacts: Int): String {
+    /**
+     * How to load the call-sign database, with the radio's dmrconf name when the profile has one.
+     * The command passes the radio's DMR ID, so a radio too small for the whole database keeps the
+     * contacts whose IDs share its leading digits; and it warns that dmrconf 0.15's progress bar stays at 0% while it writes
+     * (the bar follows the radio's read progress, and writing the database reports none).
+     */
+    private fun readme(profile: DeviceProfile, dmrId: Int, contacts: Int): String {
         val radio = DMRCONF_RADIOS[profile.id]
-        val command = "dmrconf write-db --radio=${radio ?: "<radio>"} --database=$CALLSIGN_DB"
+        val command = "dmrconf write-db --radio=${radio ?: "<radio>"} --id=$dmrId --database=$CALLSIGN_DB"
         return buildString {
             appendLine("DMR contacts for qdmr's call-sign database")
             appendLine()
@@ -181,6 +186,13 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
             appendLine("connected, write them to it with dmrconf, which comes with qdmr:")
             appendLine()
             appendLine("    $command")
+            appendLine()
+            appendLine("--id is the codeplug's DMR ID: if the radio cannot hold every contact, dmrconf keeps")
+            appendLine("those whose IDs share the most leading digits with it.")
+            appendLine()
+            appendLine("dmrconf's progress bar stays at 0% while it writes the database, and it returns")
+            appendLine("without a message when it is done. An error says \"Could not upload call-sign DB\".")
+            appendLine("To watch the write instead, add --verbose.")
             appendLine()
             if (radio == null) {
                 appendLine("Replace <radio> with your radio's name; \"dmrconf --help\" lists them, for example")

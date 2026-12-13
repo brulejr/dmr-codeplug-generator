@@ -102,8 +102,10 @@ class QdmrTargetPluginTest {
         users.map { it["callsign"] } shouldContainExactly listOf("N0CALL", "N1CALL", "N2CALL")
         users[1]["fname"] shouldBe "Bo \"Quote\" O\\Neil"
         val readme = files.getValue("README.txt").toString(Charsets.UTF_8)
-        readme shouldContain "dmrconf write-db --radio=<radio> --database=callsign-db.json"
+        readme shouldContain "dmrconf write-db --radio=<radio> --id=1234567 --database=callsign-db.json"
         readme shouldContain "3 contacts"
+        readme shouldContain "progress bar stays at 0%"
+        readme shouldContain "Could not upload call-sign DB"
     }
 
     @Test
@@ -117,7 +119,7 @@ class QdmrTargetPluginTest {
             { name -> ByteArrayOutputStream().also { files[name] = it } }, context(mutableListOf(), QdmrTargetPlugin.DM32UV),
         )
 
-        files.getValue("README.txt").toString(Charsets.UTF_8) shouldContain "dmrconf write-db --radio=dm32uv --database=callsign-db.json"
+        files.getValue("README.txt").toString(Charsets.UTF_8) shouldContain "dmrconf write-db --radio=dm32uv --id=1234567 --database=callsign-db.json"
     }
 
     @Test
@@ -134,7 +136,7 @@ class QdmrTargetPluginTest {
         val powers = list(yaml["channels"]).map { channel -> (channel.values.single() as Map<*, *>)["power"] }
         powers.toSet() shouldBe setOf("Low", "High")
         entries.filter { it.code == "POWER_MAPPED" }.map { it.subject }.toSet() shouldBe setOf("min power", "mid power", "max power")
-        files.getValue("README.txt").toString(Charsets.UTF_8) shouldContain "dmrconf write-db --radio=d168uv --database=callsign-db.json"
+        files.getValue("README.txt").toString(Charsets.UTF_8) shouldContain "dmrconf write-db --radio=d168uv --id=1234567 --database=callsign-db.json"
     }
 
     @Test

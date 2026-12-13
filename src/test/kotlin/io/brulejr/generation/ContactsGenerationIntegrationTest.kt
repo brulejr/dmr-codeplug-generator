@@ -157,7 +157,7 @@ class ContactsGenerationIntegrationTest(
         val users = json.readTree(files.getValue("callsign-db.json"))["users"].toList()
         users.map { it["id"].asInt() } shouldContainExactly listOf(1234501, 1234503, 1234505)
         users.first()["fname"].asString() shouldBe "Alex Zed$tag"
-        files.getValue("README.txt") shouldContain "dmrconf write-db --radio=dm32uv --database=callsign-db.json"
+        files.getValue("README.txt") shouldContain "dmrconf write-db --radio=dm32uv --id=1234567 --database=callsign-db.json"
         codes(files) shouldNotContain "CONTACTS_CAPPED"
         rowsMentioning("Zed$tag") shouldBe 0
     }
