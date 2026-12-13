@@ -99,3 +99,20 @@ copied into the repository) and at qdmr 0.15.1's source:
   shown when a target has settings; the REST API has
   `PUT /api/recipes/{id}/targets/{plugin}/{profile}/settings`,
   `PUT` and `DELETE .../files/{key}`, and `GET /api/recipes/{id}/files`.
+- 2026-12-13, step 5c (implementation notes; no decision changes): `target-dm32uv-cps`
+  writes `dmrids.csv`, `talkgroups.csv`, `rxgrouplist.csv`, `channels.csv`, `zones.csv`,
+  `scanlist.csv` and, when the recipe has contacts, `csvcontacts.csv` (streamed), plus a
+  `README.txt` with the import order. Columns, value spellings, LF line endings and the
+  trailing `|` of RX group and scan list members follow the owner's factory CPS export of
+  2026-12-05; fields the codeplug does not carry keep the factory channels' values
+  (digital TX Admit `Always`, analog `Allow TX`, squelch 3). Every channel transmits with
+  one DMR ID entry named after the callsign. The profile's limits are qdmr's DM-32UV
+  limits, as for `target-qdmr`'s `dm32uv`. Because the CPS links records by name, the
+  target makes every name plain ASCII without `,`, `|` or `"`, and unique within its kind
+  (`~2` suffixes), reporting each change as `CPS_NAME`; min and max power become low and
+  high (`POWER_MAPPED`). Contact fields follow qdmr's DM-32UV call-sign database lengths
+  (callsign 8, others 16), with the callsign in the CPS's "Repeater" column.
+  **Unverified until the owner's CPS import:** tones are written `100.0` (CTCSS) and
+  `D023N` / `D023I` (DCS); no CPS export with a tone was available, and the public DM-32UV
+  tools seen do not show one either. The callsign column and the scan-list/channel import
+  order are also checked then.
