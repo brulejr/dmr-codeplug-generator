@@ -64,7 +64,9 @@ An account row is created on first login, keyed by the OIDC issuer and subject.
 - Targets, in this order (ADR-0006):
   1. qdmr YAML (covers the owner's Baofeng DM-32UV, through qdmr 0.14+)
   2. native CPS formats for the owner's radios that qdmr does not support:
-     Radioddity GD-168 and Radioddity DB25-D (format to be researched, see M5)
+     Radioddity GD-168 and Radioddity DB25-D (ADR-0030: the GD-168 through qdmr and its
+     CPS's AnyTone CSV set, the DB25-D through CPEditor's `.json`), and the DM-32UV's own
+     CPS CSV set
   3. later, unvalidated by the owner: AnyTone D878UV/D578UV CPS CSV, OpenGD77 CPS CSV
 - Download as a ZIP of CPS import files plus a generation report.
 
@@ -216,8 +218,9 @@ dmr-codeplug-generator/
     ├── source-repeaterbook/ # after API approval
     ├── transform-core/      # radius, network, naming, zone builder, TG expansion
     ├── target-qdmr/
-    ├── target-<gd168>/      # names settled by the M5 research step
-    └── target-<db25d>/
+    ├── target-dm32uv-cps/   # DM-32UV CPS CSV set (ADR-0030)
+    ├── target-anytone-cps/  # GD-168 CPS CSV set and .LST
+    └── target-cpeditor/     # DB25-D CPEditor .json from a base file
 ```
 
 | Thing                     | Convention                                                                |
@@ -584,7 +587,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 2   | Streamed contacts         | In progress (2a, 2b done; DM-32UV contacts check pending) |
 | 3   | Online feeds              | In progress (3a–3f done; manual checks pending) |
 | 4   | Recipes and transforms    | In progress (4a–4d done; qdmr and on-air check pending) |
-| 5   | The owner's other radios  | Not started |
+| 5   | The owner's other radios  | Planned (steps 5a–5e) |
 | 6   | Multi-user polish         | Not started |
 | 7   | Scrapers and RepeaterBook | Not started |
 
@@ -655,6 +658,22 @@ yet.
 | 4c (done) | Zones (site, city, region, network, band, one) and Scan lists (per zone, none) transforms; new recipes start with Zones, Names, Scan lists and Order | [auto] goldens per zone mode; [auto] each channel scans its zone's list |
 | 4d (done; on-air check pending) | Order transform; recipe settings for power and analog bandwidth; selection by network and mode | [auto] a one-repeater change gives a one-zone diff; [auto] power, bandwidth and filters reach the output; [manual] a DM-32UV codeplug from a real recipe loads in qdmr and works on air |
 
+### M5 The owner's other radios
+
+Planning (ADR-0030): the GD-168 is an AnyTone AT-D168UV, which qdmr 0.15.1 supports
+(`d168uv`) and whose own CPS imports the AnyTone CSV set through an `.LST` file. The
+DB25-D has no qdmr support and Radioddity's CPS dropped CSV import, so it gets CPEditor's
+`.json` codeplug, built from a base file the owner uploads. A DM-32UV CPS CSV target joins
+M5 so the DM-32UV can be programmed before qdmr runs on the owner's machine.
+
+| Step | Delivers | Exit criteria |
+| ---- | -------- | ------------- |
+| 5a | qdmr `d168uv` device profile for the GD-168: limits from qdmr 0.15.1 and the GD-168 manual; `README.txt` names `dmrconf --radio=d168uv` | [auto] golden for the `d168uv` profile; [manual] the codeplug loads in qdmr and writes to the GD-168 |
+| 5b | per-target settings: a recipe's target carries its plugin's parameters, including an uploaded base file, edited on the recipe page and passed as `TargetContext.params` | [auto] settings are checked when saved and reach the plugin; [auto] a base file is private and removed with its recipe |
+| 5c | `target-dm32uv-cps`: the DM-32UV CPS CSV set (channels, zones, talkgroups, RX group lists, scan lists) in the CPS's own export layout | [auto] goldens; [manual] imported into the DM-32UV CPS, written to the radio and used on air |
+| 5d | `target-anytone-cps` with a `gd168` profile: `Channel`, `RadioIDList`, `Zone`, `ScanList`, `TalkGroups`, `ReceiveGroupCallList`, `DigitalContactList` CSVs and an `.LST`; settings files from an optional base export | [auto] goldens; [manual] imported into the GD-168 CPS, written to the radio and used on air |
+| 5e | `target-cpeditor` with a `db25d` profile: a CPEditor `.json` from the uploaded base, with channels, zones, talkgroups, RX groups, scan lists and contacts replaced | [auto] goldens; [auto] the CPEditor import reads the output back to the same repeaters; [manual] opened in CPEditor, written to the DB25-D and used on air |
+
 ### M2–M7
 
 Each is broken into steps by the planning pass at its start, recorded here before
@@ -665,7 +684,6 @@ coding.
 | 2   | Streamed contacts: steps above (ADR-0025) | see steps 2a and 2b |
 | 3   | Online feeds: steps above (ADR-0026, ADR-0027) | see steps 3a to 3f |
 | 4   | Recipes and transforms: steps above (ADR-0029) | see steps 4a to 4d |
-| 5   | Research the GD-168 and DB25-D CPS import formats (record in `SOURCES-AND-TARGETS.md`), then one target plugin each, with device profiles | [auto] goldens; [manual] goldens imported into each CPS and written to each radio                                                              |
 | 6   | Sharing, admin screens (plugins, schedules, users), artifact retention                                                                    | [auto] second user cannot see first user's private data; [auto] retention purge                                                                |
 | 7   | First scraper plugin; RepeaterBook live source (`CACHE_TTL`) once approved                                                                | [auto] scraper recorded tests; [auto] RepeaterBook data never in pool tables; [manual] attribution shown                                       |
 
@@ -706,7 +724,7 @@ coding.
 | ------------------------------------------------------------------- | ---------- | ------ | ---------------------------------------------------------------------------------------------- |
 | Source terms restrict storage or redistribution (RepeaterBook does) | High       | High   | storage policies, attribution, apply for API access early                                      |
 | CPS import formats change between CPS versions                      | High       | Medium | target plugins versioned per CPS version; golden tests                                         |
-| GD-168 or DB25-D CPS has no usable import format                    | Medium     | Medium | research step first in M5; fall back to qdmr if it gains support, or drop the radio from scope |
+| GD-168 or DB25-D CPS has no usable import format                    | Medium     | Medium | researched (ADR-0030): the GD-168 has qdmr and its CPS's AnyTone CSV set; the DB25-D gets CPEditor `.json`, so it depends on CPEditor's file format staying readable |
 | Contacts list size stresses memory or time                          | Medium     | Medium | streaming end to end, filters applied before writing                                           |
 | Scrapers break when sites change                                    | High       | Low    | isolate per plugin, health indicator flags failures, keep last good data                       |
 | Same repeater from several sources, slightly different              | High       | Medium | merge rules of §6.2, provenance shown in UI                                                    |
@@ -747,3 +765,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D27 | How places and networks are normalized | ISO 3166-1 countries; ISO 3166-2 regions for the US and Canada; network aliases; at ingest, in filters, and once for existing data | 0027 |
 | D28 | One recipe, several radios; removing a generation | A recipe has one or more targets; Generate starts one generation per target; the owner deletes finished generations (steps 3e, 3f) | 0028 |
 | D29 | Fitting a codeplug to its radio; the first transforms | fit to device is a core step after the transforms, cutting and splitting in a fixed order with every change reported; full DM-32UV limits; `transform-core` with Zones, Names, Scan lists, Order; Transforms card in the recipe editor; power, bandwidth, network and mode in recipes | 0029 |
+| D30 | Targets for the owner's other radios | GD-168 through qdmr (`d168uv`) and its CPS's AnyTone CSV set; DB25-D through CPEditor `.json` from an uploaded base; a DM-32UV CPS CSV target; per-target settings in recipes | 0030 |
