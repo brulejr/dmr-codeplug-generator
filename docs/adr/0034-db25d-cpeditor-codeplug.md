@@ -1,6 +1,6 @@
 # ADR-0034: The DB25-D CPEditor codeplug
 
-- Status: proposed
+- Status: accepted (2026-12-13)
 - Date: 2026-12-13
 
 ## Context
@@ -45,7 +45,8 @@ group list.
     - `Contacts`, `RX groups`, `Scan lists` and `Zones`, each in its place in the file;
     - `Basic parameters`: `Radio name` (the callsign, up to 16 characters) and `DMR ID`.
 
-   Everything else is kept exactly as it was, in the base's order.
+    Everything else is kept exactly as it was, in the base's order.
+
 4. **APRS DMR channels** that name a zone and channel are set to none, with an
    `APRS_CHANNEL_RESET` warning. The generated zones would make the old numbers point at
    other channels.
@@ -78,21 +79,22 @@ group list.
 9. **Scan lists:** Talkback `On`, Scan TX Mode `Current Channel`, no appointed channel.
 10. **The `db25d` profile:**
 
-    | Limit | Value |
-    |---|---|
-    | Channels | 4000 |
-    | Zones | 250 |
-    | Channels per zone | 250 |
-    | Scan lists | 250 |
-    | Channels per scan list | 50 |
-    | RX group lists | 100 |
-    | Talkgroups per RX group list | 32 |
-    | Talkgroups | 2000 |
-    | Contacts | 2000 |
-    | Names | 10 characters |
+    | Limit                        | Value         |
+    | ---------------------------- | ------------- |
+    | Channels                     | 4000          |
+    | Zones                        | 250           |
+    | Channels per zone            | 250           |
+    | Scan lists                   | 250           |
+    | Channels per scan list       | 50            |
+    | RX group lists               | 100           |
+    | Talkgroups per RX group list | 32            |
+    | Talkgroups                   | 2000          |
+    | Contacts                     | 2000          |
+    | Names                        | 10 characters |
 
     The zone count and the talkgroups per RX group list are not confirmed by any source. The
     owner checks them in CPEditor.
+
 11. **The read-back test.** The CPEditor import plugin (ADR-0021) reads the golden output
     back to the same repeaters, simplex channels and talkgroup assignments.
 
@@ -106,7 +108,8 @@ group list.
     - the 250-zone limit;
     - the 32 talkgroups per RX group list.
 
-  They are manual checks, and the README warns about the DCS spelling.
+    They are manual checks, and the README warns about the DCS spelling.
+
 - APRS channels chosen in the base must be chosen again after a generation.
 - The radio's Ham contacts database (300,000 entries) is not in CPEditor's `.json`. The README
   points to CPEditor's own download of it. Recipe contacts reach the radio only through the

@@ -771,4 +771,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D31 | RadioFoundry firmware | A qdmr profile `radiofoundry` with the Codeplug Editor's limits; contacts as a RadioID `user.csv` | 0031 |
 | D32 | Seeing a recipe's codeplug before generating | the codeplug before device fitting, from the same select, expand and transform code as a generation; a Codeplug card on the recipe page with a row budget; `GET /api/recipes/{id}/codeplug` | 0032 |
 | D33 | The GD-168 CPS CSV set | the export's form and `.LST` numbers; channel defaults from the export; Low, Middle, High, Turbo; an optional base export carries the settings files | 0033 |
-| D34 | The DB25-D CPEditor codeplug (proposed) | the base `.json` with its contacts, RX groups, scan lists and zones replaced and every other setting kept; 2000 contacts shared with talkgroups; names of 10; low and high power | 0034 |
+| D34 | The DB25-D CPEditor codeplug | the base `.json` with its contacts, RX groups, scan lists and zones replaced and every other setting kept; 2000 contacts shared with talkgroups; names of 10; low and high power | 0034 |
