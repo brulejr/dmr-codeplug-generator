@@ -587,7 +587,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 2   | Streamed contacts         | In progress (2a, 2b done; DM-32UV contacts check pending) |
 | 3   | Online feeds              | In progress (3a–3f done; manual checks pending) |
 | 4   | Recipes and transforms    | In progress (4a–4e done; qdmr, on-air and preview checks pending) |
-| 5   | The owner's other radios  | In progress (5a–5d done; qdmr, CPS and RadioFoundry checks pending) |
+| 5   | The owner's other radios  | In progress (5a–5e done; qdmr, CPS and RadioFoundry checks pending) |
 | 6   | Multi-user polish         | Not started |
 | 7   | Scrapers and RepeaterBook | Not started |
 
@@ -673,7 +673,7 @@ M5 so the DM-32UV can be programmed before qdmr runs on the owner's machine.
 | 5b (done) | per-target settings: a recipe's target carries its plugin's parameters, including an uploaded base file, edited on the recipe page and passed as `TargetContext.params` | [auto] settings are checked when saved and reach the plugin; [auto] a base file is private and removed with its recipe |
 | 5c (done) | `target-dm32uv-cps`: the DM-32UV CPS CSV set (channels, zones, talkgroups, RX group lists, scan lists) in the CPS's own export layout | [auto] goldens; [manual] imported into the DM-32UV CPS, written to the radio and used on air |
 | 5d (done) | qdmr `radiofoundry` device profile for radios running RadioFoundry firmware, such as the DM-32UV: the Codeplug Editor's limits, boot text in qdmr's `boot` block, no scan lists, contacts as a RadioID `user.csv`, a README with the editor's steps (ADR-0031) | [auto] goldens for the YAML, the users file and the README; [manual] opened in the RadioFoundry Codeplug Editor, written to the DM-32UV and used on air |
-| 5e | `target-anytone-cps` with a `gd168` profile: `Channel`, `RadioIDList`, `Zone`, `ScanList`, `TalkGroups`, `ReceiveGroupCallList`, `DigitalContactList` CSVs and an `.LST`; settings files from an optional base export | [auto] goldens; [manual] imported into the GD-168 CPS, written to the radio and used on air |
+| 5e | `target-anytone-cps` with a `gd168` profile (ADR-0033): `Channel`, `RadioIDList`, `Zone`, `ScanList`, `TalkGroups`, `ReceiveGroupCallList` and, with contacts, `DigitalContactList` CSVs in the CPS export's form, a `codeplug.LST` under the export's file numbers, and a README; power Low, Middle, High, Turbo; an optional base export (ZIP of a CPS export folder) whose settings files and `.LST` are carried into the output | [auto] goldens; [auto] names plain, unique and within 16 characters; [auto] with a base export, its settings files and numbering are kept and the generated files replace theirs; [auto] contacts streamed into `DigitalContactList.CSV`; [manual] imported into the GD-168 CPS (with and without a base export), written to the radio and used on air |
 | 5f | `target-cpeditor` with a `db25d` profile: a CPEditor `.json` from the uploaded base, with channels, zones, talkgroups, RX groups, scan lists and contacts replaced | [auto] goldens; [auto] the CPEditor import reads the output back to the same repeaters; [manual] opened in CPEditor, written to the DB25-D and used on air |
 
 ### M2–M7
@@ -770,3 +770,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D30 | Targets for the owner's other radios | GD-168 through qdmr (`d168uv`) and its CPS's AnyTone CSV set; DB25-D through CPEditor `.json` from an uploaded base; a DM-32UV CPS CSV target; per-target settings in recipes | 0030 |
 | D31 | RadioFoundry firmware | A qdmr profile `radiofoundry` with the Codeplug Editor's limits; contacts as a RadioID `user.csv` | 0031 |
 | D32 | Seeing a recipe's codeplug before generating | the codeplug before device fitting, from the same select, expand and transform code as a generation; a Codeplug card on the recipe page with a row budget; `GET /api/recipes/{id}/codeplug` | 0032 |
+| D33 | The GD-168 CPS CSV set (proposed) | the export's form and `.LST` numbers; channel defaults from the export; Low, Middle, High, Turbo; an optional base export carries the settings files | 0033 |

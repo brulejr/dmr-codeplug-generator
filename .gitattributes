@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.jar binary
+# The AnyTone CPS goldens keep the CPS's CRLF line endings byte for byte.
+plugins/target-anytone-cps/src/test/resources/golden/** -text

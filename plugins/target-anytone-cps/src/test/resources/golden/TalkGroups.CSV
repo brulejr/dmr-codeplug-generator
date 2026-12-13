@@ -1,0 +1,6 @@
+"No.","Radio ID","Name","Call Type","Call Alert"
+"1","9","Local","Group Call","None"
+"2","91","Worldwide","Group Call","None"
+"3","310","TAC 310","Group Call","None"
+"4","9990","Parrot","Private Call","None"
+"5","16777215","All Call","All Call","None"
