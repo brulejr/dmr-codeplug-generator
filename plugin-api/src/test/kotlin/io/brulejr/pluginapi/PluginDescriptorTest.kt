@@ -67,9 +67,10 @@ class PluginDescriptorTest {
     }
 
     @Test
-    fun `only sources take uploads`() {
+    fun `only sources and targets take uploads`() {
         val upload = ParameterSpec("file", "File", ParameterType.Upload(listOf(".csv")))
         descriptor("source-csv-import", kind = PluginKind.SOURCE, parameters = listOf(upload))
-        shouldThrow<IllegalArgumentException> { descriptor("target-x", parameters = listOf(upload)) }
+        descriptor("target-x", kind = PluginKind.TARGET, parameters = listOf(upload))
+        shouldThrow<IllegalArgumentException> { descriptor("transform-x", kind = PluginKind.TRANSFORM, parameters = listOf(upload)) }
     }
 }

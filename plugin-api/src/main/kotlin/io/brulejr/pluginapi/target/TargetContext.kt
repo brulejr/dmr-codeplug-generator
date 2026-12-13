@@ -32,4 +32,7 @@ interface TargetContext {
     /** The profile the recipe chose; the IR already fits it. */
     val deviceProfile: DeviceProfile
     val report: ReportSink
+
+    /** The file uploaded for the `Upload` parameter [key], or null when there is none. */
+    fun file(key: String): TargetFile? = null
 }

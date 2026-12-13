@@ -22,5 +22,7 @@ dmr:
     source-radioid-contacts:
       # Nowhere: tests never download from RadioID.
       url: http://127.0.0.1:9/user.csv
+  recipe:
+    file-dir: build/test-recipe-files
   generation:
     artifact-dir: build/test-artifacts

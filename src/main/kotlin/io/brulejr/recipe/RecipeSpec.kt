@@ -35,6 +35,8 @@ data class RecipeSpec(
     val expansion: Map<String, String> = emptyMap(),
     val transforms: List<TransformStep> = emptyList(),
     val contacts: RecipeContacts = RecipeContacts(),
+    /** Each target's own settings (ADR-0030), keyed by `plugin/profile`; uploaded files are kept apart. */
+    val targetSettings: Map<String, Map<String, String>> = emptyMap(),
 ) {
     /** The transmit power of every channel (`expansion.power`), high unless set. */
     fun power(): Power = expansion[POWER]?.let { value -> POWERS.firstOrNull { it.name == value } } ?: Power.HIGH

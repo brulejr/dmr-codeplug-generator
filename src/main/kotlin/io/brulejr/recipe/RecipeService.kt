@@ -31,17 +31,23 @@ import io.brulejr.ingest.SourceListing
 import io.brulejr.plugin.ParameterResult
 import io.brulejr.plugin.PluginService
 import io.brulejr.pluginapi.PluginDescriptor
+import io.brulejr.pluginapi.parameter.ParameterSpec
+import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.pluginapi.place.Places
 import io.brulejr.pluginapi.radio.Bandwidth
 import io.brulejr.pluginapi.target.DeviceProfile
+import io.brulejr.pluginapi.target.TargetFile
 import io.brulejr.pluginapi.target.TargetPlugin
 import org.springframework.transaction.support.TransactionTemplate
+import java.io.InputStream
+import java.nio.file.Files
 import java.time.Clock
 import java.time.Instant
 
 /** A user's recipes: saved, checked against the loaded plugins, and previewed against the pool. */
 class RecipeService(
     private val repository: RecipeRepository,
+    private val files: RecipeFileStore,
     private val pluginService: PluginService,
     private val ingestService: IngestService,
     private val catalogService: CatalogService,
@@ -78,11 +84,131 @@ class RecipeService(
         val existing = recipe(viewer, id)
         val errors = validate(viewer, form, id)
         if (errors.isNotEmpty()) return RecipeResult(null, errors)
-        transactions.executeWithoutResult { repository.update(id, form.name.trim(), targetsOf(form), spec(form, existing.spec), Instant.now(clock)) }
+        val targets = targetsOf(form)
+        val kept = targets.map { it.value }.toSet()
+        // A target taken off the recipe takes its settings and files with it (ADR-0030).
+        val spec = spec(form, existing.spec).let { it.copy(targetSettings = it.targetSettings.filterKeys { target -> target in kept }) }
+        val dropped = repository.files(id).filterNot { it.target in kept }
+        transactions.executeWithoutResult {
+            repository.update(id, form.name.trim(), targets, spec, Instant.now(clock))
+            dropped.forEach { repository.deleteFile(id, it.target, it.key) }
+        }
+        dropped.forEach { files.deleteFile(id, it.target, it.key) }
         return RecipeResult(recipe(viewer, id), emptyMap())
     }
 
-    fun delete(viewer: Account, id: Long) = repository.delete(recipe(viewer, id).id)
+    /** Deletes the recipe with its targets' files. */
+    fun delete(viewer: Account, id: Long) {
+        val recipe = recipe(viewer, id)
+        repository.delete(recipe.id)
+        files.deleteRecipe(recipe.id)
+    }
+
+    /** The settings of each of [recipe]'s targets whose plugin has any (ADR-0030), in the recipe's order. */
+    fun targetSettings(recipe: Recipe): List<TargetSettingsView> {
+        val labels = targets().associate { it.value to it.label }
+        val stored = repository.files(recipe.id).groupBy { it.target }
+        return recipe.targets.mapNotNull { target ->
+            val specs = specs(target)
+            if (specs.isEmpty()) return@mapNotNull null
+            TargetSettingsView(
+                target = target.value,
+                label = labels[target.value] ?: target.value,
+                values = specs.filterNot { it.type is ParameterType.Upload },
+                uploads = specs.filter { it.type is ParameterType.Upload },
+                saved = recipe.spec.targetSettings[target.value].orEmpty(),
+                files = stored[target.value].orEmpty().associateBy { it.key },
+            )
+        }
+    }
+
+    /** The files kept for [recipe]'s targets. */
+    fun files(recipe: Recipe): List<RecipeFile> = repository.files(recipe.id)
+
+    /**
+     * Saves [target]'s settings when its plugin accepts them; otherwise returns why not, keyed
+     * `params.<key>` as the parameter fields show them.
+     *
+     * @throws NoSuchElementException if the recipe is not the viewer's or has no such target
+     */
+    fun saveTargetSettings(viewer: Account, id: Long, target: String, raw: Map<String, String>): Map<String, String> {
+        val recipe = recipe(viewer, id)
+        val recipeTarget = target(recipe, target)
+        val values = settings(raw)
+        val result = pluginService.parseParameters(recipeTarget.targetPluginId, values)
+        if (result is ParameterResult.Invalid) return result.errors.associate { "params.${it.key}" to it.message }
+        val settings = recipe.spec.targetSettings - target + listOfNotNull(values.takeIf { it.isNotEmpty() }?.let { target to it })
+        repository.updateSpec(recipe.id, recipe.spec.copy(targetSettings = settings), Instant.now(clock))
+        return emptyMap()
+    }
+
+    /**
+     * Keeps [input] as the file for [target]'s upload parameter [key], replacing the earlier one.
+     *
+     * @throws NoSuchElementException if the recipe is not the viewer's, or has no such target or upload
+     * @throws IllegalArgumentException if the file is empty, too large or of a type the plugin does not accept
+     */
+    fun uploadTargetFile(
+        viewer: Account,
+        id: Long,
+        target: String,
+        key: String,
+        filename: String?,
+        contentType: String?,
+        input: InputStream,
+    ): RecipeFile {
+        val recipe = recipe(viewer, id)
+        val spec = specs(target(recipe, target)).firstOrNull { it.key == key && it.type is ParameterType.Upload }
+            ?: throw NoSuchElementException("target $target has no upload $key")
+        val name = RecipeFileStore.safe(filename)
+        val accept = (spec.type as ParameterType.Upload).accept
+        require(accept.isEmpty() || accept.any { name.endsWith(it, ignoreCase = true) }) {
+            "${spec.label} must be a ${accept.joinToString(" or ")} file"
+        }
+        val (path, size) = files.store(recipe.id, target, key, name, input)
+        val file = RecipeFile(target, key, name, contentType?.take(255), size, Instant.now(clock))
+        repository.saveFile(recipe.id, file, path)
+        return file
+    }
+
+    /** @throws NoSuchElementException if the recipe is not the viewer's or has no such target */
+    fun deleteTargetFile(viewer: Account, id: Long, target: String, key: String) {
+        val recipe = recipe(viewer, id)
+        target(recipe, target)
+        repository.deleteFile(recipe.id, target, key)
+        files.deleteFile(recipe.id, target, key)
+    }
+
+    /**
+     * What [target]'s plugin is given when it writes: its checked settings and its files.
+     *
+     * @throws IllegalStateException naming the bad setting or the missing file
+     */
+    fun targetInput(recipe: Recipe, target: RecipeTarget): TargetInput {
+        val specs = specs(target)
+        val label = targets().firstOrNull { it.value == target.value }?.label ?: target.value
+        val params = when (val result = pluginService.parseParameters(target.targetPluginId, recipe.spec.targetSettings[target.value].orEmpty())) {
+            is ParameterResult.Valid -> result.values
+            is ParameterResult.Invalid ->
+                throw IllegalStateException("the settings of $label are not valid (${result.errors.joinToString("; ") { "${it.key} ${it.message}" }})")
+        }
+        val stored = repository.files(recipe.id).filter { it.target == target.value }.associateBy { it.key }
+        val available = specs.filter { it.type is ParameterType.Upload }.mapNotNull { spec ->
+            val file = stored[spec.key]
+            val path = file?.let { repository.filePath(recipe.id, target.value, spec.key) }?.let(files::resolve)
+            if (file == null || path == null) {
+                check(!spec.required) { "$label needs its ${spec.label} uploaded on the recipe page" }
+                return@mapNotNull null
+            }
+            spec.key to object : TargetFile {
+                override val filename = file.filename
+                override val contentType = file.contentType
+                override val size = file.size
+                override fun open(): InputStream = Files.newInputStream(path)
+            }
+        }.toMap()
+        return TargetInput(params, available)
+    }
 
     /** What [recipe] selects from the viewer's pool now. */
     fun preview(viewer: Account, recipe: Recipe): RecipePreview {
@@ -281,6 +407,11 @@ class RecipeService(
 
     private fun contactLimit(form: RecipeForm): Int? =
         form.contactLimit?.trim()?.replace(",", "")?.toIntOrNull()?.takeIf { it in 1..MAX_CONTACT_LIMIT }
+
+    private fun target(recipe: Recipe, target: String): RecipeTarget =
+        recipe.targets.firstOrNull { it.value == target } ?: throw NoSuchElementException("recipe ${recipe.id} has no target $target")
+
+    private fun specs(target: RecipeTarget): List<ParameterSpec> = pluginService.descriptor(target.targetPluginId)?.parameters.orEmpty()
 
     private fun targetsOf(form: RecipeForm): List<RecipeTarget> = form.targets.map { RecipeTarget.parse(it)!! }
 

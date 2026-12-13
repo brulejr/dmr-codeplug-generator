@@ -26,7 +26,9 @@ import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.Size
 import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.util.unit.DataSize
 import org.springframework.validation.annotation.Validated
+import java.nio.file.Path
 
 /** @property maxRecipes how many recipes one user may have */
 @Validated
@@ -37,4 +39,8 @@ data class RecipeDatafill(
     /** The transforms a new recipe starts with, at their defaults (ADR-0029); those not loaded are skipped. */
     @field:Size(max = 20)
     val defaultTransforms: List<String> = listOf("transform-zones", "transform-names", "transform-scan-lists", "transform-order"),
+    /** Where files uploaded for recipe targets are kept, one folder per recipe (ADR-0030; the uploads volume). */
+    val fileDir: Path = Path.of("data", "uploads", "recipes"),
+    /** The largest file a recipe target accepts; at most the multipart limit. */
+    val maxFileSize: DataSize = DataSize.ofMegabytes(5),
 )

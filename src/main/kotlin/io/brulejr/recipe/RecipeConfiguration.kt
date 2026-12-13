@@ -42,8 +42,13 @@ class RecipeConfiguration {
     fun recipeRepository(jdbcClient: JdbcClient, jsonMapper: JsonMapper): RecipeRepository = RecipeRepository(jdbcClient, jsonMapper)
 
     @Bean
+    fun recipeFileStore(recipeDatafill: RecipeDatafill): RecipeFileStore =
+        RecipeFileStore(recipeDatafill.fileDir, recipeDatafill.maxFileSize.toBytes())
+
+    @Bean
     fun recipeService(
         recipeRepository: RecipeRepository,
+        recipeFileStore: RecipeFileStore,
         pluginService: PluginService,
         ingestService: IngestService,
         catalogService: CatalogService,
@@ -52,7 +57,7 @@ class RecipeConfiguration {
         transactionTemplate: TransactionTemplate,
         clock: Clock,
     ): RecipeService =
-        RecipeService(recipeRepository, pluginService, ingestService, catalogService, contactsService, recipeDatafill, transactionTemplate, clock)
+        RecipeService(recipeRepository, recipeFileStore, pluginService, ingestService, catalogService, contactsService, recipeDatafill, transactionTemplate, clock)
 
     @Bean
     fun recipeHealthIndicator(recipeService: RecipeService): RecipeHealthIndicator = RecipeHealthIndicator(recipeService)
