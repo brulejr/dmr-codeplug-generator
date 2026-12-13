@@ -24,8 +24,14 @@ package io.brulejr.plugins.target.qdmr
 
 import io.brulejr.pluginapi.PluginDescriptor
 import io.brulejr.pluginapi.PluginKind
+import io.brulejr.pluginapi.ir.AnalogChannel
 import io.brulejr.pluginapi.ir.CodeplugIR
+import io.brulejr.pluginapi.ir.DigitalChannel
 import io.brulejr.pluginapi.ir.PrivateContact
+import io.brulejr.pluginapi.radio.Power
+import io.brulejr.pluginapi.report.ReportEntry
+import io.brulejr.pluginapi.report.ReportStage
+import io.brulejr.pluginapi.report.Severity
 import io.brulejr.pluginapi.target.ArtifactSink
 import io.brulejr.pluginapi.target.DeviceLimits
 import io.brulejr.pluginapi.target.DeviceProfile
@@ -48,10 +54,11 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
         description = "A qdmr ${QdmrYamlWriter.FORMAT_VERSION} YAML codeplug, for qdmr or dmrconf to write to the radio.",
     )
 
-    override val deviceProfiles = listOf(GENERIC, DM32UV)
+    override val deviceProfiles = listOf(GENERIC, DM32UV, D168UV)
 
     override fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport {
-        out.file(datafill.fileName).use { it.write(QdmrYamlWriter().write(ir).toByteArray(Charsets.UTF_8)) }
+        val codeplug = withPowersOf(ir, ctx)
+        out.file(datafill.fileName).use { it.write(QdmrYamlWriter().write(codeplug).toByteArray(Charsets.UTF_8)) }
         val written = CallsignDbWriter().write(contacts.iterator()) { out.file(CALLSIGN_DB) }
         val files = mutableListOf(datafill.fileName)
         if (written > 0) {
@@ -61,14 +68,43 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
         return WriteReport(
             files = files,
             counts = buildMap {
-                put("channels", ir.channels.size)
-                put("zones", ir.zones.size)
-                put("scanLists", ir.scanLists.size)
-                put("rxGroupLists", ir.rxGroupLists.size)
-                put("talkgroups", ir.talkgroups.size)
+                put("channels", codeplug.channels.size)
+                put("zones", codeplug.zones.size)
+                put("scanLists", codeplug.scanLists.size)
+                put("rxGroupLists", codeplug.rxGroupLists.size)
+                put("talkgroups", codeplug.talkgroups.size)
                 if (written > 0) put("contacts", written)
             },
         )
+    }
+
+    /**
+     * Channels at a power the radio lacks get the nearest it has (medium and above to high, below to low),
+     * with one report entry per power changed.
+     */
+    private fun withPowersOf(ir: CodeplugIR, ctx: TargetContext): CodeplugIR {
+        val powers = POWERS[ctx.deviceProfile.id] ?: return ir
+        val changed = mutableMapOf<Power, Int>()
+        val channels = ir.channels.map { channel ->
+            if (channel.power in powers) return@map channel
+            val power = if (channel.power >= Power.MID) powers.max() else powers.min()
+            changed.merge(channel.power, 1, Int::plus)
+            when (channel) {
+                is DigitalChannel -> channel.copy(power = power)
+                is AnalogChannel -> channel.copy(power = power)
+            }
+        }
+        changed.forEach { (power, count) ->
+            val to = if (power >= Power.MID) powers.max() else powers.min()
+            ctx.report.add(
+                ReportEntry(
+                    Severity.INFO, ReportStage.WRITE, "POWER_MAPPED", "${power.name.lowercase()} power",
+                    "$count channels written at ${to.name.lowercase()} power, as ${ctx.deviceProfile.name} has only " +
+                        powers.joinToString(" and ") { it.name.lowercase() },
+                ),
+            )
+        }
+        return ir.copy(channels = channels)
     }
 
     /** How to load the call-sign database, with the radio's dmrconf name when the profile has one. */
@@ -127,7 +163,38 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
             ),
         )
 
+        /**
+         * The Radioddity GD-168, an AnyTone AT-D168UV, with the limits of qdmr 0.15.1
+         * (`d168uv_limits.cc`; ADR-0030): 4,000 channels, 250 zones, 250 scan lists of 31
+         * channels, 250 RX group lists of 64 talkgroups, 10,000 talkgroups, a 500,000-entry
+         * call-sign database, 16-character names. qdmr allows 250 channels per zone; the GD-168
+         * manual says 160, which is used.
+         */
+        val D168UV = DeviceProfile(
+            id = "d168uv",
+            name = "Radioddity GD-168 (AnyTone AT-D168UV)",
+            limits = DeviceLimits(
+                maxChannels = 4000,
+                maxZones = 250,
+                maxChannelsPerZone = 160,
+                maxScanLists = 250,
+                maxChannelsPerScanList = 31,
+                maxRxGroupLists = 250,
+                maxTalkgroupsPerRxGroupList = 64,
+                maxTalkgroups = 10_000,
+                maxContacts = 500_000,
+                channelNameLength = 16,
+                zoneNameLength = 16,
+                scanListNameLength = 16,
+                rxGroupListNameLength = 16,
+                talkgroupNameLength = 16,
+            ),
+        )
+
         /** dmrconf's `--radio` name for each profile that is one radio. */
-        private val DMRCONF_RADIOS = mapOf(DM32UV.id to "dm32uv")
+        private val DMRCONF_RADIOS = mapOf(DM32UV.id to "dm32uv", D168UV.id to "d168uv")
+
+        /** The powers a radio has, where it lacks some; qdmr 0.15.1 gives the AT-D168UV low and high only. */
+        private val POWERS = mapOf(D168UV.id to listOf(Power.LOW, Power.HIGH))
     }
 }

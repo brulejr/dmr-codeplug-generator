@@ -78,6 +78,9 @@ class FitGoldenTest {
     @Test
     fun `the DM-32UV gets split zones, cut lists and shorter names`() = golden(QdmrTargetPlugin.DM32UV, "dm32uv")
 
+    @Test
+    fun `the GD-168 keeps larger zones and RX group lists but shortens names`() = golden(QdmrTargetPlugin.D168UV, "d168uv")
+
     private fun golden(profile: DeviceProfile, name: String) {
         val expansion = Expander("Made Up Recipe", settings).expand(candidates)
         val fitted = DeviceFitter(profile).fit(expansion.ir)
