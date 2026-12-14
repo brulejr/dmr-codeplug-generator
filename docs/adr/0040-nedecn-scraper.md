@@ -1,6 +1,6 @@
 # ADR-0040: The NEDECN scraper
 
-- Status: proposed
+- Status: accepted (2026-12-13)
 - Date: 2026-12-13
 
 ## Context
