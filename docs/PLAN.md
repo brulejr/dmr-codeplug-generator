@@ -592,6 +592,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 5   | The owner's other radios  | In progress (5a–5f done; qdmr, CPS, RadioFoundry and CPEditor checks pending) |
 | 6   | Sharing and admin screens | Done (manual checks pending) |
 | 7   | Scrapers and RepeaterBook | In progress (7a done; 7b waits for RepeaterBook API access) |
+| 8   | Codeplug imports          | Planned (8a next) |
 
 ### M0 Walking skeleton
 
@@ -703,10 +704,25 @@ for yet (§12.3); its step is planned but not started until a token exists.
 
 | Step | Delivers | Exit criteria |
 | ---- | -------- | ------------- |
-| 7a (done; [manual] check pending) | `source-nedecn`, a scheduled shared feed (`PERSIST`) parsed with jsoup (ADR-0040): the repeaters index gives each repeater's callsign, city, state, output frequency with its offset sign, color code, DMR ID and network; each repeater's own page gives its offset and its plan, one assignment per line, `*` (PTT activation) as `DYNAMIC` and the rest `STATIC`, with the talkgroup names. Polite by design: robots.txt read at the start of every run and obeyed, one request at a time with a configurable pause between pages (default 2 s), weekly default schedule. Trustee names and e-mail addresses are never kept. A run that cannot find the index table fails and keeps the last good data; a repeater page that does not parse is a warning and the repeater keeps the index's values without a plan. Its plugin page credits and links nedecn.org | [auto] recorded tests on made-up pages in the site's structure (made-up callsigns, no copies of the site): index rows, offset signs, `STATIC` and `DYNAMIC` assignments, talkgroup names; [auto] a robots.txt `Disallow` covering the pages stops the run before any page is fetched; [auto] a page without the index table fails the run and the pool keeps the previous records; [auto] a broken repeater page warns and keeps that repeater without a plan; [auto] the pause comes between page requests; [manual] a live run on QA against nedecn.org, checking the Vermont repeaters and their plans |
+| 7a (done; [manual] check pending; ADR-0040 amended) | `source-nedecn`, a scheduled shared feed (`PERSIST`) parsed with jsoup (ADR-0040): the repeaters index gives each repeater's callsign, city, state, output frequency with its offset sign, color code, DMR ID and network; each repeater's own page gives its offset and its plan, one assignment per line, `*` (PTT activation) as `DYNAMIC` and the rest `STATIC`, with the talkgroup names. Polite by design: robots.txt read at the start of every run and obeyed, one request at a time with a configurable pause between pages (default 2 s), weekly default schedule. Trustee names and e-mail addresses are never kept. A run that cannot find the index table fails and keeps the last good data; a repeater page that does not parse is a warning and the repeater keeps the index's values without a plan. Its plugin page credits and links nedecn.org | [auto] recorded tests on made-up pages in the site's structure (made-up callsigns, no copies of the site): index rows, offset signs, `STATIC` and `DYNAMIC` assignments, talkgroup names; [auto] a robots.txt `Disallow` covering the pages stops the run before any page is fetched; [auto] a page without the index table fails the run and the pool keeps the previous records; [auto] a broken repeater page warns and keeps that repeater without a plan; [auto] the pause comes between page requests; [manual] a live run on QA against nedecn.org, checking the Vermont repeaters and their plans |
 | 7b | RepeaterBook (`CACHE_TTL`), once the owner has API access: fetched per generation for the recipe's area, held in a short-lived cache and never in the pool tables; the app token stays server-side; 429 backs off with `Retry-After`; an authenticated redirect stops; RepeaterBook credited and linked wherever its data shows. Planned in detail when the token exists | [auto] RepeaterBook data never in pool tables; [auto] recorded tests of the API responses; [manual] attribution shown |
 
-### M2–M7
+### M8 Codeplug imports
+
+Planning (ADR-0041), from the backlog at the owner's choice (2026-12-13): import the
+codeplugs the owner already has in other tools' native formats, as private sources like the
+CPEditor import (step 1d, ADR-0021). The rules ADR-0021 set for turning a codeplug's
+channels into repeaters, simplex channels and talkgroup plans move into the plugin API, so
+every codeplug import reads channels the same way. Each import is checked by reading back
+what the matching target writes. Interactive CSV column mapping stays in the backlog.
+
+| Step | Delivers | Exit criteria |
+| ---- | -------- | ------------- |
+| 8a | `pluginapi.codeplug`: ADR-0021's channel model and grouping (frequency pairs split by zone place, mode from the channels, most common value wins with a warning, names, callsigns from channel names, plans from group-call channels, native keys) moved out of `source-cpeditor-import`, which keeps its behaviour; `source-qdmr-import` reads a qdmr YAML codeplug (`channels`, `zones`, `contacts`, `groupLists`) with the same `network` and `skipZones` settings | [auto] the CPEditor import's tests pass unchanged; [auto] a made-up qdmr codeplug imports to the expected repeaters, simplex channels and plans, FM tones included; [auto] what `target-qdmr` writes reads back to the same repeaters and talkgroups; [manual] import the owner's GD-168 qdmr backup |
+| 8b | `source-anytone-import`: a ZIP of an AnyTone CPS CSV export (`Channel.CSV`, `Zone.CSV`, `TalkGroups.CSV`, `ReceiveGroupCallList.CSV`; the GD-168 layout of ADR-0033), columns found by header name; other files in the ZIP ignored | [auto] a made-up export imports as expected; [auto] what `target-anytone-cps` writes reads back to the same repeaters and talkgroups; [auto] a ZIP without `Channel.CSV` fails the run; [manual] import the owner's GD-168 CPS export folder, zipped |
+| 8c | `source-chirp-import`: a CHIRP CSV export, analog only: `Duplex` `+`, `-` and `split` give repeaters, blank gives simplex; `Tone`, `TSQL`, `DTCS` and `Cross` tone modes; `FM` and `NFM`; other modes skipped with a warning. CHIRP has no zones, so no places | [auto] a made-up CHIRP export imports to the expected repeaters and simplex channels with their tones; [auto] unsupported rows warn and are skipped; [manual] import a CHIRP file the owner has, if any |
+
+### M2–M8
 
 Each is broken into steps by the planning pass at its start, recorded here before
 coding.
@@ -717,13 +733,14 @@ coding.
 | 3   | Online feeds: steps above (ADR-0026, ADR-0027) | see steps 3a to 3f |
 | 4   | Recipes and transforms: steps above (ADR-0029) | see steps 4a to 4d |
 | 7   | Scrapers and RepeaterBook: steps above (ADR-0040) | see steps 7a and 7b |
+| 8   | Codeplug imports: steps above (ADR-0041) | see steps 8a to 8c |
 
 ### 12.1 Backlog (unscheduled)
 
 - AnyTone D878UV/D578UV CPS CSV target and OpenGD77 CPS CSV target (no owned radio to
   validate against).
-- Interactive CSV column mapping; qdmr YAML, AnyTone CSV and CHIRP CSV imports (as
-  source plugins reading each native format, like the CPEditor import of step 1d).
+- Interactive CSV column mapping (the qdmr YAML, AnyTone CSV and CHIRP CSV imports moved
+  to M8).
 - TGIF talkgroups; pool map view.
 - Local Authelia (or another OIDC provider) in `docker/dev` to exercise the real login
   path off the homelab.
@@ -806,4 +823,5 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D37 | How plugins are switched on and off | `plugin_setting` kept in memory; one `isEnabled` check; off plugins not offered for new use but kept where used; scheduled runs recorded `SKIPPED`; Run now, uploads and generations refused with 409; required plugins cannot be switched off | 0037 |
 | D38 | How shared imports are seen | `source_share` by username; the user sees a shared row as the shared source's own record under their own edits, never the owner's merge, edits or other imports; one source visibility rule; read-only with run history | 0038 |
 | D39 | How shared recipes are seen and copied | `recipe_share` by username; reading uses the viewer's own or shared recipe, every change and generation only their own (404); a separate read-only page with the Codeplug from the viewer's pool; Copy takes everything but uploaded files and unseen sources, and lists what it left out | 0039 |
-| D40 | The NEDECN scraper (7a amendment proposed) | `source-nedecn`: index table plus one page per repeater, jsoup; robots.txt obeyed each run, one request at a time with a pause; `*` lines are `DYNAMIC`; no trustee contact details kept; a missing index fails the run and keeps the last good data | 0040 |
+| D40 | The NEDECN scraper | `source-nedecn`: index table plus one page per repeater, jsoup; robots.txt obeyed each run, one request at a time with a pause; `*` lines are `DYNAMIC`; no trustee contact details kept; a missing index fails the run and keeps the last good data | 0040 |
+| D41 | Codeplug imports (proposed) | ADR-0021's channel grouping moves into `pluginapi.codeplug` and serves every codeplug import; `source-qdmr-import`, `source-anytone-import` (a ZIP of the CPS export) and `source-chirp-import` (analog); each checked by reading back its target's output | 0041 |

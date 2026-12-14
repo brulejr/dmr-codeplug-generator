@@ -70,7 +70,7 @@ Checked on 2026-12-13:
   but nothing to build against today.
 - **RepeaterBook first.** Its API needs approval that has not been applied for.
 
-## Amendment for step 7a (proposed, 2026-12-13)
+## Amendment for step 7a (accepted, 2026-12-13)
 
 Building 7a against the live site showed two things the decision above did not foresee:
 
