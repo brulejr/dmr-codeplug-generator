@@ -205,7 +205,7 @@ class IngestIntegrationTest(
             jsonPath("$.components.csvImport.status") { value("UP") }
         }
         mockMvc.get("/actuator/info") { with(TestLogins.operator()) }.andExpect {
-            jsonPath("$.ingest.uploadPlugins") { value(org.hamcrest.Matchers.containsInAnyOrder("source-csv-import", "source-cpeditor-import", "source-qdmr-import", "source-anytone-import")) }
+            jsonPath("$.ingest.uploadPlugins") { value(org.hamcrest.Matchers.containsInAnyOrder("source-csv-import", "source-cpeditor-import", "source-qdmr-import", "source-anytone-import", "source-chirp-import")) }
             jsonPath("$.catalog.retireAfterRuns") { value(3) }
         }
     }

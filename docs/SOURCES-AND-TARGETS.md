@@ -17,7 +17,7 @@ building its plugin. "Verify" marks items not yet confirmed against current docs
 | Generic CSV                | Import                                                              | repeaters, channels, TGs with a column-mapping step  | `PERSIST` (owner-private) |                                                                                                         |
 | AnyTone CPS CSV export     | Import                                                              | an existing codeplug as a starting point             | `PERSIST` (owner-private) | `source-anytone-import`: a ZIP of the export folder; same format as the AnyTone target, in reverse (ADR-0041) |
 | qdmr YAML                  | Import                                                              | an existing codeplug                                 | `PERSIST` (owner-private) | same format as the qdmr target, in reverse                                                              |
-| CHIRP CSV                  | Import                                                              | analog channels                                      | `PERSIST` (owner-private) |                                                                                                         |
+| CHIRP CSV                  | Import                                                              | analog channels                                      | `PERSIST` (owner-private) | `source-chirp-import`: FM and NFM; `+`, `-` and `split` give repeaters; Tone, TSQL, DTCS and Cross tones (ADR-0041) |
 
 ### RepeaterBook constraints (from its API wiki)
 
