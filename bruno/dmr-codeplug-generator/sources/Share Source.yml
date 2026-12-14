@@ -1,0 +1,18 @@
+info:
+  name: Share Source
+  type: http
+  seq: 14
+
+http:
+  method: PUT
+  url: "{{dmr_codeplug_generator_url}}/api/sources/{{source_id}}/shares/operator"
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

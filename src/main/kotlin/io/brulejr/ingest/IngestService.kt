@@ -76,7 +76,7 @@ class IngestService(
     fun sources(viewer: Account): List<SourceListing> {
         val sources = repository.visibleSources(viewer.id!!)
         val lastRuns = repository.lastRuns(sources.map { it.id })
-        return sources.map { SourceListing(it, pluginName(it), lastRuns[it.id], pluginOn(it)) }
+        return sources.map { SourceListing(it, pluginName(it), lastRuns[it.id], pluginOn(it), sharedBy(viewer, it)) }
     }
 
     /** @throws NoSuchElementException if the viewer cannot see it */
@@ -92,6 +92,52 @@ class IngestService(
     fun runs(viewer: Account, id: Long): List<SourceRun> = repository.runs(source(viewer, id).id, datafill.runHistory)
 
     fun canChange(viewer: Account, source: Source): Boolean = source.ownerId == viewer.id || (source.shared && viewer.admin)
+
+    /** The owner's username when [source] is someone else's private source shared with [viewer]; null otherwise. */
+    fun sharedBy(viewer: Account, source: Source): String? =
+        if (source.ownerId != null && source.ownerId != viewer.id) source.ownerName ?: "another user" else null
+
+    /** Whether [viewer] can share [source]: only the owner of a private source (ADR-0038). */
+    fun canShare(viewer: Account, source: Source): Boolean = source.ownerId != null && source.ownerId == viewer.id
+
+    /**
+     * The usernames the viewer's private source is shared with.
+     *
+     * @throws AccessDeniedException if it is not the viewer's own private source
+     */
+    fun shares(viewer: Account, id: Long): List<String> = repository.shares(ownSource(viewer, id).id)
+
+    /**
+     * Shares the viewer's private source read-only with the user called [username] (ADR-0038).
+     * Returns the usernames it is now shared with.
+     *
+     * @throws IllegalArgumentException when no one, or more than one account, has that username, or it is the viewer
+     * @throws AccessDeniedException if it is not the viewer's own private source
+     */
+    fun share(viewer: Account, id: Long, username: String): List<String> {
+        val source = ownSource(viewer, id)
+        val name = username.trim()
+        require(name.isNotEmpty()) { "Give the username to share with." }
+        val accounts = repository.accountIds(name)
+        require(accounts.isNotEmpty()) { "No one called $name has logged in yet." }
+        require(accounts.size == 1) { "More than one account is called $name." }
+        require(accounts.single() != viewer.id) { "The source is already yours." }
+        repository.share(source.id, accounts.single(), Instant.now(clock))
+        return repository.shares(source.id)
+    }
+
+    /** Stops sharing the viewer's private source with [username]; returns who it is still shared with. */
+    fun unshare(viewer: Account, id: Long, username: String): List<String> {
+        val source = ownSource(viewer, id)
+        repository.accountIds(username).forEach { repository.unshare(source.id, it) }
+        return repository.shares(source.id)
+    }
+
+    private fun ownSource(viewer: Account, id: Long): Source {
+        val source = source(viewer, id)
+        if (!canShare(viewer, source)) throw AccessDeniedException("source $id is not yours to share")
+        return source
+    }
 
     /** Stored source plugins that take an uploaded file: anyone can create private sources of them. */
     fun uploadPlugins(): List<PluginDescriptor> =

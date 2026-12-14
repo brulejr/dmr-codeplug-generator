@@ -147,9 +147,9 @@ class CatalogService(
      */
     fun repeater(viewerId: Long, id: Long): RepeaterDetail? {
         val row = repository.repeater(viewerId, id) ?: return null
-        val provenance = repository.repeaterProvenance(id)
+        val provenance = repository.repeaterProvenance(id, viewerId)
         val edit = edits.repeaterEdit(viewerId, id) ?: PoolEdit()
-        val plans = repository.plans(id)
+        val plans = repository.plans(id, viewerId)
         return row.copy(
             fields = row.merged.withEdits(edit.fields),
             edits = edit.fields,
@@ -165,7 +165,7 @@ class CatalogService(
     /** A simplex channel the viewer may see, with their edits laid over it; null otherwise. */
     fun simplexChannel(viewerId: Long, id: Long): SimplexDetail? {
         val row = repository.simplexChannel(viewerId, id) ?: return null
-        val provenance = repository.simplexProvenance(id)
+        val provenance = repository.simplexProvenance(id, viewerId)
         val edit = edits.simplexEdit(viewerId, id) ?: PoolEdit()
         return row.copy(
             fields = row.merged.withEdits(edit.fields),
@@ -256,7 +256,7 @@ class CatalogService(
     }
 
     private fun planInUse(viewerId: Long, row: RepeaterCandidateRow): List<PlanEntry> =
-        if (row.planEdited) edits.plan(viewerId, row.id) else sourcePlan(repository.plans(row.id))
+        if (row.planEdited) edits.plan(viewerId, row.id) else sourcePlan(repository.plans(row.id, viewerId))
 
     private fun selectEntry(code: String, subject: String, detail: String) =
         ReportEntry(Severity.WARN, ReportStage.SELECT, code, subject, detail)

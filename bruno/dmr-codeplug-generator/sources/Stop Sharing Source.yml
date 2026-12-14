@@ -1,0 +1,18 @@
+info:
+  name: Stop Sharing Source
+  type: http
+  seq: 15
+
+http:
+  method: DELETE
+  url: "{{dmr_codeplug_generator_url}}/api/sources/{{source_id}}/shares/operator"
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
