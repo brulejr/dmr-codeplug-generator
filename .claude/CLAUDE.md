@@ -33,6 +33,9 @@ Kotlin / Spring Boot 4 / htmx / JTE / PostgreSQL / Docker application.
   `docker/dev/`), then `./gradlew bootRun`
 - Container: `./gradlew bootJar`, then
   `docker compose -f docker/local/compose.local.yaml --env-file .env up -d --build`
+- Release: set the version in `gradle.properties`, merge, then on a clean `main` run
+  `scripts/release.sh` (`--check`, `--dry-run`); it pushes the image to the private GHCR
+  package and the `v<version>` tag only after asking (ADR-0042). The owner runs it.
 - Docker files live in `docker/`: `dev/` (support services for the IDE), `local/` (the
   whole stack on a workstation), `prod/` (Ansible, behind Traefik and Authelia). Keep
   the services they share in step; see `docker/README.md`.

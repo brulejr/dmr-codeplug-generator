@@ -1,9 +1,10 @@
 # Production: the application and its database on one Docker host, behind Traefik and
-# Authelia. The host is managed by Ansible, which checks out this repository, builds the
-# jar and runs this file; see docker/prod/README.md for what it must provide.
+# Authelia. The owner's deployment repository runs it (ADR-0042); this file is the
+# reference it follows, and docker/prod/README.md says what it must provide. The image is
+# a release from scripts/release.sh, pulled from the private GHCR package by version:
 #
-#   ./gradlew bootJar
-#   docker compose -f docker/prod/compose.prod.yaml --env-file <env file> up -d --build
+#   docker login ghcr.io -u <user>    (a token that may read packages)
+#   APP_VERSION=0.1.0 docker compose -f docker/prod/compose.prod.yaml --env-file <env file> up -d
 #
 # The application does its own login, as an OIDC client of Authelia (ADR-0005), so its
 # Traefik route has no forward-auth middleware. It is published on loopback only
@@ -14,10 +15,8 @@ name: dmr-codeplug-generator
 
 services:
   app:
-    build:
-      context: ../..
-      dockerfile: docker/Dockerfile
-    image: dmr-codeplug-generator:${APP_VERSION:-latest}
+    # A release, by version: there is no latest tag (ADR-0042).
+    image: ${APP_IMAGE:-ghcr.io/brulejr/dmr-codeplug-generator}:${APP_VERSION:?set APP_VERSION to a release version}
     # The name Traefik's route reaches it by: backend_url http://dmr-codeplug-generator:6480.
     container_name: ${APP_CONTAINER_NAME:-dmr-codeplug-generator}
     depends_on:

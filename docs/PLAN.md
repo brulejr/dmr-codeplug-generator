@@ -593,7 +593,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 6   | Sharing and admin screens | Done (manual checks pending) |
 | 7   | Scrapers and RepeaterBook | In progress (7a done; 7b waits for RepeaterBook API access) |
 | 8   | Codeplug imports          | Done (manual checks pending) |
-| 9   | Deployment readiness      | Not started (planned: 9a, 9b) |
+| 9   | Deployment readiness      | In progress (9a done) |
 
 ### M0 Walking skeleton
 
@@ -733,7 +733,7 @@ and secrets stay in the deployment repository.
 
 | Step | Delivers | Exit criteria |
 | ---- | -------- | ------------- |
-| 9a | Releases: the version in `gradle.properties` (0.1.0 first, semver after); build info in the jar, so `/actuator/info` reports the version and commit; `scripts/release.sh` checks a clean, up-to-date `main`, runs `./gradlew build`, builds the image with OCI labels (version, commit, source) and tags it `ghcr.io/brulejr/dmr-codeplug-generator:<version>`, then with the owner's consent pushes it and the `v<version>` git tag (`--dry-run` stops before pushing); `docker/prod` pulls a tag instead of building | [auto] `/actuator/info` reports the build version; [auto] the release script refuses a dirty tree, a branch other than `main`, a `-SNAPSHOT` version and an existing tag (shell test); [manual] the owner logs in to GHCR, releases 0.1.0, and the package is private |
+| 9a (done; [manual] check pending) | Releases: the version in `gradle.properties` (0.1.0 first, semver after); build info in the jar, so `/actuator/info` reports the version and commit; `scripts/release.sh` checks a clean, up-to-date `main`, runs `./gradlew build`, builds the image with OCI labels (version, commit, source) and tags it `ghcr.io/brulejr/dmr-codeplug-generator:<version>`, then with the owner's consent pushes it and the `v<version>` git tag (`--dry-run` stops before pushing); `docker/prod` pulls a tag instead of building | [auto] `/actuator/info` reports the build version; [auto] the release script refuses a dirty tree, a branch other than `main`, a `-SNAPSHOT` version and an existing tag (shell test); [manual] the owner logs in to GHCR, releases 0.1.0, and the package is private |
 | 9b | `docs/DEPLOYMENT.md`, the contract for the deployment repository: image and pull login; environment (required and optional); volumes and which to back up; networks and the Traefik route; the Authelia OIDC client and groups; health for Docker and Traefik; outbound hosts the feeds reach; first start (empty database, Flyway migrations, the first admin by group); upgrades (backup, pull, migrate forward), rollback by restore; backups (`pg_dump` and the uploads volume); resources. The released image is started with the `prod` profile to check what the contract says | [auto] the `prod` profile refuses to start without its required settings, naming them; [manual] the image starts with the `prod` profile against a local PostgreSQL and its health is UP once the issuer answers; [manual] the owner's deployment repository deploys 0.1.0 to `hamsrv00` and the homelab Authelia login works (closes step 0b's check) |
 
 ### M2–M9

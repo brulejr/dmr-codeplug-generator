@@ -27,7 +27,7 @@ plugins {
     alias(libs.plugins.jte)
 }
 
-version = "0.1.0-SNAPSHOT"
+// The version is in gradle.properties: plain for a release, -SNAPSHOT between releases (ADR-0042).
 
 dependencies {
     implementation(project(":plugin-api"))
@@ -85,6 +85,32 @@ tasks.named<Jar>("jar") { enabled = false }
 tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {
     archiveFileName = "dmr-codeplug-generator.jar"
 }
+
+// Build info in the jar, so /actuator/info reports the version and commit that is running
+// (ADR-0042). No time: it would make every build differ.
+val gitCommit = providers.exec {
+    commandLine("git", "rev-parse", "--short=12", "HEAD")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.trim().ifEmpty { "unknown" } }
+springBoot {
+    buildInfo {
+        excludes = setOf("time")
+        properties {
+            additional = mapOf("commit" to gitCommit.get())
+        }
+    }
+}
+
+// The release script's own checks (scripts/release.sh, ADR-0042), with the other checks.
+val testReleaseScript by tasks.registering(Exec::class) {
+    description = "Runs scripts/test-release.sh against throwaway git repositories."
+    group = "verification"
+    commandLine("bash", "scripts/test-release.sh")
+    inputs.files("scripts/release.sh", "scripts/test-release.sh")
+    outputs.file(layout.buildDirectory.file("test-release.ok"))
+    doLast { layout.buildDirectory.file("test-release.ok").get().asFile.writeText("ok\n") }
+}
+tasks.named("check") { dependsOn(testReleaseScript) }
 
 // bootRun is for development: the dev profile (live templates, local-login) unless a
 // profile is chosen explicitly.

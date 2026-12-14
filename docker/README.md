@@ -17,6 +17,9 @@ Shared by all three:
 | `Dockerfile.dockerignore` | Keeps everything but that jar out of the build context, which is the repository root. |
 | `postgres/initdb/` | Runs on PostgreSQL's first start: creates the application's role and schema. |
 
+Releases of the image are built and pushed by `scripts/release.sh` (ADR-0042); `prod`
+pulls them by version from the private GHCR package.
+
 Settings and secrets live in `.env` at the repository root, written by
 `scripts/bootstrap.sh` and gitignored. Every compose file is run from the repository
 root and names the env file explicitly, because Compose looks for `.env` next to the
