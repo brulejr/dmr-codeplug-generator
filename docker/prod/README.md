@@ -1,11 +1,13 @@
 # Production
 
-The application and PostgreSQL on one Docker host, deployed by Ansible, behind Traefik
-and Authelia.
+The application and PostgreSQL on one Docker host, behind Traefik and Authelia. The
+owner's deployment repository runs it (ADR-0042); this compose file is the reference it
+follows. The application image is a release built by `scripts/release.sh` and pulled by
+version from the private GHCR package:
 
 ```bash
-./gradlew bootJar
-docker compose -f docker/prod/compose.prod.yaml --env-file <env file> up -d --build
+docker login ghcr.io -u <github user>   # a token that may read packages
+APP_VERSION=0.1.0 docker compose -f docker/prod/compose.prod.yaml --env-file <env file> up -d
 ```
 
 ## Publishing it
@@ -64,7 +66,8 @@ extra claims policy is needed.
 | --- | --- | --- |
 | `POSTGRES_DB`, `POSTGRES_ADMIN_PASSWORD`, `POSTGRES_APP_USERNAME`, `POSTGRES_APP_PASSWORD` | yes | The database, as `scripts/bootstrap.sh` generates them |
 | `POSTGRES_PORT` | | PostgreSQL's port on the host's loopback; default 5432 |
-| `APP_VERSION` | | The image tag; default `latest` |
+| `APP_VERSION` | yes | The release to run, e.g. `0.1.0`; there is no `latest` |
+| `APP_IMAGE` | | Default `ghcr.io/brulejr/dmr-codeplug-generator` |
 | `APP_BIND_IP`, `APP_PORT` | | Where the app is published on the host; default `127.0.0.1:6480` |
 | `DOCKER_NETWORK` | | Traefik's shared network, joined by the app; default `homelab` |
 | `APP_CONTAINER_NAME` | | The name Traefik reaches it by; default `dmr-codeplug-generator` |

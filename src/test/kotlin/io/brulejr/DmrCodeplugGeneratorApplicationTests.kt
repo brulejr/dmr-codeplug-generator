@@ -72,4 +72,15 @@ class DmrCodeplugGeneratorApplicationTests(@Autowired private val mockMvc: MockM
             jsonPath("$.account.operatorGroup") { value("dmr-operators") }
         }
     }
+
+    @Test
+    fun `info reports the build's version and commit`() {
+        val version = java.io.File("gradle.properties").readLines().first { it.startsWith("version=") }.substringAfter('=').trim()
+        mockMvc.get("/actuator/info") { with(TestLogins.operator()) }.andExpect {
+            status { isOk() }
+            jsonPath("$.build.version") { value(version) }
+            jsonPath("$.build.artifact") { value("dmr-codeplug-generator") }
+            jsonPath("$.build.commit") { value(org.hamcrest.Matchers.matchesPattern("[0-9a-f]{7,40}|unknown")) }
+        }
+    }
 }
