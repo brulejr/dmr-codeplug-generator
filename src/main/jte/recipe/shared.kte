@@ -1,0 +1,133 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.pluginapi.place.Places
+@import io.brulejr.recipe.RecipePreview
+@import io.brulejr.recipe.SharedRecipe
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param shared: SharedRecipe
+@param preview: RecipePreview
+@param sourceNames: List<String>
+@param unseenSources: Int
+@param transformNames: Map<String, String>
+@param copyError: String? = null
+
+<%-- A recipe someone shared with the viewer (ADR-0039): read-only, its Codeplug built from the viewer's own pool. --%>
+!{val recipe = shared.recipe}
+!{val selection = recipe.spec.selection}
+@template.layout(title = recipe.name, active = "recipes", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <div class="small mb-1"><a href="/recipes" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Recipes</a></div>
+            <h1>${recipe.name} <span class="badge text-bg-info align-middle fs-6" title="Shared with you read-only">shared by ${shared.ownerName}</span></h1>
+            <p class="lead-text">${preview.targets.joinToString(", ") { it.label }}.</p>
+        </div>
+        <div class="actions">
+            <form method="post" action="/recipes/${recipe.id}/copy" hx-post="/recipes/${recipe.id}/copy">
+                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-copy me-1"></i>Copy to my recipes</button>
+            </form>
+        </div>
+    </div>
+    @if(copyError != null)
+        <div class="alert alert-danger" role="alert">${copyError}</div>
+    @endif
+    <div class="row g-4">
+        <div class="col-xl-7">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-eye"></i>Shared with you</div>
+                <div class="card-body">
+                    <p>From your pool, this recipe selects <strong>${preview.repeaters}</strong> repeaters and
+                        <strong>${preview.simplex}</strong> simplex channels now, with ${preview.talkgroups} talkgroups.</p>
+                    <p class="small text-body-secondary mb-0">You can look at it but not change it or generate from it. Copy it to
+                        your recipes to do that: the copy is yours, and later changes to either recipe do not reach the other.</p>
+                    @if(preview.leftOut.isNotEmpty())
+                        <details class="mt-3 small">
+                            <summary class="text-warning-emphasis">${preview.leftOut.size} left out or cut down</summary>
+                            <ul class="mt-2 mb-0">
+                                @for(line in preview.leftOut)<li>${line}</li>@endfor
+                            </ul>
+                        </details>
+                    @endif
+                </div>
+            </div>
+            <div class="card mt-4">
+                <div class="card-header"><i class="bi bi-diagram-3"></i>Codeplug</div>
+                <div id="codeplug-preview" hx-get="/recipes/${recipe.id}/codeplug" hx-trigger="load">
+                    <div class="card-body text-body-secondary small">Building the codeplug...</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-5">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-sliders"></i>Recipe</div>
+                <div class="card-body">
+                    <dl class="row mb-0 small" id="shared-recipe-selection">
+                        <dt class="col-sm-4">Sources</dt>
+                        <dd class="col-sm-8">
+                            @if(selection.sourceIds.isEmpty())Every source you can see@else${sourceNames.joinToString(", ").ifEmpty { "None you can see" }}@endif
+                            @if(unseenSources > 0)<span class="d-block text-body-secondary">and ${unseenSources} you cannot see</span>@endif
+                        </dd>
+                        <dt class="col-sm-4">Manual entries</dt>
+                        <dd class="col-sm-8">${if (selection.includeManual) "Your own, included" else "Left out"}</dd>
+                        <dt class="col-sm-4">Country</dt>
+                        <dd class="col-sm-8">${selection.country ?: "Any"}</dd>
+                        <dt class="col-sm-4">Regions</dt>
+                        <dd class="col-sm-8">${selection.regions.joinToString(", ") { Places.shortRegion(it) ?: it }.ifEmpty { "Any" }}</dd>
+                        <dt class="col-sm-4">Networks</dt>
+                        <dd class="col-sm-8">${selection.networks.joinToString(", ").ifEmpty { "Any" }}</dd>
+                        <dt class="col-sm-4">Modes</dt>
+                        <dd class="col-sm-8">${selection.modes.joinToString(", ").ifEmpty { "DMR and FM" }}</dd>
+                        <dt class="col-sm-4">Simplex</dt>
+                        <dd class="col-sm-8">${if (selection.includeSimplex) "Included" else "Left out"}</dd>
+                        <dt class="col-sm-4">Contacts</dt>
+                        <dd class="col-sm-8">@if(recipe.spec.contacts.enabled)${recipe.spec.contacts.countries.joinToString(", ").ifEmpty { "Every country" }}@if(recipe.spec.contacts.limit != null), at most ${"%,d".format(recipe.spec.contacts.limit)}@endif@else None@endif</dd>
+                    </dl>
+                </div>
+            </div>
+            <div class="card mt-4">
+                <div class="card-header"><i class="bi bi-shuffle"></i>Transforms</div>
+                <div class="card-body">
+                    @if(recipe.spec.transforms.isEmpty())
+                        <p class="small text-body-secondary mb-0">No transforms.</p>
+                    @else
+                        <ol class="small mb-0" id="shared-recipe-transforms">
+                            @for(step in recipe.spec.transforms)
+                                <li><span class="fw-semibold">${transformNames[step.pluginId] ?: step.pluginId}</span>
+                                    @if(step.params.isNotEmpty())<span class="text-body-secondary">${step.params.entries.joinToString(", ") { it.key + ": " + it.value }}</span>@endif</li>
+                            @endfor
+                        </ol>
+                    @endif
+                </div>
+            </div>
+            <div class="card mt-4">
+                <div class="card-header"><i class="bi bi-cpu"></i>Targets</div>
+                <ul class="list-group list-group-flush">
+                    @for(target in preview.targets)
+                        <li class="list-group-item small">${target.label}
+                            @if(!target.loaded)<span class="badge text-bg-danger ms-1">not loaded</span>@elseif(!target.on)<span class="badge text-bg-warning ms-1">off</span>@endif</li>
+                    @endfor
+                </ul>
+            </div>
+        </div>
+    </div>
+`)

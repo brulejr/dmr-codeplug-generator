@@ -59,8 +59,31 @@ class RecipeController(
     @PostMapping
     fun create(authentication: Authentication, @RequestBody form: RecipeForm): ResponseEntity<Any> = saved(recipeService.create(viewer(authentication), form), HttpStatus.CREATED)
 
+    /** Other users' recipes shared with the viewer, read-only, with their owners' usernames (ADR-0039). */
+    @GetMapping("/shared")
+    fun shared(authentication: Authentication): List<SharedRecipe> = recipeService.sharedWithMe(viewer(authentication))
+
+    /** The viewer's own recipe or one shared with them; only their own can be changed. */
     @GetMapping("/{id}")
-    fun recipe(authentication: Authentication, @PathVariable id: Long): Recipe = recipeService.recipe(viewer(authentication), id)
+    fun recipe(authentication: Authentication, @PathVariable id: Long): Recipe = recipeService.readable(viewer(authentication), id)
+
+    /** Who the viewer's recipe is shared with. */
+    @GetMapping("/{id}/shares")
+    fun shares(authentication: Authentication, @PathVariable id: Long): List<String> = recipeService.shares(viewer(authentication), id)
+
+    /** Shares the viewer's recipe read-only with [username]; returns who it is shared with. */
+    @PutMapping("/{id}/shares/{username}")
+    fun share(authentication: Authentication, @PathVariable id: Long, @PathVariable username: String): List<String> =
+        recipeService.share(viewer(authentication), id, username)
+
+    @DeleteMapping("/{id}/shares/{username}")
+    fun unshare(authentication: Authentication, @PathVariable id: Long, @PathVariable username: String): List<String> =
+        recipeService.unshare(viewer(authentication), id, username)
+
+    /** Copies a recipe shared with the viewer into their own recipes, saying what was left out. */
+    @PostMapping("/{id}/copy")
+    fun copy(authentication: Authentication, @PathVariable id: Long): ResponseEntity<RecipeCopy> =
+        ResponseEntity.status(HttpStatus.CREATED).body(recipeService.copy(viewer(authentication), id))
 
     @PutMapping("/{id}")
     fun update(authentication: Authentication, @PathVariable id: Long, @RequestBody form: RecipeForm): ResponseEntity<Any> =
@@ -121,7 +144,7 @@ class RecipeController(
     @GetMapping("/{id}/preview")
     fun preview(authentication: Authentication, @PathVariable id: Long): RecipePreview {
         val viewer = viewer(authentication)
-        return recipeService.preview(viewer, recipeService.recipe(viewer, id))
+        return recipeService.preview(viewer, recipeService.readable(viewer, id))
     }
 
     @ExceptionHandler(NoSuchElementException::class)

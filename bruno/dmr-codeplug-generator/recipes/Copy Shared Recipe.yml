@@ -1,0 +1,18 @@
+info:
+  name: Copy Shared Recipe
+  type: http
+  seq: 18
+
+http:
+  method: POST
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/copy"
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

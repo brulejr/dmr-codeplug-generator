@@ -84,6 +84,92 @@ class RecipeService(
         return needed.distinct().filterNot(pluginService::isEnabled).map { pluginService.descriptor(it)?.name ?: it }
     }
 
+    /** Other users' recipes shared with the viewer, read-only (ADR-0039). */
+    fun sharedWithMe(viewer: Account): List<SharedRecipe> = repository.sharedWith(viewer.id!!)
+
+    /** Recipe [id] when someone else shared it with the viewer; null when it is not shared with them. */
+    fun shared(viewer: Account, id: Long): SharedRecipe? = repository.shared(viewer.id!!, id)
+
+    /**
+     * A recipe the viewer can read: their own or one shared with them (ADR-0039). Everything that
+     * changes a recipe or generates from it uses [recipe], which finds only the viewer's own.
+     *
+     * @throws NoSuchElementException if the recipe is neither
+     */
+    fun readable(viewer: Account, id: Long): Recipe =
+        repository.recipe(viewer.id!!, id) ?: shared(viewer, id)?.recipe ?: throw NoSuchElementException("no recipe $id")
+
+    /** The usernames the viewer's recipe is shared with. */
+    fun shares(viewer: Account, id: Long): List<String> = repository.shares(recipe(viewer, id).id)
+
+    /**
+     * Shares the viewer's recipe read-only with the user called [username] (ADR-0039). Returns the
+     * usernames it is now shared with.
+     *
+     * @throws IllegalArgumentException when no one, or more than one account, has that username, or it is the viewer
+     * @throws NoSuchElementException if the recipe is not the viewer's
+     */
+    fun share(viewer: Account, id: Long, username: String): List<String> {
+        val recipe = recipe(viewer, id)
+        val name = username.trim()
+        require(name.isNotEmpty()) { "Give the username to share with." }
+        val accounts = repository.accountIds(name)
+        require(accounts.isNotEmpty()) { "No one called $name has logged in yet." }
+        require(accounts.size == 1) { "More than one account is called $name." }
+        require(accounts.single() != viewer.id) { "The recipe is already yours." }
+        repository.share(recipe.id, accounts.single(), Instant.now(clock))
+        return repository.shares(recipe.id)
+    }
+
+    /** Stops sharing the viewer's recipe with [username]; returns who it is still shared with. */
+    fun unshare(viewer: Account, id: Long, username: String): List<String> {
+        val recipe = recipe(viewer, id)
+        repository.accountIds(username).forEach { repository.unshare(recipe.id, it) }
+        return repository.shares(recipe.id)
+    }
+
+    /**
+     * Copies a recipe shared with the viewer into their own recipes (ADR-0039). The copy takes the
+     * selection, expansion, transforms, contacts, targets and their settings. It leaves out the
+     * sources the viewer cannot see and the original's uploaded files, which carry its owner's
+     * radio settings. Later changes to either recipe do not reach the other.
+     *
+     * @throws IllegalArgumentException when the viewer already has the most recipes allowed
+     * @throws NoSuchElementException if the recipe is not shared with the viewer
+     */
+    fun copy(viewer: Account, id: Long): RecipeCopy {
+        val original = shared(viewer, id)?.recipe ?: throw NoSuchElementException("no recipe $id shared with you")
+        require(repository.count(viewer.id!!) < datafill.maxRecipes) { "You already have ${datafill.maxRecipes} recipes, the most allowed." }
+        val visible = sources(viewer).map { it.source.id }.toSet()
+        val selection = original.spec.selection
+        val kept = selection.sourceIds.filter { it in visible }
+        val spec = original.spec.copy(selection = selection.copy(sourceIds = kept))
+        val filesLeftOut = repository.files(original.id).map { it.target }.distinct()
+        val copyId = transactions.execute {
+            repository.insert(viewer.id!!, copyName(viewer, original.name), original.targets, spec, Instant.now(clock))
+        }!!
+        val unseen = selection.sourceIds.size - kept.size
+        return RecipeCopy(recipe(viewer, copyId), unseen, filesLeftOut, leftOutNotes(unseen, filesLeftOut))
+    }
+
+    /** What a copy left out, as the copy's page and the API list it. */
+    fun leftOutNotes(unseenSources: Int, filesLeftOut: List<String>): List<String> {
+        val labels = targets().associate { it.value to it.label }
+        return buildList {
+            if (unseenSources > 0) {
+                add("${if (unseenSources == 1) "1 source" else "$unseenSources sources"} of the original that you cannot see.")
+            }
+            filesLeftOut.forEach { add("The uploaded file for ${labels[it] ?: it}: it holds its owner's radio settings, so upload your own in Target settings.") }
+        }
+    }
+
+    /** "Name (copy)", then "Name (copy 2)" and on, the first the viewer does not have yet. */
+    private fun copyName(viewer: Account, name: String): String =
+        generateSequence(1) { it + 1 }.map { n ->
+            val suffix = if (n == 1) " (copy)" else " (copy $n)"
+            name.take(MAX_NAME - suffix.length).trimEnd() + suffix
+        }.first { !repository.nameTaken(viewer.id!!, it, null) }
+
     /** The sources a recipe can select from: the viewer's own and the shared ones. */
     fun sources(viewer: Account): List<SourceListing> = ingestService.sources(viewer)
 
