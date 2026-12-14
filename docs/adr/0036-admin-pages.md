@@ -1,6 +1,6 @@
 # ADR-0036: How the admin pages are built
 
-- Status: proposed
+- Status: accepted (2026-12-13)
 - Date: 2026-12-13
 
 ## Context
