@@ -1,0 +1,69 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.admin.AdminSchedule
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param schedules: List<AdminSchedule>
+
+@template.layout(title = "Schedules", active = "admin-schedules", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <h1>Schedules</h1>
+            <p class="lead-text">The shared sources and when they run. Change a schedule on its source's page.</p>
+        </div>
+    </div>
+    <div class="card">
+        @if(schedules.isEmpty())
+            <div class="card-body">
+                @template.ui.empty(icon = "bi-calendar-event", heading = "No shared sources", text = "Shared feeds you create on the Sources page show up here.")
+            </div>
+        @else
+            <div class="table-responsive">
+                <table class="table table-hover table-striped mb-0" id="admin-schedules">
+                    <thead><tr><th>Source</th><th>Schedule</th><th>Next run</th><th>Last run</th><th></th></tr></thead>
+                    <tbody>
+                    @for(schedule in schedules)
+                        !{val lastRun = schedule.lastRun}
+                        !{val nextRun = schedule.nextRun}
+                        <tr data-href="/sources/${schedule.sourceId}">
+                            <td><a class="fw-semibold text-decoration-none" href="/sources/${schedule.sourceId}">${schedule.name}</a>
+                                @if(!schedule.enabled)<span class="badge text-bg-secondary ms-1">disabled</span>@endif
+                                <span class="small text-body-secondary d-block">${schedule.pluginName}</span></td>
+                            <td>@if(schedule.schedule == null)<span class="text-body-secondary">by hand only</span>@else<code>${schedule.schedule}</code>@endif</td>
+                            <td class="small text-nowrap">@if(nextRun == null)—@else@template.ui.time(instant = nextRun)@endif</td>
+                            <td class="small text-nowrap">
+                                @if(lastRun == null)
+                                    <span class="text-body-secondary">never run</span>
+                                @else
+                                    @template.ui.runStatus(status = lastRun.status)
+                                    @template.ui.time(instant = lastRun.startedAt, relative = true)
+                                @endif
+                            </td>
+                            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/sources/${schedule.sourceId}" title="Open source"><i class="bi bi-box-arrow-in-right"></i></a></td>
+                        </tr>
+                    @endfor
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+`)

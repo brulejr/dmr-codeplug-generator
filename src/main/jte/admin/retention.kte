@@ -1,0 +1,62 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.admin.AdminRetention
+@import io.brulejr.admin.formatBytes
+@import io.brulejr.admin.formatPeriod
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param retention: AdminRetention
+
+!{val lastPurge = retention.lastPurge}
+@template.layout(title = "Retention", active = "admin-retention", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <h1>Retention</h1>
+            <p class="lead-text">Generated ZIPs are kept for ${formatPeriod(retention.retention)}, then removed by a daily purge.
+                Set the period with <code>dmr.generation.retention</code>.</p>
+        </div>
+    </div>
+    <div class="row g-3" id="admin-retention">
+        <div class="col-6 col-xl-3"><div class="card kpi">
+            <div class="kpi-label"><span class="kpi-icon"><i class="bi bi-hourglass-split"></i></span>Kept for</div>
+            <div class="kpi-value">${formatPeriod(retention.retention)}</div>
+            <div class="kpi-sub">after each generation</div></div></div>
+        <div class="col-6 col-xl-3"><div class="card kpi">
+            <div class="kpi-label"><span class="kpi-icon"><i class="bi bi-file-earmark-zip"></i></span>ZIPs</div>
+            <div class="kpi-value">${retention.usage.zips}</div>
+            <div class="kpi-sub">${formatBytes(retention.usage.bytes)} on the volume</div></div></div>
+        <div class="col-6 col-xl-3"><div class="card kpi">
+            <div class="kpi-label"><span class="kpi-icon"><i class="bi bi-trash"></i></span>Last purge</div>
+            @if(lastPurge == null)
+                <div class="kpi-value">—</div>
+                <div class="kpi-sub">not since the application started</div>
+            @else
+                <div class="kpi-value">${lastPurge.removed}</div>
+                <div class="kpi-sub">removed @template.ui.time(instant = lastPurge.at, relative = true)</div>
+            @endif
+        </div></div>
+        <div class="col-6 col-xl-3"><div class="card kpi">
+            <div class="kpi-label"><span class="kpi-icon"><i class="bi bi-calendar-event"></i></span>Next purge</div>
+            <div class="kpi-value fs-5">@template.ui.time(instant = retention.nextPurge)</div>
+            <div class="kpi-sub">daily</div></div></div>
+    </div>
+`)

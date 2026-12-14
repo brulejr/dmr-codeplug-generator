@@ -97,7 +97,13 @@
             <a href="/profile" class="nav-link ${if (active == "profile") "active" else ""}">
                 <i class="bi bi-person-vcard"></i><span>Profile</span></a>
             @if(page.admin)
-                <div class="console-nav-label">System</div>
+                <div class="console-nav-label">Admin</div>
+                <a href="/admin/users" class="nav-link ${if (active == "admin-users") "active" else ""}">
+                    <i class="bi bi-people"></i><span>Users</span></a>
+                <a href="/admin/schedules" class="nav-link ${if (active == "admin-schedules") "active" else ""}">
+                    <i class="bi bi-calendar-event"></i><span>Schedules</span></a>
+                <a href="/admin/retention" class="nav-link ${if (active == "admin-retention") "active" else ""}">
+                    <i class="bi bi-hourglass-split"></i><span>Retention</span></a>
                 <a href="/actuator/health" class="nav-link" hx-boost="false" target="_blank" rel="noopener">
                     <i class="bi bi-heart-pulse"></i><span>Health</span><i class="bi bi-box-arrow-up-right ms-auto small"></i></a>
                 <a href="/actuator/info" class="nav-link" hx-boost="false" target="_blank" rel="noopener">
