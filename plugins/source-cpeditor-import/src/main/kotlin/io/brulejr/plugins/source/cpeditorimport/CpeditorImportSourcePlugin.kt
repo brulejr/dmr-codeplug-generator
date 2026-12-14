@@ -24,6 +24,7 @@ package io.brulejr.plugins.source.cpeditorimport
 
 import io.brulejr.pluginapi.PluginDescriptor
 import io.brulejr.pluginapi.PluginKind
+import io.brulejr.pluginapi.codeplug.ChannelGrouping
 import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.pluginapi.source.SourceBatch
@@ -38,7 +39,7 @@ import java.nio.charset.StandardCharsets
 /**
  * Imports a codeplug as CPEditor saves it for Radioddity radios: the JSON codeplug or the CSV
  * channel export, told apart by their content. Each upload is a complete snapshot of the
- * source (ADR-0012); how channels become repeaters is in [CpeditorGrouping] (ADR-0021).
+ * source (ADR-0012); how channels become repeaters is in [ChannelGrouping] (ADR-0021).
  */
 class CpeditorImportSourcePlugin(private val datafill: CpeditorImportDatafill) : SourcePlugin {
 
@@ -85,7 +86,7 @@ class CpeditorImportSourcePlugin(private val datafill: CpeditorImportDatafill) :
             Format.CSV -> CpeditorCsvReader().read(text, ctx::warn)
         }
         val skipZones = ctx.params.text(SKIP_ZONES)?.split(',').orEmpty()
-        return CpeditorGrouping(ctx.params.text(NETWORK) ?: DEFAULT_NETWORK, skipZones).group(channels, ctx::warn)
+        return ChannelGrouping(ctx.params.text(NETWORK) ?: DEFAULT_NETWORK, skipZones).group(channels, ctx::warn)
     }
 
     private fun decode(bytes: ByteArray): String = try {

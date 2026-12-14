@@ -22,6 +22,7 @@
 
 package io.brulejr.plugins.source.cpeditorimport
 
+import io.brulejr.pluginapi.codeplug.CodeplugChannel
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -33,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper
  */
 class CpeditorJsonReader(private val mapper: JsonMapper = JsonMapper()) {
 
-    fun read(text: String, warn: (String, Int?) -> Unit): List<CpeChannel> {
+    fun read(text: String, warn: (String, Int?) -> Unit): List<CodeplugChannel> {
         val root = try {
             mapper.readTree(text)
         } catch (e: JacksonException) {
@@ -42,7 +43,7 @@ class CpeditorJsonReader(private val mapper: JsonMapper = JsonMapper()) {
         val zones = root.get("Zones")
         require(zones != null && zones.isArray) { "the file has no Zones list; is it a CPEditor codeplug?" }
         val contacts = contacts(root.get("Contacts"))
-        val channels = mutableListOf<CpeChannel>()
+        val channels = mutableListOf<CodeplugChannel>()
         for (zone in zones) {
             val zoneName = zone.text("Name")?.takeIf { it.isNotBlank() } ?: continue
             val list = zone.get("Channels") ?: continue
@@ -58,11 +59,11 @@ class CpeditorJsonReader(private val mapper: JsonMapper = JsonMapper()) {
         return channels
     }
 
-    private fun channel(zone: String, name: String, node: JsonNode, contacts: Map<String, Contact>): CpeChannel {
+    private fun channel(zone: String, name: String, node: JsonNode, contacts: Map<String, Contact>): CodeplugChannel {
         val digital = cpeDigital(node.text("Type"))
         val contactName = node.text("Contact Name")?.takeUnless { cpeNoContact(it) }
         val contact = contactName?.let { contacts[it] }
-        return CpeChannel(
+        return CodeplugChannel(
             zone = zone,
             name = name,
             rxHz = cpeHertz("Rx Freq", node.text("Rx Freq")),

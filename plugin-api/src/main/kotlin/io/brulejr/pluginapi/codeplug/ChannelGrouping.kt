@@ -20,7 +20,7 @@
  * SOFTWARE.
  */
 
-package io.brulejr.plugins.source.cpeditorimport
+package io.brulejr.pluginapi.codeplug
 
 import io.brulejr.pluginapi.radio.RepeaterMode
 import io.brulejr.pluginapi.radio.SimplexMode
@@ -32,7 +32,8 @@ import io.brulejr.pluginapi.source.SourceTalkgroup
 import io.brulejr.pluginapi.source.SourceTalkgroupAssignment
 
 /**
- * Turns a codeplug's channels into the pool's records (ADR-0021). A codeplug has one channel per
+ * Turns a codeplug's channels into the pool's records (ADR-0021), for every codeplug import
+ * (ADR-0041). A codeplug has one channel per
  * talkgroup, so channels on the same frequency pair are one repeater, and its digital channels'
  * contacts and timeslots are the repeater's talkgroup plan. Zones that name different places
  * (`NH Campton`, `MA Chelmsford`) hold different repeaters even on the same pair; channels in
@@ -42,11 +43,11 @@ import io.brulejr.pluginapi.source.SourceTalkgroupAssignment
  * @param network the network the codeplug's talkgroups belong to
  * @param skipZones zones whose channels are left out (case ignored), such as a test zone
  */
-class CpeditorGrouping(private val network: String, skipZones: Collection<String>) {
+class ChannelGrouping(private val network: String, skipZones: Collection<String>) {
 
     private val skip = skipZones.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
 
-    fun group(all: List<CpeChannel>, warn: (String, Int?) -> Unit): SourceBatch {
+    fun group(all: List<CodeplugChannel>, warn: (String, Int?) -> Unit): SourceBatch {
         val skipped = all.filter { it.zone.lowercase() in skip }
         if (skipped.isNotEmpty()) {
             warn("left out ${skipped.size} channels in zones ${skipped.map { it.zone }.distinct().joinToString(", ")}", null)
@@ -73,7 +74,7 @@ class CpeditorGrouping(private val network: String, skipZones: Collection<String
      * The repeaters on one frequency pair, by the place their zones name. A channel in a zone
      * without a place goes to the repeater with its color code, or else to the first one.
      */
-    private fun byPlace(onPair: List<CpeChannel>): List<Pair<ZonePlace?, List<CpeChannel>>> {
+    private fun byPlace(onPair: List<CodeplugChannel>): List<Pair<ZonePlace?, List<CodeplugChannel>>> {
         val placed = onPair.filter { ZonePlace.of(it.zone) != null }.groupBy { ZonePlace.of(it.zone) }
         if (placed.isEmpty()) return listOf(null to onPair)
         val groups = placed.mapValues { it.value.toMutableList() }
@@ -84,7 +85,7 @@ class CpeditorGrouping(private val network: String, skipZones: Collection<String
         return groups.map { it.key to it.value.sortedBy { c -> onPair.indexOf(c) } }
     }
 
-    private fun repeater(rxHz: Long, txHz: Long, place: ZonePlace?, group: List<CpeChannel>, warn: (String, Int?) -> Unit): SourceRepeater {
+    private fun repeater(rxHz: Long, txHz: Long, place: ZonePlace?, group: List<CodeplugChannel>, warn: (String, Int?) -> Unit): SourceRepeater {
         val digital = group.filter { it.digital }
         val analog = group.filterNot { it.digital }
         val mode = when {
@@ -117,7 +118,7 @@ class CpeditorGrouping(private val network: String, skipZones: Collection<String
 
     private fun plan(
         repeaterKey: String,
-        group: List<CpeChannel>,
+        group: List<CodeplugChannel>,
         talkgroups: MutableMap<Int, SourceTalkgroup>,
         warn: (String, Int?) -> Unit,
     ): List<SourceTalkgroupAssignment> {
@@ -139,7 +140,7 @@ class CpeditorGrouping(private val network: String, skipZones: Collection<String
         return entries.toList()
     }
 
-    private fun simplex(group: List<CpeChannel>, warn: (String, Int?) -> Unit): SourceSimplex {
+    private fun simplex(group: List<CodeplugChannel>, warn: (String, Int?) -> Unit): SourceSimplex {
         val first = group.first()
         val label = "${mhz(first.rxHz)} MHz simplex"
         val tones = if (first.digital) null else agreed(label, "tones", group, { Tones(it.txTone, it.rxTone) }, warn)
@@ -155,7 +156,7 @@ class CpeditorGrouping(private val network: String, skipZones: Collection<String
     }
 
     /** The value most channels give, the first one on a tie; a warning when they disagree. */
-    private fun <T> agreed(label: String, what: String, channels: List<CpeChannel>, of: (CpeChannel) -> T?, warn: (String, Int?) -> Unit): T? {
+    private fun <T> agreed(label: String, what: String, channels: List<CodeplugChannel>, of: (CodeplugChannel) -> T?, warn: (String, Int?) -> Unit): T? {
         val values = channels.mapNotNull { c -> of(c)?.let { c to it } }
         if (values.isEmpty()) return null
         val counts = values.groupingBy { it.second }.eachCount()
@@ -185,7 +186,7 @@ class CpeditorGrouping(private val network: String, skipZones: Collection<String
         fun callsignIn(name: String): String? = CALLSIGN.find(name)?.groupValues?.get(1)
 
         /** `Burke UHF DMR`; an FM repeater, or one without a place, keeps its first channel's name. */
-        fun name(mode: RepeaterMode, rxHz: Long, place: ZonePlace?, group: List<CpeChannel>): String = when {
+        fun name(mode: RepeaterMode, rxHz: Long, place: ZonePlace?, group: List<CodeplugChannel>): String = when {
             mode == RepeaterMode.FM -> group.first().name
             place == null -> group.first { it.digital }.name
             mode == RepeaterMode.MIXED -> "${place.city} ${band(rxHz)} DMR/FM"

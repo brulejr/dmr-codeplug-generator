@@ -22,10 +22,11 @@
 
 package io.brulejr.plugins.target.cpeditor
 
-import io.brulejr.pluginapi.radio.RepeaterMode
+import io.brulejr.pluginapi.codeplug.ChannelGrouping
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.PrivateContact
 import io.brulejr.pluginapi.parameter.ParameterValues
+import io.brulejr.pluginapi.radio.RepeaterMode
 import io.brulejr.pluginapi.radio.Timeslot
 import io.brulejr.pluginapi.radio.Tone
 import io.brulejr.pluginapi.report.ReportEntry
@@ -33,7 +34,6 @@ import io.brulejr.pluginapi.report.ReportSink
 import io.brulejr.pluginapi.target.TargetContext
 import io.brulejr.pluginapi.target.TargetFile
 import io.brulejr.pluginapi.target.WriteReport
-import io.brulejr.plugins.source.cpeditorimport.CpeditorGrouping
 import io.brulejr.plugins.source.cpeditorimport.CpeditorJsonReader
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -43,14 +43,14 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import org.junit.jupiter.api.Test
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.json.JsonMapper
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import org.junit.jupiter.api.Test
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 
 /**
  * Step 5f: the DB25-D CPEditor codeplug for a made-up codeplug and a made-up base matches the
@@ -95,7 +95,7 @@ class CpeditorTargetPluginTest {
         val text = write(CpeditorSamples.MIXED).first.getValue("codeplug.json")
         val warnings = mutableListOf<String>()
         val channels = CpeditorJsonReader().read(text) { w, _ -> warnings += w }
-        val batch = CpeditorGrouping("BrandMeister", emptyList<String>()).group(channels) { w, _ -> warnings += w }
+        val batch = ChannelGrouping("BrandMeister", emptyList<String>()).group(channels) { w, _ -> warnings += w }
 
         batch.repeaters.map { listOf(it.rxHz, it.txHz, it.mode, it.colorCode, it.rxTone, it.txTone) } shouldContainExactlyInAnyOrder listOf(
             listOf(442_000_000L, 447_000_000L, RepeaterMode.DMR, 1, null, null),

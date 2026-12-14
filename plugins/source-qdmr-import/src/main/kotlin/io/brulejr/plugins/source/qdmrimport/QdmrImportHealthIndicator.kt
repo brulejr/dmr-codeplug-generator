@@ -20,34 +20,13 @@
  * SOFTWARE.
  */
 
-package io.brulejr.plugins.source.cpeditorimport
+package io.brulejr.plugins.source.qdmrimport
 
-import io.brulejr.pluginapi.radio.Timeslot
-import io.brulejr.pluginapi.radio.Tone
+import org.springframework.boot.health.contributor.Health
+import org.springframework.boot.health.contributor.HealthIndicator
 
-/**
- * One channel of a CPEditor codeplug, read from either file format, before channels are
- * grouped into repeaters. Frequencies are the radio's (ADR-0012).
- *
- * @property zone the zone it was listed in; a channel in several zones appears once per zone
- * @property contactNumber the talkgroup or private ID of its contact, when it has one
- * @property line the CSV line, for warnings; null for JSON
- */
-data class CpeChannel(
-    val zone: String,
-    val name: String,
-    val rxHz: Long,
-    val txHz: Long,
-    val digital: Boolean,
-    val timeslot: Timeslot? = null,
-    val colorCode: Int? = null,
-    val contactName: String? = null,
-    val contactNumber: Int? = null,
-    val contactIsGroup: Boolean = false,
-    val txTone: Tone? = null,
-    val rxTone: Tone? = null,
-    val line: Int? = null,
-) {
-    /** Where it is, for warnings: `VT Burke / Bur Lcl DM`. */
-    val where: String get() = "$zone / $name"
+/** Always up: the plugin only reads the files it is given; the `ingest` health reports failed runs. */
+class QdmrImportHealthIndicator(private val datafill: QdmrImportDatafill) : HealthIndicator {
+
+    override fun health(): Health = Health.up().withDetail("maxFileBytes", datafill.maxFileBytes).build()
 }
