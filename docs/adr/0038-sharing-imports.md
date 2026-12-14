@@ -1,6 +1,6 @@
 # ADR-0038: How shared imports are seen
 
-- Status: proposed
+- Status: accepted (2026-12-13)
 - Date: 2026-12-13
 
 ## Context
