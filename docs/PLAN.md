@@ -593,6 +593,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 6   | Sharing and admin screens | Done (manual checks pending) |
 | 7   | Scrapers and RepeaterBook | In progress (7a done; 7b waits for RepeaterBook API access) |
 | 8   | Codeplug imports          | Done (manual checks pending) |
+| 9   | Deployment readiness      | Not started (planned: 9a, 9b) |
 
 ### M0 Walking skeleton
 
@@ -722,7 +723,20 @@ what the matching target writes. Interactive CSV column mapping stays in the bac
 | 8b (done; [manual] check pending) | `source-anytone-import`: a ZIP of an AnyTone CPS CSV export (`Channel.CSV` required, `Zone.CSV`, `TalkGroups.CSV`; the GD-168 layout of ADR-0033), columns found by header name; RX group lists and other files in the ZIP ignored (ADR-0041 amendment); mixed channels read by transmit mode; UTF-8 or Windows-1252; an unpacked-size limit | [auto] a made-up export imports as expected; [auto] what `target-anytone-cps` writes reads back to the same repeaters and talkgroups; [auto] a ZIP without `Channel.CSV` fails the run; [manual] import the owner's GD-168 CPS export folder, zipped |
 | 8c (done; [manual] check pending) | `source-chirp-import`: a CHIRP CSV export, analog only: `Duplex` `+`, `-` and `split` give repeaters, blank gives simplex; `Tone`, `TSQL`, `DTCS` and `Cross` tone modes; `FM` and `NFM`; other modes, `Duplex` `off` and other tone modes skipped with a warning. CHIRP has no zones, so no places | [auto] a made-up CHIRP export imports to the expected repeaters and simplex channels with their tones; [auto] unsupported rows warn and are skipped; [manual] import a CHIRP file the owner has, if any |
 
-### M2–M8
+### M9 Deployment readiness
+
+Planning (ADR-0042), at the owner's choice (2026-12-14): `hamsrv00` is deployed from the
+owner's separate deployment repository, which keeps code development and deployment apart.
+This repository prepares what that one needs: a versioned image it can pull, and a written
+contract for running it. Production starts with an empty database. Ansible, host settings
+and secrets stay in the deployment repository.
+
+| Step | Delivers | Exit criteria |
+| ---- | -------- | ------------- |
+| 9a | Releases: the version in `gradle.properties` (0.1.0 first, semver after); build info in the jar, so `/actuator/info` reports the version and commit; `scripts/release.sh` checks a clean, up-to-date `main`, runs `./gradlew build`, builds the image with OCI labels (version, commit, source) and tags it `ghcr.io/brulejr/dmr-codeplug-generator:<version>`, then with the owner's consent pushes it and the `v<version>` git tag (`--dry-run` stops before pushing); `docker/prod` pulls a tag instead of building | [auto] `/actuator/info` reports the build version; [auto] the release script refuses a dirty tree, a branch other than `main`, a `-SNAPSHOT` version and an existing tag (shell test); [manual] the owner logs in to GHCR, releases 0.1.0, and the package is private |
+| 9b | `docs/DEPLOYMENT.md`, the contract for the deployment repository: image and pull login; environment (required and optional); volumes and which to back up; networks and the Traefik route; the Authelia OIDC client and groups; health for Docker and Traefik; outbound hosts the feeds reach; first start (empty database, Flyway migrations, the first admin by group); upgrades (backup, pull, migrate forward), rollback by restore; backups (`pg_dump` and the uploads volume); resources. The released image is started with the `prod` profile to check what the contract says | [auto] the `prod` profile refuses to start without its required settings, naming them; [manual] the image starts with the `prod` profile against a local PostgreSQL and its health is UP once the issuer answers; [manual] the owner's deployment repository deploys 0.1.0 to `hamsrv00` and the homelab Authelia login works (closes step 0b's check) |
+
+### M2–M9
 
 Each is broken into steps by the planning pass at its start, recorded here before
 coding.
@@ -734,6 +748,7 @@ coding.
 | 4   | Recipes and transforms: steps above (ADR-0029) | see steps 4a to 4d |
 | 7   | Scrapers and RepeaterBook: steps above (ADR-0040) | see steps 7a and 7b |
 | 8   | Codeplug imports: steps above (ADR-0041) | see steps 8a to 8c |
+| 9   | Deployment readiness: steps above (ADR-0042) | see steps 9a and 9b |
 
 ### 12.1 Backlog (unscheduled)
 
@@ -824,4 +839,5 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D38 | How shared imports are seen | `source_share` by username; the user sees a shared row as the shared source's own record under their own edits, never the owner's merge, edits or other imports; one source visibility rule; read-only with run history | 0038 |
 | D39 | How shared recipes are seen and copied | `recipe_share` by username; reading uses the viewer's own or shared recipe, every change and generation only their own (404); a separate read-only page with the Codeplug from the viewer's pool; Copy takes everything but uploaded files and unseen sources, and lists what it left out | 0039 |
 | D40 | The NEDECN scraper | `source-nedecn`: index table plus one page per repeater, jsoup; robots.txt obeyed each run, one request at a time with a pause; `*` lines are `DYNAMIC`; no trustee contact details kept; a missing index fails the run and keeps the last good data | 0040 |
-| D41 | Codeplug imports (8b amendment proposed) | ADR-0021's channel grouping moves into `pluginapi.codeplug` and serves every codeplug import; `source-qdmr-import`, `source-anytone-import` (a ZIP of the CPS export) and `source-chirp-import` (analog); each checked by reading back its target's output | 0041 |
+| D41 | Codeplug imports | ADR-0021's channel grouping moves into `pluginapi.codeplug` and serves every codeplug import; `source-qdmr-import`, `source-anytone-import` (a ZIP of the CPS export) and `source-chirp-import` (analog); each checked by reading back its target's output; RX group lists not read | 0041 |
+| D42 | Releases for a separate deployment | versioned images pushed by a local release script to a private GHCR package; `docker/prod` pulls a tag; `docs/DEPLOYMENT.md` is the contract for the owner's deploy repository | 0042 |
