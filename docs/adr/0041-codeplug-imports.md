@@ -1,6 +1,6 @@
 # ADR-0041: Codeplug imports
 
-- Status: proposed
+- Status: accepted (2026-12-13)
 - Date: 2026-12-13
 
 ## Context
