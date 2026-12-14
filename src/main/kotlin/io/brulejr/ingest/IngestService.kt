@@ -76,7 +76,7 @@ class IngestService(
     fun sources(viewer: Account): List<SourceListing> {
         val sources = repository.visibleSources(viewer.id!!)
         val lastRuns = repository.lastRuns(sources.map { it.id })
-        return sources.map { SourceListing(it, pluginName(it), lastRuns[it.id]) }
+        return sources.map { SourceListing(it, pluginName(it), lastRuns[it.id], pluginOn(it)) }
     }
 
     /** @throws NoSuchElementException if the viewer cannot see it */
@@ -104,7 +104,11 @@ class IngestService(
     fun isFeed(pluginId: String?): Boolean = feedPlugins().any { it.id == pluginId }
 
     /** The kinds of source [viewer] can create: upload sources, and the feeds for an admin. */
-    fun creatablePlugins(viewer: Account): List<PluginDescriptor> = uploadPlugins() + if (viewer.admin) feedPlugins() else emptyList()
+    fun creatablePlugins(viewer: Account): List<PluginDescriptor> =
+        (uploadPlugins() + if (viewer.admin) feedPlugins() else emptyList()).filter { pluginService.isEnabled(it.id) }
+
+    /** Whether the source's plugin is on (ADR-0037); an off plugin's sources are kept but do not run. */
+    fun pluginOn(source: Source): Boolean = pluginService.isEnabled(source.pluginId)
 
     /** Whether the source has a run going now. */
     fun isRunning(id: Long): Boolean = id in running
@@ -125,7 +129,13 @@ class IngestService(
                 errors["name"] = if (feed) "is already used by another shared source" else "is already used by another of your sources"
         }
         val pluginKnown = creatablePlugins(viewer).any { it.id == form.pluginId }
-        if (!pluginKnown) errors["pluginId"] = if (feed) "is a shared feed, which only admins create" else "is not a source you can create"
+        if (!pluginKnown) {
+            errors["pluginId"] = when {
+                form.pluginId != null && pluginService.descriptor(form.pluginId) != null && !pluginService.isEnabled(form.pluginId) -> "is switched off by an admin"
+                feed -> "is a shared feed, which only admins create"
+                else -> "is not a source you can create"
+            }
+        }
         val priority = form.priority ?: 0
         if (priority !in PRIORITIES) errors["priority"] = "must be from ${PRIORITIES.first} to ${PRIORITIES.last}"
         val params = settings(form.params)
@@ -176,6 +186,7 @@ class IngestService(
         val source = repository.sourceById(id)
         if (source == null) return feedScheduler.cancel(id)
         if (!source.enabled || source.schedule == null) return
+        if (!pluginService.isEnabled(source.pluginId)) return skip(source)
         try {
             start(source, RunTrigger.SCHEDULE, null)
         } catch (e: RunInProgressException) {
@@ -195,6 +206,7 @@ class IngestService(
     fun runNow(viewer: Account, id: Long): SourceRun {
         val source = source(viewer, id)
         if (!canChange(viewer, source)) throw AccessDeniedException("source $id is not yours to run")
+        pluginService.requireEnabled(source.pluginId)
         require(isFeed(source.pluginId)) { "source '${source.name}' takes uploaded files; upload one to run it" }
         return start(source, RunTrigger.MANUAL, viewer.id)
     }
@@ -221,6 +233,14 @@ class IngestService(
             return fail(runId, emptyList(), e)
         }
         return repository.run(runId)
+    }
+
+    /** Records a scheduled run that did not happen because the source's plugin is switched off. */
+    private fun skip(source: Source) {
+        val now = Instant.now(clock)
+        val runId = repository.insertRun(source.id, RunTrigger.SCHEDULE, null, null, now)
+        repository.finishRun(runId, RunStatus.SKIPPED, emptyMap(), emptyList(), "${pluginName(source)} is switched off by an admin", now)
+        log.info("skipped the scheduled run of source {}: its plugin {} is switched off", source.id, source.pluginId)
     }
 
     /** Runs the plugin and merges what it found; a failed run leaves the pool as it was. */
@@ -301,6 +321,7 @@ class IngestService(
     fun upload(viewer: Account, id: Long, filename: String?, contentType: String?, size: Long, input: InputStream): SourceRun {
         val source = source(viewer, id)
         if (!canChange(viewer, source)) throw AccessDeniedException("source $id is not yours to import into")
+        pluginService.requireEnabled(source.pluginId)
         val plugin = plugin(source)
         require(takesUpload(plugin.descriptor)) { "source '${source.name}' does not take uploaded files" }
         require(size in 1..datafill.maxUploadSize.toBytes()) { "the file must be between 1 byte and ${datafill.maxUploadSize.toMegabytes()} MB" }

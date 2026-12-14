@@ -24,6 +24,7 @@ package io.brulejr.admin
 
 import io.brulejr.generation.GenerationService
 import io.brulejr.ingest.IngestService
+import io.brulejr.plugin.PluginService
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -45,6 +46,7 @@ class AdminConfiguration {
         adminRepository: AdminRepository,
         ingestService: IngestService,
         generationService: GenerationService,
+        pluginService: PluginService,
         clock: Clock,
-    ): AdminService = AdminService(adminRepository, ingestService, generationService, clock)
+    ): AdminService = AdminService(adminRepository, ingestService, generationService, pluginService, clock)
 }

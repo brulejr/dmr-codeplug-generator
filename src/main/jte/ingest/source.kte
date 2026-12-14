@@ -28,6 +28,7 @@
 @param page: PageContext
 @param source: Source
 @param pluginName: String
+@param pluginOn: Boolean = true
 @param terms: SourceTerms? = null
 @param canChange: Boolean
 @param runs: List<SourceRun>
@@ -48,7 +49,7 @@
         <div>
             <div class="small mb-1"><a href="/sources" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Sources</a></div>
             <h1>${source.name}@if(source.shared) <span class="badge text-bg-info align-middle fs-6">shared</span>@endif</h1>
-            <p class="lead-text">${pluginName}, priority ${source.priority}.
+            <p class="lead-text">${pluginName}@if(!pluginOn)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">plugin off</span>@endif, priority ${source.priority}.
                 @if(terms != null && terms.attribution != null)
                     !{val creditUrl = terms.attributionUrl}
                     @if(creditUrl != null)

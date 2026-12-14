@@ -64,7 +64,24 @@ class RecipeService(
 
     /** Every target plugin's device profiles, as the form offers them. */
     fun targets(): List<TargetChoice> = pluginService.targets().flatMap { plugin ->
-        plugin.deviceProfiles.map { TargetChoice("${plugin.descriptor.id}/${it.id}", "${plugin.descriptor.name}: ${it.name}", it.name) }
+        val on = pluginService.isEnabled(plugin.descriptor.id)
+        plugin.deviceProfiles.map { TargetChoice("${plugin.descriptor.id}/${it.id}", "${plugin.descriptor.name}: ${it.name}", it.name, on) }
+    }
+
+    /** The ids of loaded plugins an admin has switched off (ADR-0037): kept where used, never offered. */
+    fun offPlugins(): Set<String> = pluginService.descriptors().map { it.id }.filterNot(pluginService::isEnabled).toSet()
+
+    /**
+     * The names of the switched-off plugins a generation of [recipe] for [target] would need: the
+     * target's, the transforms', and the contact source's when contacts are on. Empty when it can run.
+     */
+    fun switchedOff(recipe: Recipe, target: RecipeTarget): List<String> {
+        val needed = buildList {
+            add(target.targetPluginId)
+            addAll(recipe.spec.transforms.map { it.pluginId })
+            if (recipe.spec.contacts.enabled) add(recipe.spec.contacts.pluginId)
+        }
+        return needed.distinct().filterNot(pluginService::isEnabled).map { pluginService.descriptor(it)?.name ?: it }
     }
 
     /** The sources a recipe can select from: the viewer's own and the shared ones. */
@@ -233,6 +250,7 @@ class RecipeService(
                 value = target.value,
                 label = labels[target.value] ?: target.value,
                 loaded = labels.containsKey(target.value),
+                on = pluginService.isEnabled(target.targetPluginId),
                 contactCap = if (contacts.enabled) contacts.cap(deviceMax) else null,
                 contactsCappedByDevice = contacts.enabled && contacts.cappedByDevice(deviceMax),
             )
@@ -246,7 +264,7 @@ class RecipeService(
     fun changeTargets(form: RecipeForm, op: String, index: Int?, added: String?): RecipeForm {
         val targets = form.targets.toMutableList()
         when (op) {
-            "add" -> if (added != null && added !in targets && targets.size < MAX_TARGETS && targets().any { it.value == added }) targets += added
+            "add" -> if (added != null && added !in targets && targets.size < MAX_TARGETS && targets().any { it.value == added && it.on }) targets += added
             "remove" -> if (index != null && index in targets.indices) targets.removeAt(index)
             "up" -> if (index != null && index in 1..targets.lastIndex) targets.add(index - 1, targets.removeAt(index))
             "down" -> if (index != null && index in 0 until targets.lastIndex) targets.add(index + 1, targets.removeAt(index))
@@ -274,6 +292,10 @@ class RecipeService(
         val errors = buildMap {
             if (cleaned.size > MAX_TRANSFORMS) put("transforms", "Use at most $MAX_TRANSFORMS transforms.")
             cleaned.forEachIndexed { index, step -> stepErrors(step).forEach { (key, message) -> put("transforms[$index].$key", message) } }
+            val had = recipe.spec.transforms.map { it.pluginId }.toSet()
+            cleaned.forEachIndexed { index, step ->
+                if (step.pluginId !in had && !pluginService.isEnabled(step.pluginId)) put("transforms[$index].pluginId", "is switched off by an admin.")
+            }
         }
         if (errors.isNotEmpty()) return RecipeResult(null, errors)
         storeTransforms(recipe, cleaned)
@@ -288,7 +310,9 @@ class RecipeService(
         val recipe = recipe(viewer, id)
         val steps = recipe.spec.transforms.toMutableList()
         when (op) {
-            "add" -> if (added != null && steps.size < MAX_TRANSFORMS && pluginService.transforms().any { it.descriptor.id == added }) steps += TransformStep(added)
+            "add" -> if (added != null && steps.size < MAX_TRANSFORMS && pluginService.transforms().any { it.descriptor.id == added } && pluginService.isEnabled(added)) {
+                steps += TransformStep(added)
+            }
             "remove" -> if (index != null && index in steps.indices) steps.removeAt(index)
             "up" -> if (index != null && index in 1..steps.lastIndex) steps.add(index - 1, steps.removeAt(index))
             "down" -> if (index != null && index in 0 until steps.lastIndex) steps.add(index + 1, steps.removeAt(index))
@@ -355,9 +379,12 @@ class RecipeService(
             repository.nameTaken(viewer.id!!, name, id) -> put("name", "You already have a recipe with this name.")
         }
         val known = targets().map { it.value }.toSet()
+        val off = targets().filterNot { it.on }.map { it.value }.toSet()
+        val kept = id?.let { repository.recipe(viewer.id!!, it) }?.targets?.map { it.value }.orEmpty().toSet()
         when {
             form.targets.isEmpty() -> put("targets", "Add at least one target.")
             form.targets.any { it !in known } -> put("targets", "Choose only targets from the list.")
+            form.targets.any { it in off && it !in kept } -> put("targets", "A target you added is switched off by an admin.")
             form.targets.size != form.targets.distinct().size -> put("targets", "Add each target only once.")
             form.targets.size > MAX_TARGETS -> put("targets", "Use at most $MAX_TARGETS targets.")
         }

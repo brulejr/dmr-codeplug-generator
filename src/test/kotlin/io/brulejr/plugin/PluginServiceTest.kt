@@ -42,6 +42,16 @@ class PluginServiceTest {
         PluginService(plugins.toList(), PluginDatafill(required))
 
     @Test
+    fun `plugins start on, and a required plugin cannot be switched off`() {
+        val service = service(TestPlugin("target-qdmr", PluginKind.TARGET), required = listOf("target-qdmr"))
+
+        service.isEnabled("target-qdmr") shouldBe true
+        service.switches().single().required shouldBe true
+        shouldThrow<IllegalArgumentException> { service.switch("target-qdmr", false, null) }
+        shouldThrow<NoSuchElementException> { service.switch("target-missing", false, null) }
+    }
+
+    @Test
     fun `starts with no plugins`() {
         val service = service()
         service.descriptors().shouldBeEmpty()

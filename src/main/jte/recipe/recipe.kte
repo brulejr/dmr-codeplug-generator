@@ -38,6 +38,7 @@
 @param profileReady: Boolean
 @param targetsAction: String
 @param transformChoices: List<PluginDescriptor>
+@param offPlugins: Set<String> = emptySet()
 @param editIndex: Int? = null
 @param editValues: Map<String, String> = emptyMap()
 @param editErrors: Map<String, String> = emptyMap()
@@ -104,7 +105,7 @@
                             <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
                                 <span class="flex-grow-1">
                                     <span class="fw-semibold">${target.label}</span>
-                                    @if(!target.loaded)<span class="badge text-bg-danger ms-1">not loaded</span>@endif
+                                    @if(!target.loaded)<span class="badge text-bg-danger ms-1">not loaded</span>@elseif(!target.on)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">off</span>@endif
                                     @if(target.contactCap != null)
                                         <span class="small text-body-secondary d-block">Up to ${"%,d".format(target.contactCap)} contacts@if(target.contactsCappedByDevice), the radio's limit@endif</span>
                                     @elseif(preview.contacts != null)
@@ -117,7 +118,7 @@
                                         <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
                                         <input type="hidden" name="target" value="${target.value}">
                                         <button type="submit" class="btn btn-sm btn-outline-primary" title="Generate for ${target.label} only"
-                                                disabled="${!target.loaded}"><i class="bi bi-play-fill me-1"></i>This one</button>
+                                                disabled="${!target.loaded || !target.on}"><i class="bi bi-play-fill me-1"></i>This one</button>
                                     </form>
                                 @endif
                             </li>
@@ -155,7 +156,7 @@
                         submitLabel = "Save", form = form, errors = errors, targets = targets, sources = sources)
                 </div>
             </div>
-            @template.recipe.transforms(page = page, recipe = recipe, choices = transformChoices, editIndex = editIndex,
+            @template.recipe.transforms(page = page, recipe = recipe, choices = transformChoices, offPlugins = offPlugins, editIndex = editIndex,
                 editValues = editValues, editErrors = editErrors)
             @template.recipe.targetSettings(page = page, recipeId = recipe.id, views = targetSettings, maxFileMb = maxFileMb,
                 settingsTarget = settingsTarget, settingsValues = settingsValues, settingsErrors = settingsErrors, fileErrors = fileErrors)

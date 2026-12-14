@@ -22,5 +22,9 @@
 
 package io.brulejr.ingest
 
-/** A source with its latest run, for the sources list. */
-data class SourceListing(val source: Source, val pluginName: String, val lastRun: SourceRun?)
+/**
+ * A source with its latest run, for the sources list.
+ *
+ * @property pluginOn whether its plugin is on (ADR-0037); an off plugin's source does not run
+ */
+data class SourceListing(val source: Source, val pluginName: String, val lastRun: SourceRun?, val pluginOn: Boolean = true)

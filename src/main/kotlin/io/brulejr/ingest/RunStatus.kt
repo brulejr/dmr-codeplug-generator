@@ -26,4 +26,7 @@ enum class RunStatus {
     RUNNING,
     SUCCEEDED,
     FAILED,
+
+    /** Not run, because its plugin is switched off (ADR-0037). */
+    SKIPPED,
 }

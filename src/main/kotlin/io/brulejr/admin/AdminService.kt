@@ -25,20 +25,37 @@ package io.brulejr.admin
 import io.brulejr.account.Account
 import io.brulejr.generation.GenerationService
 import io.brulejr.ingest.IngestService
+import io.brulejr.plugin.PluginService
+import io.brulejr.plugin.PluginSwitch
 import org.springframework.scheduling.support.CronExpression
 import java.time.Clock
 import java.time.ZonedDateTime
 
 /**
- * What the admin pages show (ADR-0035, ADR-0036): every account, the shared sources' schedules
- * and artifact retention. It only reads; changes stay with the features that own the data.
+ * What the admin pages show (ADR-0035, ADR-0036): every account, the shared sources' schedules,
+ * artifact retention and the plugins' switches. Changes go through the features that own the data.
  */
 class AdminService(
     private val repository: AdminRepository,
     private val ingestService: IngestService,
     private val generationService: GenerationService,
+    private val pluginService: PluginService,
     private val clock: Clock,
 ) {
+
+    /** Every loaded plugin with its switch, by kind and then name. */
+    fun plugins(): List<PluginSwitch> = pluginService.switches().sortedWith(compareBy({ it.descriptor.kind }, { it.descriptor.name }))
+
+    /**
+     * Switches a plugin on or off for everyone (ADR-0037).
+     *
+     * @throws NoSuchElementException if no plugin has that id
+     * @throws IllegalArgumentException when switching off a required plugin
+     */
+    fun switchPlugin(admin: Account, id: String, enabled: Boolean): PluginSwitch {
+        pluginService.switch(id, enabled, admin.id)
+        return pluginService.switches().first { it.descriptor.id == id }
+    }
 
     fun users(): List<AdminUser> = repository.users()
 

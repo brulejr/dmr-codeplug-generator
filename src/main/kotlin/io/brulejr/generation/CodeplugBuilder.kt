@@ -79,6 +79,7 @@ class CodeplugBuilder(
     ): CodeplugIR = recipe.spec.transforms.fold(input) { ir, step ->
         val plugin = pluginService.transforms().firstOrNull { it.descriptor.id == step.pluginId }
             ?: throw IllegalStateException("the transform ${step.pluginId} is not loaded")
+        pluginService.requireEnabled(step.pluginId)
         val params = when (val parsed = pluginService.parseParameters(step.pluginId, step.params)) {
             is ParameterResult.Valid -> parsed.values
             is ParameterResult.Invalid ->

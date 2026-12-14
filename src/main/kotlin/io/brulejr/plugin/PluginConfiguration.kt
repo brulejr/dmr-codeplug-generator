@@ -27,6 +27,8 @@ import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.jdbc.core.simple.JdbcClient
+import java.time.Clock
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(PluginDatafill::class)
@@ -34,8 +36,15 @@ class PluginConfiguration {
 
     /** Collects every `Plugin` bean the plugin modules' auto-configurations declare (ADR-0001), even none. */
     @Bean
-    fun pluginService(plugins: ObjectProvider<Plugin>, pluginDatafill: PluginDatafill): PluginService =
-        PluginService(plugins.orderedStream().toList(), pluginDatafill)
+    fun pluginSettingRepository(jdbcClient: JdbcClient): PluginSettingRepository = PluginSettingRepository(jdbcClient)
+
+    @Bean
+    fun pluginService(
+        plugins: ObjectProvider<Plugin>,
+        pluginDatafill: PluginDatafill,
+        pluginSettingRepository: PluginSettingRepository,
+        clock: Clock,
+    ): PluginService = PluginService(plugins.orderedStream().toList(), pluginDatafill, pluginSettingRepository, clock)
 
     @Bean
     fun pluginHealthIndicator(pluginService: PluginService): PluginHealthIndicator =
