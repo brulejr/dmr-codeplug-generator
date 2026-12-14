@@ -1,6 +1,6 @@
 # ADR-0037: How plugins are switched on and off
 
-- Status: proposed
+- Status: accepted (2026-12-13)
 - Date: 2026-12-13
 
 ## Context
@@ -24,13 +24,13 @@ used, while nothing that uses it changes. Step 6b builds that. A few details are
   transform keeps it, and can still be saved; the recipe page marks it "off". Lists that
   only name things (run histories, report labels, info) keep every loaded plugin.
 - **What "does not run" means.**
-  - A scheduled run of a source whose plugin is off is recorded with the new run status
-    `SKIPPED`, its reason in the run's error; the schedule stays planned, so runs resume
-    when the plugin is switched on.
-  - Run now and uploads are refused with 409.
-  - A generation is refused before it starts when its target, any transform in its chain
-    or, with contacts on, its contact source is off. The Codeplug preview says it cannot be
-    built, naming the plugin.
+    - A scheduled run of a source whose plugin is off is recorded with the new run status
+      `SKIPPED`, its reason in the run's error; the schedule stays planned, so runs resume
+      when the plugin is switched on.
+    - Run now and uploads are refused with 409.
+    - A generation is refused before it starts when its target, any transform in its chain
+      or, with contacts on, its contact source is off. The Codeplug preview says it cannot be
+      built, naming the plugin.
 - **Required plugins cannot be switched off.** A plugin named in `dmr.plugin.required` is
   shown as required and its switch is disabled; the API answers 400.
 - **No health per plugin.** Plugins have no health of their own, so the Plugins page shows
