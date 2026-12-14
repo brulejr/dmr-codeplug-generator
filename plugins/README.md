@@ -5,7 +5,10 @@ One Gradle subproject per plugin (ADR-0001, PLAN.md §5.4):
 - `source-csv-import`: the documented CSV format (PLAN.md §6.4), a small example of the
   layout below.
 - `source-cpeditor-import`: CPEditor's own files for Radioddity radios, the JSON codeplug
-  and the CSV channel export, grouped into repeaters with talkgroup plans (ADR-0021).
+  and the CSV channel export, grouped into repeaters with talkgroup plans by
+  `pluginapi.codeplug` (ADR-0021, ADR-0041).
+- `source-qdmr-import`: a qdmr YAML codeplug, as qdmr or `dmrconf read` saves it, through
+  the shared channel grouping of `pluginapi.codeplug` (ADR-0021, ADR-0041).
 - `source-radioid-contacts`: RadioID's public user list (`user.csv`), streamed from the
   shared contact cache with country, region and limit filters (ADR-0025).
 - `source-nedecn`: the first scraper, reading nedecn.org's repeater index and each

@@ -22,6 +22,8 @@
 
 package io.brulejr.plugins.source.cpeditorimport
 
+import io.brulejr.pluginapi.codeplug.ChannelGrouping
+import io.brulejr.pluginapi.codeplug.ZonePlace
 import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.radio.RepeaterMode
 import io.brulejr.pluginapi.radio.SimplexMode
@@ -39,9 +41,9 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import org.junit.jupiter.api.Test
 import java.io.InputStream
 import java.time.Instant
+import org.junit.jupiter.api.Test
 
 /** Step 1d: CPEditor's JSON codeplug and CSV export, both made up, into the pool's records (ADR-0021). */
 class CpeditorImportSourcePluginTest {
@@ -171,14 +173,14 @@ class CpeditorImportSourcePluginTest {
 
     @Test
     fun `names, bands, callsigns and talkgroup names`() {
-        CpeditorGrouping.band(146_940_000) shouldBe "VHF"
-        CpeditorGrouping.band(442_100_000) shouldBe "UHF"
-        CpeditorGrouping.band(29_620_000) shouldBe "29.62 MHz"
-        CpeditorGrouping.callsignIn("N1CALL Hill") shouldBe "N1CALL"
-        CpeditorGrouping.callsignIn("VT St Wide").shouldBeNull()
-        CpeditorGrouping.callsignIn("TG3100").shouldBeNull()
-        CpeditorGrouping.talkgroupName("9 Local", 9) shouldBe "Local"
-        CpeditorGrouping.talkgroupName("9 Local", 10) shouldBe "9 Local"
+        ChannelGrouping.band(146_940_000) shouldBe "VHF"
+        ChannelGrouping.band(442_100_000) shouldBe "UHF"
+        ChannelGrouping.band(29_620_000) shouldBe "29.62 MHz"
+        ChannelGrouping.callsignIn("N1CALL Hill") shouldBe "N1CALL"
+        ChannelGrouping.callsignIn("VT St Wide").shouldBeNull()
+        ChannelGrouping.callsignIn("TG3100").shouldBeNull()
+        ChannelGrouping.talkgroupName("9 Local", 9) shouldBe "Local"
+        ChannelGrouping.talkgroupName("9 Local", 10) shouldBe "9 Local"
         ZonePlace.of("ON Sampleton") shouldBe ZonePlace("Sampleton", "ON", "CA")
         ZonePlace.of("Emergency").shouldBeNull()
         ZonePlace.of("ZZ Nowhere").shouldBeNull()

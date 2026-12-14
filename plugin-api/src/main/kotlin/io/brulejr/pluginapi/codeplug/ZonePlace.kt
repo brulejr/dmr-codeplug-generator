@@ -20,7 +20,7 @@
  * SOFTWARE.
  */
 
-package io.brulejr.plugins.source.cpeditorimport
+package io.brulejr.pluginapi.codeplug
 
 /**
  * A place read from a zone name that starts with a US state or Canadian province code:

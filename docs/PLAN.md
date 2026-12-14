@@ -592,7 +592,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 5   | The owner's other radios  | In progress (5a–5f done; qdmr, CPS, RadioFoundry and CPEditor checks pending) |
 | 6   | Sharing and admin screens | Done (manual checks pending) |
 | 7   | Scrapers and RepeaterBook | In progress (7a done; 7b waits for RepeaterBook API access) |
-| 8   | Codeplug imports          | Planned (8a next) |
+| 8   | Codeplug imports          | In progress (8a done) |
 
 ### M0 Walking skeleton
 
@@ -718,7 +718,7 @@ what the matching target writes. Interactive CSV column mapping stays in the bac
 
 | Step | Delivers | Exit criteria |
 | ---- | -------- | ------------- |
-| 8a | `pluginapi.codeplug`: ADR-0021's channel model and grouping (frequency pairs split by zone place, mode from the channels, most common value wins with a warning, names, callsigns from channel names, plans from group-call channels, native keys) moved out of `source-cpeditor-import`, which keeps its behaviour; `source-qdmr-import` reads a qdmr YAML codeplug (`channels`, `zones`, `contacts`, `groupLists`) with the same `network` and `skipZones` settings | [auto] the CPEditor import's tests pass unchanged; [auto] a made-up qdmr codeplug imports to the expected repeaters, simplex channels and plans, FM tones included; [auto] what `target-qdmr` writes reads back to the same repeaters and talkgroups; [manual] import the owner's GD-168 qdmr backup |
+| 8a (done; [manual] check pending) | `pluginapi.codeplug`: ADR-0021's channel model and grouping (frequency pairs split by zone place, mode from the channels, most common value wins with a warning, names, callsigns from channel names, plans from group-call channels, native keys) moved out of `source-cpeditor-import`, which keeps its behaviour; `source-qdmr-import` reads a qdmr YAML codeplug (`channels`, `zones`, `contacts`, `groupLists`) with the same `network` and `skipZones` settings | [auto] the CPEditor import's tests pass unchanged; [auto] a made-up qdmr codeplug imports to the expected repeaters, simplex channels and plans, FM tones included; [auto] what `target-qdmr` writes reads back to the same repeaters and talkgroups; [manual] import the owner's GD-168 qdmr backup |
 | 8b | `source-anytone-import`: a ZIP of an AnyTone CPS CSV export (`Channel.CSV`, `Zone.CSV`, `TalkGroups.CSV`, `ReceiveGroupCallList.CSV`; the GD-168 layout of ADR-0033), columns found by header name; other files in the ZIP ignored | [auto] a made-up export imports as expected; [auto] what `target-anytone-cps` writes reads back to the same repeaters and talkgroups; [auto] a ZIP without `Channel.CSV` fails the run; [manual] import the owner's GD-168 CPS export folder, zipped |
 | 8c | `source-chirp-import`: a CHIRP CSV export, analog only: `Duplex` `+`, `-` and `split` give repeaters, blank gives simplex; `Tone`, `TSQL`, `DTCS` and `Cross` tone modes; `FM` and `NFM`; other modes skipped with a warning. CHIRP has no zones, so no places | [auto] a made-up CHIRP export imports to the expected repeaters and simplex channels with their tones; [auto] unsupported rows warn and are skipped; [manual] import a CHIRP file the owner has, if any |
 

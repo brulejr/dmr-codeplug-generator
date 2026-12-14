@@ -22,6 +22,7 @@
 
 package io.brulejr.plugins.source.cpeditorimport
 
+import io.brulejr.pluginapi.codeplug.CodeplugChannel
 import org.apache.commons.csv.CSVFormat
 import org.apache.commons.csv.CSVRecord
 
@@ -31,7 +32,7 @@ import org.apache.commons.csv.CSVRecord
  */
 class CpeditorCsvReader {
 
-    fun read(text: String, warn: (String, Int?) -> Unit): List<CpeChannel> {
+    fun read(text: String, warn: (String, Int?) -> Unit): List<CodeplugChannel> {
         val format = CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true).setTrim(true).setIgnoreEmptyLines(true).get()
         val parser = format.parse(text.reader())
         val header = parser.headerMap.keys.associateBy { it.lowercase() }
@@ -39,7 +40,7 @@ class CpeditorCsvReader {
         require(missing.isEmpty()) {
             "the file has no ${missing.joinToString(", ")} column; is it CPEditor's channel export?"
         }
-        val channels = mutableListOf<CpeChannel>()
+        val channels = mutableListOf<CodeplugChannel>()
         parser.use {
             for (record in it) {
                 val line = it.currentLineNumber.toInt()
@@ -55,11 +56,11 @@ class CpeditorCsvReader {
         return channels
     }
 
-    private fun channel(record: CSVRecord, header: Map<String, String>, zone: String, name: String, line: Int): CpeChannel {
+    private fun channel(record: CSVRecord, header: Map<String, String>, zone: String, name: String, line: Int): CodeplugChannel {
         fun f(column: String) = record.field(header, column)
         val digital = cpeDigital(f("Type"))
         val contactName = f("Default Contact")?.takeUnless { cpeNoContact(it) }
-        return CpeChannel(
+        return CodeplugChannel(
             zone = zone,
             name = name,
             rxHz = cpeHertz("Rx Frequency", f("Rx Frequency")),
