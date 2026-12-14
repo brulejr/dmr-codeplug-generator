@@ -591,7 +591,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 4   | Recipes and transforms    | In progress (4a–4e done; qdmr, on-air and preview checks pending) |
 | 5   | The owner's other radios  | In progress (5a–5f done; qdmr, CPS, RadioFoundry and CPEditor checks pending) |
 | 6   | Sharing and admin screens | Done (manual checks pending) |
-| 7   | Scrapers and RepeaterBook | Not started |
+| 7   | Scrapers and RepeaterBook | Planned (7a next; 7b waits for RepeaterBook API access) |
 
 ### M0 Walking skeleton
 
@@ -693,6 +693,19 @@ its test); 6a shows it.
 | 6c (done) | sharing imports (ADR-0038): `source_share`; the owner shares a private source with users by username and takes it back; the user sees it read-only, marked "shared by", and its records in the pool and in recipe selection, without the owner's pool edits or hidden records | [auto] a second user sees nothing of the first's private sources until shared, and nothing after it is taken back; [auto] the owner's edits and hidden records stay private; [auto] the user cannot upload, edit, run or delete it |
 | 6d (done) | sharing recipes (ADR-0039): `recipe_share`; a "Shared with me" list; the shared recipe read-only with its Codeplug preview built from the viewer's own visibility; Copy makes the viewer's own recipe without base files or sources the viewer cannot see, listing what was left out | [auto] a second user sees nothing of the first's recipes until shared; [auto] the viewer's preview holds nothing private of the owner's that is not shared; [auto] the copy is independent and leaves out base files and unseen sources; [auto] a shared recipe cannot be generated from or changed by the viewer |
 
+### M7 Scrapers and RepeaterBook
+
+Planning (ADR-0040): the first scraper reads the New England Digital Emergency
+Communications Network's repeater pages (nedecn.org), chosen by the owner: about 100
+repeaters with their timeslot and talkgroup plans, a network the RadioID and BrandMeister
+feeds do not cover. RepeaterBook waits for API access, which the owner has not applied
+for yet (§12.3); its step is planned but not started until a token exists.
+
+| Step | Delivers | Exit criteria |
+| ---- | -------- | ------------- |
+| 7a | `source-nedecn`, a scheduled shared feed (`PERSIST`) parsed with jsoup (ADR-0040): the repeaters index gives each repeater's callsign, city, state, output frequency with its offset sign, color code, DMR ID and network; each repeater's own page gives its offset and its plan, one assignment per line, `*` (PTT activation) as `DYNAMIC` and the rest `STATIC`, with the talkgroup names. Polite by design: robots.txt read at the start of every run and obeyed, one request at a time with a configurable pause between pages (default 2 s), weekly default schedule. Trustee names and e-mail addresses are never kept. A run that cannot find the index table fails and keeps the last good data; a repeater page that does not parse is a warning and the repeater keeps the index's values without a plan. Its plugin page credits and links nedecn.org | [auto] recorded tests on made-up pages in the site's structure (made-up callsigns, no copies of the site): index rows, offset signs, `STATIC` and `DYNAMIC` assignments, talkgroup names; [auto] a robots.txt `Disallow` covering the pages stops the run before any page is fetched; [auto] a page without the index table fails the run and the pool keeps the previous records; [auto] a broken repeater page warns and keeps that repeater without a plan; [auto] the pause comes between page requests; [manual] a live run on QA against nedecn.org, checking the Vermont repeaters and their plans |
+| 7b | RepeaterBook (`CACHE_TTL`), once the owner has API access: fetched per generation for the recipe's area, held in a short-lived cache and never in the pool tables; the app token stays server-side; 429 backs off with `Retry-After`; an authenticated redirect stops; RepeaterBook credited and linked wherever its data shows. Planned in detail when the token exists | [auto] RepeaterBook data never in pool tables; [auto] recorded tests of the API responses; [manual] attribution shown |
+
 ### M2–M7
 
 Each is broken into steps by the planning pass at its start, recorded here before
@@ -703,7 +716,7 @@ coding.
 | 2   | Streamed contacts: steps above (ADR-0025) | see steps 2a and 2b |
 | 3   | Online feeds: steps above (ADR-0026, ADR-0027) | see steps 3a to 3f |
 | 4   | Recipes and transforms: steps above (ADR-0029) | see steps 4a to 4d |
-| 7   | First scraper plugin; RepeaterBook live source (`CACHE_TTL`) once approved                                                                | [auto] scraper recorded tests; [auto] RepeaterBook data never in pool tables; [manual] attribution shown                                       |
+| 7   | Scrapers and RepeaterBook: steps above (ADR-0040) | see steps 7a and 7b |
 
 ### 12.1 Backlog (unscheduled)
 
@@ -793,3 +806,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D37 | How plugins are switched on and off | `plugin_setting` kept in memory; one `isEnabled` check; off plugins not offered for new use but kept where used; scheduled runs recorded `SKIPPED`; Run now, uploads and generations refused with 409; required plugins cannot be switched off | 0037 |
 | D38 | How shared imports are seen | `source_share` by username; the user sees a shared row as the shared source's own record under their own edits, never the owner's merge, edits or other imports; one source visibility rule; read-only with run history | 0038 |
 | D39 | How shared recipes are seen and copied | `recipe_share` by username; reading uses the viewer's own or shared recipe, every change and generation only their own (404); a separate read-only page with the Codeplug from the viewer's pool; Copy takes everything but uploaded files and unseen sources, and lists what it left out | 0039 |
+| D40 | The NEDECN scraper | `source-nedecn`: index table plus one page per repeater, jsoup; robots.txt obeyed each run, one request at a time with a pause; `*` lines are `DYNAMIC`; no trustee contact details kept; a missing index fails the run and keeps the last good data | 0040 |
