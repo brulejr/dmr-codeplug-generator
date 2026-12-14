@@ -9,6 +9,8 @@ One Gradle subproject per plugin (ADR-0001, PLAN.md §5.4):
   `pluginapi.codeplug` (ADR-0021, ADR-0041).
 - `source-qdmr-import`: a qdmr YAML codeplug, as qdmr or `dmrconf read` saves it, through
   the shared channel grouping of `pluginapi.codeplug` (ADR-0021, ADR-0041).
+- `source-anytone-import`: a ZIP of an AnyTone CPS CSV export folder, such as the GD-168
+  CPS's; columns found by header name, through the same channel grouping (ADR-0041).
 - `source-radioid-contacts`: RadioID's public user list (`user.csv`), streamed from the
   shared contact cache with country, region and limit filters (ADR-0025).
 - `source-nedecn`: the first scraper, reading nedecn.org's repeater index and each
