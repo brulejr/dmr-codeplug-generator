@@ -125,13 +125,14 @@ class GenerationService(
 
     /**
      * The viewer's recipe as a codeplug before the fit to a device (ADR-0032): selected, expanded
-     * and run through its transform chain with no device limits, from the pool as it is now.
+     * and run through its transform chain with no device limits, from the pool as it is now. A
+     * recipe shared with the viewer is built the same way, from the viewer's own pool (ADR-0039).
      *
      * @throws GenerationRefusedException when a transform of the chain is not loaded or has bad settings
-     * @throws NoSuchElementException if the recipe is not the viewer's
+     * @throws NoSuchElementException if the viewer can neither own nor read the recipe
      */
     fun preview(viewer: Account, recipeId: Long): CodeplugPreview {
-        val recipe = recipeService.recipe(viewer, recipeId)
+        val recipe = recipeService.readable(viewer, recipeId)
         val built = try {
             builder.build(viewer, recipe, PREVIEW_SETTINGS, NO_RADIO)
         } catch (e: IllegalStateException) {

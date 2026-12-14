@@ -104,15 +104,63 @@ class RecipeViewController(
         return "recipe/recipeForm"
     }
 
+    /**
+     * The viewer's own recipe to change and generate from, or a recipe shared with them, read-only
+     * (ADR-0039). After a copy, [unseen] and [files] say what the copy left out.
+     */
     @GetMapping("/recipes/{id}")
-    fun recipe(authentication: Authentication, csrf: CsrfToken, @PathVariable id: Long, model: Model): String {
+    fun recipe(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestParam(required = false) copied: Boolean?,
+        @RequestParam(required = false) unseen: Int?,
+        @RequestParam(required = false) files: List<String>?,
+        model: Model,
+    ): String {
         val viewer = viewer(authentication)
-        val recipe = recipeService.recipe(viewer, id)
+        val recipe = runCatching { recipeService.recipe(viewer, id) }.getOrNull()
+            ?: return sharedView(authentication, csrf, viewer, id, null, model)
         recipeModel(authentication, csrf, viewer, recipe, model)
         model.addAttribute("form", RecipeForm.of(recipe))
         model.addAttribute("errors", emptyMap<String, String>())
+        if (copied == true) model.addAttribute("copied", recipeService.leftOutNotes(unseen ?: 0, files.orEmpty()))
         return "recipe/recipe"
     }
+
+    /** Copies a recipe shared with the viewer into their own recipes and opens the copy. */
+    @PostMapping("/recipes/{id}/copy")
+    fun copy(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String {
+        val viewer = viewer(authentication)
+        val copy = try {
+            recipeService.copy(viewer, id)
+        } catch (e: IllegalArgumentException) {
+            return sharedView(authentication, csrf, viewer, id, e.message, model)
+        }
+        val query = buildList {
+            add("copied=true")
+            if (copy.unseenSources > 0) add("unseen=${copy.unseenSources}")
+            // Targets are `plugin/profile` ids, which need no escaping in a query.
+            copy.filesLeftOut.forEach { add("files=$it") }
+        }.joinToString("&")
+        return redirect(htmx, response, "/recipes/${copy.recipe.id}?$query")
+    }
+
+    /** Shares the viewer's recipe with a user; the Sharing card for htmx. */
+    @PostMapping("/recipes/{id}/shares")
+    fun share(authentication: Authentication, csrf: CsrfToken, @PathVariable id: Long, @RequestParam username: String, model: Model): String =
+        sharing(authentication, csrf, id, model) { viewer -> recipeService.share(viewer, id, username) }
+
+    @PostMapping("/recipes/{id}/shares/delete")
+    fun unshare(authentication: Authentication, csrf: CsrfToken, @PathVariable id: Long, @RequestParam username: String, model: Model): String =
+        sharing(authentication, csrf, id, model) { viewer -> recipeService.unshare(viewer, id, username) }
 
     @PostMapping("/recipes/{id}")
     fun update(
@@ -273,11 +321,44 @@ class RecipeViewController(
     @ExceptionHandler(NoSuchElementException::class)
     fun notFound(response: HttpServletResponse) = response.sendError(HttpStatus.NOT_FOUND.value())
 
+    private fun sharing(authentication: Authentication, csrf: CsrfToken, id: Long, model: Model, change: (Account) -> List<String>): String {
+        val viewer = viewer(authentication)
+        val recipe = recipeService.recipe(viewer, id)
+        val (shares, error) = try {
+            change(viewer) to null
+        } catch (e: IllegalArgumentException) {
+            recipeService.shares(viewer, id) to e.message
+        }
+        model.addAttribute("page", PageContext.of(authentication, csrf))
+        model.addAttribute("recipeId", recipe.id)
+        model.addAttribute("recipeName", recipe.name)
+        model.addAttribute("shares", shares)
+        model.addAttribute("shareError", error)
+        return "recipe/sharing"
+    }
+
+    /** A recipe someone shared with the viewer, read-only, with its Codeplug built from the viewer's pool. */
+    private fun sharedView(authentication: Authentication, csrf: CsrfToken, viewer: Account, id: Long, copyError: String?, model: Model): String {
+        val shared = recipeService.shared(viewer, id) ?: throw NoSuchElementException("no recipe $id")
+        val recipe = shared.recipe
+        val visible = recipeService.sources(viewer).associate { it.source.id to it.source.name }
+        val selected = recipe.spec.selection.sourceIds
+        model.addAttribute("page", PageContext.of(authentication, csrf))
+        model.addAttribute("shared", shared)
+        model.addAttribute("preview", recipeService.preview(viewer, recipe))
+        model.addAttribute("sourceNames", selected.mapNotNull { visible[it] })
+        model.addAttribute("unseenSources", selected.count { it !in visible })
+        model.addAttribute("transformNames", recipeService.transformChoices().associate { it.id to it.name })
+        model.addAttribute("copyError", copyError)
+        return "recipe/shared"
+    }
+
     private fun recipesModel(authentication: Authentication, csrf: CsrfToken, model: Model, form: RecipeForm, errors: Map<String, String>) {
         val viewer = viewer(authentication)
         val targets = recipeService.targets()
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("recipes", recipeService.recipes(viewer))
+        model.addAttribute("shared", recipeService.sharedWithMe(viewer))
         model.addAttribute("targetLabels", targets.associate { it.value to it.label })
         model.addAttribute("targets", targets)
         model.addAttribute("sources", recipeService.sources(viewer))
@@ -303,6 +384,7 @@ class RecipeViewController(
         model.addAttribute("targetSettings", recipeService.targetSettings(recipe))
         model.addAttribute("maxFileMb", recipeService.datafill().maxFileSize.toMegabytes())
         model.addAttribute("submitLabel", "Save")
+        model.addAttribute("shares", recipeService.shares(viewer, recipe.id))
     }
 
     /** The Target settings card for htmx; the whole recipe page, with the card's state, otherwise. */

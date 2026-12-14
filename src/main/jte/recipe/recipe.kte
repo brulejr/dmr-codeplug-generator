@@ -48,6 +48,8 @@
 @param settingsValues: Map<String, String> = emptyMap()
 @param settingsErrors: Map<String, String> = emptyMap()
 @param fileErrors: Map<String, String> = emptyMap()
+@param shares: List<String> = emptyList()
+@param copied: List<String>? = null
 
 @template.layout(title = recipe.name, active = "recipes", page = page, content = @`
     <div class="page-header">
@@ -64,6 +66,15 @@
             </form>
         </div>
     </div>
+    @if(copied != null)
+        <div class="alert alert-success" role="alert" id="recipe-copied">
+            <i class="bi bi-check-circle me-1"></i>Copied: this recipe is yours now.
+            @if(copied.isNotEmpty())
+                The copy left out:
+                <ul class="mb-0 mt-1">@for(line in copied)<li>${line}</li>@endfor</ul>
+            @endif
+        </div>
+    @endif
     <div class="row g-4">
         <div class="col-xl-7">
             <div class="card">
@@ -160,6 +171,7 @@
                 editValues = editValues, editErrors = editErrors)
             @template.recipe.targetSettings(page = page, recipeId = recipe.id, views = targetSettings, maxFileMb = maxFileMb,
                 settingsTarget = settingsTarget, settingsValues = settingsValues, settingsErrors = settingsErrors, fileErrors = fileErrors)
+            @template.recipe.sharing(page = page, recipeId = recipe.id, recipeName = recipe.name, shares = shares)
         </div>
     </div>
 `)

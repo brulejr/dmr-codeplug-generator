@@ -38,6 +38,37 @@ class RecipeRepository(private val jdbc: JdbcClient, private val json: JsonMappe
         jdbc.sql("$SELECT WHERE r.owner_id = :owner AND r.id = :id")
             .param("owner", ownerId).param("id", id).query { rs, _ -> recipe(rs) }.optional().orElse(null)
 
+    /** Other users' recipes shared with [viewerId] (ADR-0039), by name. */
+    fun sharedWith(viewerId: Long): List<SharedRecipe> =
+        jdbc.sql("$SHARED WHERE rs.account_id = :viewer ORDER BY lower(r.name), r.id")
+            .param("viewer", viewerId).query { rs, _ -> SharedRecipe(recipe(rs), rs.getString("owner_name")) }.list()
+
+    /** Recipe [id] when it is shared with [viewerId]; null when it is not. */
+    fun shared(viewerId: Long, id: Long): SharedRecipe? =
+        jdbc.sql("$SHARED WHERE rs.account_id = :viewer AND r.id = :id")
+            .param("viewer", viewerId).param("id", id)
+            .query { rs, _ -> SharedRecipe(recipe(rs), rs.getString("owner_name")) }.optional().orElse(null)
+
+    /** The usernames [recipeId] is shared with. */
+    fun shares(recipeId: Long): List<String> =
+        jdbc.sql("SELECT a.username FROM recipe_share rs JOIN account a ON a.id = rs.account_id WHERE rs.recipe_id = :id ORDER BY lower(a.username)")
+            .param("id", recipeId).query { rs, _ -> rs.getString(1) }.list()
+
+    fun share(recipeId: Long, accountId: Long, now: Instant) {
+        jdbc.sql("INSERT INTO recipe_share (recipe_id, account_id, created_at) VALUES (:recipe, :account, :now) ON CONFLICT DO NOTHING")
+            .param("recipe", recipeId).param("account", accountId).param("now", Timestamp.from(now)).update()
+    }
+
+    fun unshare(recipeId: Long, accountId: Long) {
+        jdbc.sql("DELETE FROM recipe_share WHERE recipe_id = :recipe AND account_id = :account")
+            .param("recipe", recipeId).param("account", accountId).update()
+    }
+
+    /** The ids of the accounts with this username, in any case; more than one makes it ambiguous. */
+    fun accountIds(username: String): List<Long> =
+        jdbc.sql("SELECT id FROM account WHERE lower(username) = lower(:name) ORDER BY id")
+            .param("name", username.trim()).query { rs, _ -> rs.getLong(1) }.list()
+
     fun nameTaken(ownerId: Long, name: String, exceptId: Long?): Boolean =
         jdbc.sql("SELECT count(*) FROM recipe WHERE owner_id = :owner AND lower(name) = lower(:name) AND id <> :except")
             .param("owner", ownerId).param("name", name).param("except", exceptId ?: -1L)
@@ -161,5 +192,11 @@ class RecipeRepository(private val jdbc: JdbcClient, private val json: JsonMappe
             SELECT r.*, (SELECT coalesce(json_agg(json_build_array(t.target_plugin_id, t.device_profile_id) ORDER BY t.position), '[]')
                          FROM recipe_target t WHERE t.recipe_id = r.id) AS targets
             FROM recipe r"""
+
+        /** A recipe shared with someone, with its owner's username; filter on `rs.account_id`. */
+        const val SHARED = """
+            SELECT r.*, (SELECT coalesce(json_agg(json_build_array(t.target_plugin_id, t.device_profile_id) ORDER BY t.position), '[]')
+                         FROM recipe_target t WHERE t.recipe_id = r.id) AS targets, a.username AS owner_name
+            FROM recipe r JOIN recipe_share rs ON rs.recipe_id = r.id JOIN account a ON a.id = r.owner_id"""
     }
 }
