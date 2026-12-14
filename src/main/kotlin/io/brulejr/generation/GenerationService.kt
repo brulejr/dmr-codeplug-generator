@@ -43,15 +43,19 @@ import io.brulejr.recipe.RecipeService
 import io.brulejr.recipe.RecipeTarget
 import io.brulejr.recipe.TargetChoice
 import org.slf4j.LoggerFactory
+import org.springframework.scheduling.support.CronExpression
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Semaphore
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Generations of a user's recipes (PLAN.md §5.1, §5.7, ADR-0010): select from the pool, expand
@@ -73,6 +77,7 @@ class GenerationService(
 
     private val log = LoggerFactory.getLogger(javaClass)
     private val slots = Semaphore(datafill.maxConcurrent)
+    private val lastPurge = AtomicReference<PurgeOutcome?>()
 
     /**
      * Starts one generation of the viewer's recipe per target, side by side (ADR-0028), or of
@@ -222,7 +227,25 @@ class GenerationService(
             repository.expire(run.id)
         }
         if (expiring.isNotEmpty()) log.info("Removed the artifacts of {} expired generations", expiring.size)
+        lastPurge.set(PurgeOutcome(Instant.now(clock), expiring.size))
         return expiring.size
+    }
+
+    /** The last purge since the application started, or null when none has run yet. */
+    fun lastPurge(): PurgeOutcome? = lastPurge.get()
+
+    /** When the daily purge runs next. */
+    fun nextPurge(): Instant =
+        CronExpression.parse(GenerationPurge.CRON).next(ZonedDateTime.now(clock.withZone(ZoneId.systemDefault())))!!.toInstant()
+
+    /** The ZIPs on the artifacts volume and their total size. */
+    fun artifactUsage(): ArtifactUsage {
+        val dir = datafill.artifactDir
+        if (!Files.isDirectory(dir)) return ArtifactUsage(0, 0)
+        return Files.walk(dir).use { paths ->
+            val zips = paths.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".zip") }.toList()
+            ArtifactUsage(zips.size, zips.sumOf { Files.size(it) })
+        }
     }
 
     fun failInterruptedRuns(): Int = repository.failUnfinished("interrupted by a restart", Instant.now(clock))

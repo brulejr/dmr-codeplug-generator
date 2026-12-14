@@ -27,8 +27,13 @@ import org.springframework.scheduling.annotation.Scheduled
 /** The daily removal of expired artifacts (PLAN.md §5.7). */
 class GenerationPurge(private val generationService: GenerationService) {
 
-    @Scheduled(cron = "0 30 3 * * *")
+    @Scheduled(cron = CRON)
     fun purge() {
         generationService.purge()
+    }
+
+    companion object {
+        /** When the purge runs: daily at 03:30 in the server's time zone. */
+        const val CRON = "0 30 3 * * *"
     }
 }

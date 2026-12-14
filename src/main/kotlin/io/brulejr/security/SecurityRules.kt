@@ -35,13 +35,19 @@ import org.springframework.security.web.util.matcher.RequestMatcher
 
 // Rules shared by both login modes.
 
-/** Health, static files and error pages are public; everything else needs the operator role. */
+/**
+ * Health, static files and error pages are public; the admin pages and their API need the admin
+ * role; everything else needs the operator role.
+ */
 fun AuthorizeHttpRequestsDsl.applicationRules() {
     authorize("/actuator/health", permitAll)
     authorize("/actuator/health/**", permitAll)
     authorize("/assets/**", permitAll)
     authorize("/webjars/**", permitAll)
     authorize("/error", permitAll)
+    authorize("/admin", hasRole(AccountService.ADMIN))
+    authorize("/admin/**", hasRole(AccountService.ADMIN))
+    authorize("/api/admin/**", hasRole(AccountService.ADMIN))
     authorize(anyRequest, hasRole(AccountService.OPERATOR))
 }
 

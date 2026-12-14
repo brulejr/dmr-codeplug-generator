@@ -541,7 +541,7 @@ light/dark toggle and a user menu, toasts for notices and errors, a confirm dial
 | Recipe editor | selection filters, ordered transform chain (add, reorder, remove rows), one or more targets, each with a device (ADR-0028); preview counts update as filters change; the codeplug before device fitting, reloaded when the chain changes (ADR-0032) |
 | Generate      | run with live progress (SSE via htmx 4's `hx-sse` extension, §5.7), report, download                                             |
 | Profile       | callsign, DMR ID                                                                                                                 |
-| Admin         | plugins on/off, schedules, users                                                                                                 |
+| Admin         | users, schedules and retention (step 6a); plugins on/off (6b)                                                                     |
 
 Plugin parameter forms are rendered from `PluginDescriptor.parameters`.
 
@@ -588,7 +588,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 3   | Online feeds              | In progress (3a–3f done; manual checks pending) |
 | 4   | Recipes and transforms    | In progress (4a–4e done; qdmr, on-air and preview checks pending) |
 | 5   | The owner's other radios  | In progress (5a–5f done; qdmr, CPS, RadioFoundry and CPEditor checks pending) |
-| 6   | Sharing and admin screens | Planned (ADR-0035) |
+| 6   | Sharing and admin screens | In progress (6a done; light and dark check pending) |
 | 7   | Scrapers and RepeaterBook | Not started |
 
 ### M0 Walking skeleton
@@ -686,7 +686,7 @@ its test); 6a shows it.
 
 | Step | Delivers | Exit criteria |
 | ---- | -------- | ------------- |
-| 6a | `admin` feature: admin-only pages under `/admin` and an Admin sidebar section; Users (accounts with role, logins and counts, read-only), Schedules (shared sources with cron, next and last run), Retention (period, ZIPs and their size, last purge); the same as JSON under `/api/admin` | [auto] operators get 403 on every admin page and endpoint, and no Admin section; [auto] each page lists what the database holds; [manual] the pages in light and dark |
+| 6a (done; [manual] check pending) | `admin` feature (ADR-0036): admin-only pages under `/admin` and an Admin sidebar section; Users (accounts with role, logins and counts, read-only), Schedules (shared sources with cron, next and last run), Retention (period, ZIPs and their size, last purge); the same as JSON under `/api/admin` | [auto] operators get 403 on every admin page and endpoint, and no Admin section; [auto] each page lists what the database holds; [manual] the pages in light and dark |
 | 6b | plugins on and off at runtime: `plugin_setting` table, admin Plugins page with kind, version, health and a switch; an off plugin is not offered for new sources, targets or transforms, does not run (scheduled runs skipped and recorded, Run now and uploads refused), fails a generation that needs it up front, and shows as off where it is used; required plugins cannot be switched off | [auto] each of those effects; [auto] switching back on restores recipes and sources unchanged; [auto] operators cannot switch plugins |
 | 6c | sharing imports: `source_share`; the owner shares a private source with users by username and takes it back; the user sees it read-only, marked "shared by", and its records in the pool and in recipe selection, without the owner's pool edits or hidden records | [auto] a second user sees nothing of the first's private sources until shared, and nothing after it is taken back; [auto] the owner's edits and hidden records stay private; [auto] the user cannot upload, edit, run or delete it |
 | 6d | sharing recipes: `recipe_share`; a "Shared with me" list; the shared recipe read-only with its Codeplug preview built from the viewer's own visibility; Copy makes the viewer's own recipe without base files or sources the viewer cannot see, listing what was left out | [auto] a second user sees nothing of the first's recipes until shared; [auto] the viewer's preview holds nothing private of the owner's that is not shared; [auto] the copy is independent and leaves out base files and unseen sources; [auto] a shared recipe cannot be generated from or changed by the viewer |
@@ -787,3 +787,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D33 | The GD-168 CPS CSV set | the export's form and `.LST` numbers; channel defaults from the export; Low, Middle, High, Turbo; an optional base export carries the settings files | 0033 |
 | D34 | The DB25-D CPEditor codeplug | the base `.json` with its contacts, RX groups, scan lists and zones replaced and every other setting kept; 2000 contacts shared with talkgroups; names of 10; low and high power | 0034 |
 | D35 | Sharing and the admin screens | imports and recipes shared read-only with named users; shared recipes viewed and copied, not generated from; Users, Schedules, Retention and Plugins pages for admins; plugins on and off at runtime | 0035 |
+| D36 | How the admin pages are built (proposed) | a view-only `admin` feature; one SQL query for users and their counts; `ROLE_ADMIN` for `/admin` and `/api/admin`; next runs from cron; last purge kept in memory; ZIPs counted on disk | 0036 |

@@ -1,0 +1,58 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.admin.AdminUser
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param users: List<AdminUser>
+
+@template.layout(title = "Users", active = "admin-users", page = page, content = @`
+    <div class="page-header">
+        <div>
+            <h1>Users</h1>
+            <p class="lead-text">Everyone who has logged in. Roles come from Authelia groups; change them there.</p>
+        </div>
+    </div>
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0" id="admin-users">
+                <thead><tr><th>User</th><th>Callsign</th><th>DMR ID</th><th>Role</th><th>First login</th><th>Last login</th>
+                    <th class="text-end">Recipes</th><th class="text-end">Imports</th><th class="text-end">Generations</th></tr></thead>
+                <tbody>
+                @for(user in users)
+                    <tr>
+                        <td><span class="fw-semibold">${user.username}</span>
+                            @if(user.email != null)<span class="small text-body-secondary d-block">${user.email}</span>@endif</td>
+                        <td>${user.callsign ?: "—"}</td>
+                        <td>${user.dmrId?.toString() ?: "—"}</td>
+                        <td>@if(user.admin)<span class="badge text-bg-primary"><i class="bi bi-shield-lock me-1"></i>Admin</span>@else<span class="badge badge-soft bg-body-tertiary text-body-secondary border-secondary-subtle">Operator</span>@endif</td>
+                        <td class="small text-nowrap">@template.ui.time(instant = user.firstLogin)</td>
+                        <td class="small text-nowrap">@template.ui.time(instant = user.lastLogin, relative = true)</td>
+                        <td class="text-end">${user.recipes}</td>
+                        <td class="text-end">${user.imports}</td>
+                        <td class="text-end">${user.generations}</td>
+                    </tr>
+                @endfor
+                </tbody>
+            </table>
+        </div>
+    </div>
+`)
