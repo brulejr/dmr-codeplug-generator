@@ -26,5 +26,12 @@ package io.brulejr.ingest
  * A source with its latest run, for the sources list.
  *
  * @property pluginOn whether its plugin is on (ADR-0037); an off plugin's source does not run
+ * @property sharedBy the owner's username when someone else shared this private source with the viewer (ADR-0038)
  */
-data class SourceListing(val source: Source, val pluginName: String, val lastRun: SourceRun?, val pluginOn: Boolean = true)
+data class SourceListing(
+    val source: Source,
+    val pluginName: String,
+    val lastRun: SourceRun?,
+    val pluginOn: Boolean = true,
+    val sharedBy: String? = null,
+)

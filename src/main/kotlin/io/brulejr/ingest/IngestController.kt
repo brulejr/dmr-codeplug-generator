@@ -100,6 +100,19 @@ class IngestController(
     fun upload(authentication: Authentication, @PathVariable id: Long, @RequestParam file: MultipartFile): SourceRun =
         file.inputStream.use { ingestService.upload(viewer(authentication), id, file.originalFilename, file.contentType, file.size, it) }
 
+    /** The usernames the viewer's private source is shared with (ADR-0038). */
+    @GetMapping("/{id}/shares")
+    fun shares(authentication: Authentication, @PathVariable id: Long): List<String> = ingestService.shares(viewer(authentication), id)
+
+    /** Shares the viewer's private source with a user; 400 when there is no one by that name. */
+    @PutMapping("/{id}/shares/{username}")
+    fun share(authentication: Authentication, @PathVariable id: Long, @PathVariable username: String): List<String> =
+        ingestService.share(viewer(authentication), id, username)
+
+    @DeleteMapping("/{id}/shares/{username}")
+    fun unshare(authentication: Authentication, @PathVariable id: Long, @PathVariable username: String): List<String> =
+        ingestService.unshare(viewer(authentication), id, username)
+
     @ExceptionHandler(NoSuchElementException::class)
     fun notFound(): ResponseEntity<Any> = ResponseEntity.notFound().build()
 

@@ -56,6 +56,7 @@
                                 <td>
                                     <a class="fw-semibold text-decoration-none" href="/sources/${listing.source.id}">${listing.source.name}</a>
                                     @if(listing.source.shared)<span class="badge text-bg-info ms-1">shared</span>@endif
+                                    @if(listing.sharedBy != null)<span class="badge text-bg-secondary ms-1"><i class="bi bi-people me-1"></i>shared by ${listing.sharedBy}</span>@endif
                                 </td>
                                 <td>${listing.pluginName}@if(!listing.pluginOn)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">plugin off</span>@endif</td>
                                 <td>${listing.source.priority}</td>

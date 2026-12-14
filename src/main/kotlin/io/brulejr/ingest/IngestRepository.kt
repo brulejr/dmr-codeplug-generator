@@ -32,14 +32,33 @@ import java.time.Instant
 /** SQL for sources and their runs; plain SQL for the JSONB columns, like the pool (ADR-0019). */
 class IngestRepository(private val jdbc: JdbcClient, private val json: JsonMapper) {
 
-    /** Shared sources and the viewer's own, by name. */
+    /** Shared sources, the viewer's own, and those shared with them (ADR-0038), by name. */
     fun visibleSources(viewerId: Long): List<Source> =
-        jdbc.sql("SELECT * FROM source WHERE owner_id IS NULL OR owner_id = :viewer ORDER BY owner_id NULLS FIRST, lower(name)")
+        jdbc.sql("$VISIBLE ORDER BY s.owner_id = :viewer DESC, s.owner_id NULLS FIRST, lower(s.name)")
             .param("viewer", viewerId).query { rs, _ -> source(rs) }.list()
 
     fun visibleSource(viewerId: Long, id: Long): Source? =
-        jdbc.sql("SELECT * FROM source WHERE id = :id AND (owner_id IS NULL OR owner_id = :viewer)")
+        jdbc.sql("$VISIBLE AND s.id = :id")
             .param("id", id).param("viewer", viewerId).query { rs, _ -> source(rs) }.optional().orElse(null)
+
+    /** The usernames a source is shared with, by name. */
+    fun shares(sourceId: Long): List<String> =
+        jdbc.sql("SELECT a.username FROM source_share ss JOIN account a ON a.id = ss.account_id WHERE ss.source_id = :id ORDER BY lower(a.username)")
+            .param("id", sourceId).query { rs, _ -> rs.getString(1) }.list()
+
+    fun share(sourceId: Long, accountId: Long, now: Instant) {
+        jdbc.sql("INSERT INTO source_share (source_id, account_id, created_at) VALUES (:source, :account, :now) ON CONFLICT DO NOTHING")
+            .param("source", sourceId).param("account", accountId).param("now", Timestamp.from(now)).update()
+    }
+
+    fun unshare(sourceId: Long, accountId: Long): Boolean =
+        jdbc.sql("DELETE FROM source_share WHERE source_id = :source AND account_id = :account")
+            .param("source", sourceId).param("account", accountId).update() > 0
+
+    /** The ids of the accounts with this username, in any case; more than one makes it ambiguous. */
+    fun accountIds(username: String): List<Long> =
+        jdbc.sql("SELECT id FROM account WHERE lower(username) = lower(:name) ORDER BY id")
+            .param("name", username.trim()).query { rs, _ -> rs.getLong(1) }.list()
 
     fun nameTaken(ownerId: Long?, name: String): Boolean =
         jdbc.sql("SELECT count(*) FROM source WHERE owner_id IS NOT DISTINCT FROM :owner AND lower(name) = lower(:name)")
@@ -164,7 +183,11 @@ class IngestRepository(private val jdbc: JdbcClient, private val json: JsonMappe
         priority = rs.getInt("priority"),
         enabled = rs.getBoolean("enabled"),
         createdAt = rs.getTimestamp("created_at").toInstant(),
+        ownerName = if (hasColumn(rs, "owner_name")) rs.getString("owner_name") else null,
     )
+
+    private fun hasColumn(rs: ResultSet, name: String): Boolean =
+        (1..rs.metaData.columnCount).any { rs.metaData.getColumnLabel(it).equals(name, ignoreCase = true) }
 
     private fun run(rs: ResultSet) = SourceRun(
         id = rs.getLong("id"),
@@ -181,6 +204,13 @@ class IngestRepository(private val jdbc: JdbcClient, private val json: JsonMappe
     )
 
     private companion object {
+        /** The sources `:viewer` may see, as `s`, with their owner's username; ends in a WHERE to extend with AND. */
+        const val VISIBLE = """
+            SELECT s.*, a.username AS owner_name FROM source s LEFT JOIN account a ON a.id = s.owner_id
+            WHERE (s.owner_id IS NULL OR s.owner_id = :viewer
+                   OR EXISTS (SELECT 1 FROM source_share ss WHERE ss.source_id = s.id AND ss.account_id = :viewer))
+        """
+
         const val RUNS = "SELECT r.*, a.username AS started_by_name FROM source_run r LEFT JOIN account a ON a.id = r.started_by"
         val STRING_MAP = object : TypeReference<Map<String, String>>() {}
         val INT_MAP = object : TypeReference<Map<String, Int>>() {}

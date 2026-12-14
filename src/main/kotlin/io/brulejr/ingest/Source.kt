@@ -24,7 +24,11 @@ package io.brulejr.ingest
 
 import java.time.Instant
 
-/** A configured source: one plugin with its parameters (PLAN.md §6.1). A null [ownerId] means shared. */
+/**
+ * A configured source: one plugin with its parameters (PLAN.md §6.1). A null [ownerId] means shared.
+ *
+ * @property ownerName the owner's username, when it was read with the source; set for private sources
+ */
 data class Source(
     val id: Long,
     val pluginId: String,
@@ -35,6 +39,7 @@ data class Source(
     val priority: Int,
     val enabled: Boolean,
     val createdAt: Instant,
+    val ownerName: String? = null,
 ) {
     val shared: Boolean get() = ownerId == null
 }

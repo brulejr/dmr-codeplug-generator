@@ -170,6 +170,50 @@ class IngestViewController(
         return if (htmx == null) "ingest/source" else "ingest/settings"
     }
 
+    /** Shares the viewer's private source; an htmx request gets the Sharing card back. */
+    @PostMapping("/sources/{id}/shares")
+    fun share(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestParam username: String,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String = sharing(authentication, csrf, id, htmx, response, model) { viewer -> ingestService.share(viewer, id, username) }
+
+    @PostMapping("/sources/{id}/shares/delete")
+    fun unshare(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestParam username: String,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String = sharing(authentication, csrf, id, htmx, response, model) { viewer -> ingestService.unshare(viewer, id, username) }
+
+    private fun sharing(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        id: Long,
+        htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+        change: (Account) -> List<String>,
+    ): String {
+        val error = try {
+            change(viewer(authentication))
+            null
+        } catch (e: IllegalArgumentException) {
+            e.message
+        }
+        if (htmx == null && error == null) return redirect(null, response, "/sources/$id")
+        sourceModel(authentication, csrf, id, model, null)
+        model.addAttribute("shareError", error)
+        return if (htmx == null) "ingest/source" else "ingest/sharing"
+    }
+
     @GetMapping("/sources/{id}")
     fun source(authentication: Authentication, csrf: CsrfToken, @PathVariable id: Long, model: Model): String {
         sourceModel(authentication, csrf, id, model, null)
@@ -263,6 +307,10 @@ class IngestViewController(
         model.addAttribute("uploadAccept", (upload?.type as? ParameterType.Upload)?.accept?.joinToString(",").orEmpty())
         model.addAttribute("uploadHelp", upload?.help ?: "A file")
         model.addAttribute("canChange", ingestService.canChange(viewer, source))
+        val canShare = ingestService.canShare(viewer, source)
+        model.addAttribute("canShare", canShare)
+        model.addAttribute("shares", if (canShare) ingestService.shares(viewer, id) else emptyList<String>())
+        model.addAttribute("sharedBy", ingestService.sharedBy(viewer, source))
         model.addAttribute("runs", ingestService.runs(viewer, id))
         model.addAttribute("maxUploadMb", ingestService.datafill().maxUploadSize.toMegabytes())
         model.addAttribute("error", error)
