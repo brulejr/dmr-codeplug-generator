@@ -48,7 +48,7 @@ The project already writes qdmr YAML (`target-qdmr`) and the AnyTone CSV set
 - **Read back what we write.** Each import with a matching target is tested by importing
   that target's output for a made-up codeplug and comparing repeaters and talkgroups.
 
-## Amendment for step 8b (proposed)
+## Amendment for step 8b (accepted 2026-12-14)
 
 Building the imports settled details the decision above left open, or got wrong:
 
