@@ -64,7 +64,7 @@ commit="$(git rev-parse HEAD)"
 echo "release: $image:$version from $commit passes the checks"
 [[ "$mode" == "check" ]] && exit 0
 
-./gradlew build
+./gradlew --console=plain build
 docker build -f docker/Dockerfile \
   --label "org.opencontainers.image.title=dmr-codeplug-generator" \
   --label "org.opencontainers.image.description=DMR Codeplug Generator: codeplugs for DMR radios from repeater and talkgroup sources" \
