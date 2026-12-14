@@ -1,6 +1,6 @@
 # ADR-0042: Releases for a separate deployment
 
-- Status: proposed
+- Status: accepted (2026-12-14)
 - Date: 2026-12-14
 
 ## Context
@@ -22,15 +22,15 @@ database; versions 0.1.0 first and semver after.
   versions for fixes. Spring Boot's build info goes into the jar, so `/actuator/info`
   reports the version and commit of what is running.
 - **Images.** `scripts/release.sh` builds a release on the owner's workstation:
-  - it refuses unless the tree is clean, on `main`, level with `origin/main`, the version is
-    not a snapshot and its tag does not exist;
-  - it runs `./gradlew build` (tests included), then builds the image from `docker/Dockerfile`
-    with OCI labels: version, commit, creation time and
-    `org.opencontainers.image.source` pointing at this repository;
-  - it tags `ghcr.io/brulejr/dmr-codeplug-generator:<version>`, and pushes the image and the
-    git tag `v<version>` only after asking. `--dry-run` stops before pushing.
-  The owner logs Docker in to `ghcr.io` with a token that may write packages; the script
-  never reads or stores one. No `latest` tag: deployments name a version.
+    - it refuses unless the tree is clean, on `main`, level with `origin/main`, the version is
+      not a snapshot and its tag does not exist;
+    - it runs `./gradlew build` (tests included), then builds the image from `docker/Dockerfile`
+      with OCI labels: version, commit, creation time and
+      `org.opencontainers.image.source` pointing at this repository;
+    - it tags `ghcr.io/brulejr/dmr-codeplug-generator:<version>`, and pushes the image and the
+      git tag `v<version>` only after asking. `--dry-run` stops before pushing.
+      The owner logs Docker in to `ghcr.io` with a token that may write packages; the script
+      never reads or stores one. No `latest` tag: deployments name a version.
 - **Private package.** The package stays private. The deployment repository logs in with a
   token that may only read packages. It can be made public when the repository is, which
   cannot be undone.
