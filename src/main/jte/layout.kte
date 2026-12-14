@@ -104,6 +104,8 @@
                     <i class="bi bi-calendar-event"></i><span>Schedules</span></a>
                 <a href="/admin/retention" class="nav-link ${if (active == "admin-retention") "active" else ""}">
                     <i class="bi bi-hourglass-split"></i><span>Retention</span></a>
+                <a href="/admin/plugins" class="nav-link ${if (active == "admin-plugins") "active" else ""}">
+                    <i class="bi bi-plug"></i><span>Plugins</span></a>
                 <a href="/actuator/health" class="nav-link" hx-boost="false" target="_blank" rel="noopener">
                     <i class="bi bi-heart-pulse"></i><span>Health</span><i class="bi bi-box-arrow-up-right ms-auto small"></i></a>
                 <a href="/actuator/info" class="nav-link" hx-boost="false" target="_blank" rel="noopener">

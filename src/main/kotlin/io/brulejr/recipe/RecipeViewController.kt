@@ -299,6 +299,7 @@ class RecipeViewController(
         model.addAttribute("action", "/recipes/${recipe.id}")
         model.addAttribute("targetsAction", "/recipes/${recipe.id}/targets")
         model.addAttribute("transformChoices", recipeService.transformChoices())
+        model.addAttribute("offPlugins", recipeService.offPlugins())
         model.addAttribute("targetSettings", recipeService.targetSettings(recipe))
         model.addAttribute("maxFileMb", recipeService.datafill().maxFileSize.toMegabytes())
         model.addAttribute("submitLabel", "Save")
@@ -324,6 +325,7 @@ class RecipeViewController(
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("recipe", recipe)
         model.addAttribute("choices", recipeService.transformChoices())
+        model.addAttribute("offPlugins", recipeService.offPlugins())
     }
 
     /** htmx follows `HX-Redirect`; a plain form post gets an ordinary redirect. */

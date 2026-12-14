@@ -98,6 +98,10 @@ class GenerationService(
         val targets = if (target == null) recipe.targets else recipe.targets.filter { it.value == target }
         if (targets.isEmpty()) throw GenerationRefusedException("The recipe has no target ${target ?: ""}.".replace(" .", "."))
         targets.forEach {
+            val off = recipeService.switchedOff(recipe, it)
+            if (off.isNotEmpty()) {
+                throw GenerationRefusedException("This recipe cannot run: ${off.joinToString(" and ")} ${if (off.size == 1) "is" else "are"} switched off by an admin.")
+            }
             try {
                 recipeService.resolve(it)
             } catch (e: IllegalStateException) {

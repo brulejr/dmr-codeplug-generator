@@ -34,6 +34,8 @@ data class RecipeTargetPreview(
     val value: String,
     val label: String,
     val loaded: Boolean,
+    /** Whether its plugin is on; an off target cannot be generated (ADR-0037). */
+    val on: Boolean = true,
     val contactCap: Int?,
     val contactsCappedByDevice: Boolean,
 )

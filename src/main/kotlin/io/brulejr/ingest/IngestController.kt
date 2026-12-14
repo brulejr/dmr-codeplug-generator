@@ -25,6 +25,7 @@ package io.brulejr.ingest
 import io.brulejr.account.Account
 import io.brulejr.account.AccountService
 import io.brulejr.account.LoginIdentity
+import io.brulejr.plugin.PluginOffException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.AccessDeniedException
@@ -104,6 +105,9 @@ class IngestController(
 
     @ExceptionHandler(AccessDeniedException::class)
     fun forbidden(e: AccessDeniedException): ResponseEntity<Any> = ResponseEntity.status(HttpStatus.FORBIDDEN).body(mapOf("error" to e.message))
+
+    @ExceptionHandler(PluginOffException::class)
+    fun pluginOff(e: PluginOffException): ResponseEntity<Any> = ResponseEntity.status(HttpStatus.CONFLICT).body(mapOf("error" to e.message))
 
     @ExceptionHandler(RunInProgressException::class)
     fun conflict(e: RunInProgressException): ResponseEntity<Any> = ResponseEntity.status(HttpStatus.CONFLICT).body(mapOf("error" to e.message))

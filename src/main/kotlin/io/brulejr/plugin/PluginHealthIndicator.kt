@@ -25,12 +25,14 @@ package io.brulejr.plugin
 import org.springframework.boot.health.contributor.Health
 import org.springframework.boot.health.contributor.HealthIndicator
 
-/** UP with plugin counts by kind; DOWN while a required plugin is missing. */
+/** UP with plugin counts by kind and the plugins switched off; DOWN while a required plugin is missing. */
 class PluginHealthIndicator(private val pluginService: PluginService) : HealthIndicator {
 
     override fun health(): Health {
         val missing = pluginService.missingRequired()
         val builder = if (missing.isEmpty()) Health.up() else Health.down().withDetail("missing", missing)
+        val off = pluginService.switches().filterNot { it.enabled }.map { it.descriptor.id }
+        if (off.isNotEmpty()) builder.withDetail("off", off)
         return builder.withDetail("counts", pluginService.countsByKind()).build()
     }
 }

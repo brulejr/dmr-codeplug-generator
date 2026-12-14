@@ -29,6 +29,8 @@ import io.brulejr.pluginapi.source.ContactSourcePlugin
 import io.brulejr.pluginapi.source.SourcePlugin
 import io.brulejr.pluginapi.target.TargetPlugin
 import io.brulejr.pluginapi.transform.TransformPlugin
+import java.time.Clock
+import java.time.Instant
 
 /**
  * The registry of loaded plugins, and the one place parameter values are checked. Fails at
@@ -38,6 +40,8 @@ import io.brulejr.pluginapi.transform.TransformPlugin
 class PluginService(
     plugins: List<Plugin>,
     private val datafill: PluginDatafill,
+    private val settings: PluginSettingRepository? = null,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
     private val plugins: List<Plugin> =
         plugins.sortedWith(compareBy({ it.descriptor.kind }, { it.descriptor.id }))
@@ -48,6 +52,43 @@ class PluginService(
         val duplicates = this.plugins.groupBy { it.descriptor.id }.filterValues { it.size > 1 }.keys
         check(duplicates.isEmpty()) { "more than one plugin has the id ${duplicates.sorted()}" }
         this.plugins.forEach { checkKind(it); checkDefaults(it.descriptor) }
+    }
+
+    /** The admins' switches by plugin id, read once and kept up to date by [switch]; null until first needed. */
+    @Volatile
+    private var switched: Map<String, PluginSetting>? = null
+
+    private fun switched(): Map<String, PluginSetting> =
+        switched ?: (settings?.settings().orEmpty().associateBy { it.pluginId }).also { switched = it }
+
+    /** Whether [id] is on: loaded plugins are on unless an admin switched them off (ADR-0037). */
+    fun isEnabled(id: String): Boolean = switched()[id]?.enabled ?: true
+
+    /** Fails with [PluginOffException] when [id] is switched off. */
+    fun requireEnabled(id: String) {
+        if (!isEnabled(id)) throw PluginOffException(id, descriptor(id)?.name ?: id)
+    }
+
+    /** Every loaded plugin with its switch, for the admin Plugins page. */
+    fun switches(): List<PluginSwitch> = plugins.map { plugin ->
+        val id = plugin.descriptor.id
+        PluginSwitch(plugin.descriptor, isEnabled(id), id in datafill.required, switched()[id])
+    }
+
+    /**
+     * Switches a loaded plugin on or off. Nothing that uses it is changed: an off plugin is only
+     * not offered and not run, so switching it on again restores everything.
+     *
+     * @throws NoSuchElementException if no plugin has that id
+     * @throws IllegalArgumentException when switching off a required plugin
+     */
+    @Synchronized
+    fun switch(id: String, enabled: Boolean, changedBy: Long?) {
+        val descriptor = descriptor(id) ?: throw NoSuchElementException("no plugin '$id'")
+        require(enabled || id !in datafill.required) { "${descriptor.name} is required and cannot be switched off" }
+        val store = checkNotNull(settings) { "plugin switches are not stored" }
+        store.save(id, enabled, changedBy, Instant.now(clock))
+        switched = store.settings().associateBy { it.pluginId }
     }
 
     /** Every loaded plugin's descriptor, ordered by kind and then id. */

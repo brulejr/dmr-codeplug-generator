@@ -27,6 +27,8 @@
     <span class="badge text-bg-success">succeeded</span>
 @elseif(status == RunStatus.FAILED)
     <span class="badge text-bg-danger">failed</span>
+@elseif(status == RunStatus.SKIPPED)
+    <span class="badge text-bg-warning">skipped</span>
 @else
     <span class="badge text-bg-secondary">${status.name.lowercase()}</span>
 @endif

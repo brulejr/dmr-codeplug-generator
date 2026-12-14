@@ -30,6 +30,7 @@ import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.web.PageContext
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import io.brulejr.plugin.PluginOffException
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.Authentication
 import org.springframework.security.web.csrf.CsrfToken
@@ -218,6 +219,9 @@ class IngestViewController(
     fun notFound(): Nothing = throw ResponseStatusException(HttpStatus.NOT_FOUND)
 
     /** Deleting a source while it runs: the toast says to wait. */
+    @ExceptionHandler(PluginOffException::class)
+    fun pluginOff(e: PluginOffException): Nothing = throw ResponseStatusException(HttpStatus.CONFLICT, e.message)
+
     @ExceptionHandler(RunInProgressException::class)
     fun conflict(e: RunInProgressException): Nothing = throw ResponseStatusException(HttpStatus.CONFLICT, e.message)
 
@@ -250,6 +254,7 @@ class IngestViewController(
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("source", source)
         model.addAttribute("pluginName", ingestService.pluginName(source))
+        model.addAttribute("pluginOn", ingestService.pluginOn(source))
         model.addAttribute("terms", ingestService.pluginTerms(source))
         model.addAttribute("settingSpecs", ingestService.settingSpecs(source.pluginId))
         model.addAttribute("settingValues", source.params)

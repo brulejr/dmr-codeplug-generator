@@ -35,6 +35,7 @@
 
 <%-- A recipe's name, targets and selection; posted to [action]. The target buttons post the form to [targetsAction], which gives it back with the list changed. --%>
 !{val targetLabels = targets.associate { it.value to it.label }}
+!{val offTargets = targets.filterNot { it.on }.map { it.value }.toSet()}
 <form id="recipe-form" method="post" action="${action}" hx-post="${action}" hx-target="#recipe-form" hx-swap="outerHTML">
     <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
     @if(saved)
@@ -54,7 +55,7 @@
                 @for(entry in form.targets.withIndex())
                     <li class="list-group-item d-flex align-items-center gap-2">
                         <input type="hidden" name="targets" value="${entry.value}">
-                        <span class="flex-grow-1">${targetLabels[entry.value] ?: "${entry.value} (not loaded)"}</span>
+                        <span class="flex-grow-1">${targetLabels[entry.value] ?: "${entry.value} (not loaded)"}@if(entry.value in offTargets)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">off</span>@endif</span>
                         <div class="btn-group btn-group-sm" role="group" aria-label="Order">
                             <button type="button" class="btn btn-outline-secondary" title="Move up" disabled="${entry.index == 0}"
                                     hx-post="${targetsAction}?op=up&index=${entry.index}" hx-target="#recipe-form" hx-swap="outerHTML">
@@ -70,7 +71,7 @@
                 @endfor
             </ol>
         @endif
-        !{val addable = targets.filter { !form.targets.contains(it.value) }}
+        !{val addable = targets.filter { it.on && !form.targets.contains(it.value) }}
         @if(addable.isNotEmpty())
             <div class="input-group">
                 <select name="addTarget" class="form-select" aria-label="Target to add">

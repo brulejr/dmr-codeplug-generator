@@ -24,8 +24,15 @@ package io.brulejr.admin
 
 import io.brulejr.account.AccountService
 import io.brulejr.account.LoginIdentity
+import io.brulejr.plugin.PluginSwitch
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 import org.springframework.security.core.Authentication
+import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
@@ -46,4 +53,17 @@ class AdminController(
 
     @GetMapping("/retention")
     fun retention(): AdminRetention = adminService.retention()
+
+    @GetMapping("/plugins")
+    fun plugins(): List<PluginSwitch> = adminService.plugins()
+
+    @PutMapping("/plugins/{id}")
+    fun switchPlugin(authentication: Authentication, @PathVariable id: String, @RequestBody request: PluginSwitchRequest): PluginSwitch =
+        adminService.switchPlugin(accountService.currentAccount(LoginIdentity.of(authentication)), id, request.enabled)
+
+    @ExceptionHandler(NoSuchElementException::class)
+    fun notFound(e: NoSuchElementException): ResponseEntity<Any> = ResponseEntity.status(HttpStatus.NOT_FOUND).body(mapOf("error" to e.message))
+
+    @ExceptionHandler(IllegalArgumentException::class)
+    fun badRequest(e: IllegalArgumentException): ResponseEntity<Any> = ResponseEntity.badRequest().body(mapOf("error" to e.message))
 }

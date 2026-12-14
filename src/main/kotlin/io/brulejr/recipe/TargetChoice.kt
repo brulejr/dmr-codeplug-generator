@@ -27,5 +27,6 @@ package io.brulejr.recipe
  *
  * @property label the plugin's and the profile's names, `qdmr: Baofeng DM-32UV`
  * @property device the profile's name alone, for tight places such as a table column
+ * @property on whether its plugin is on (ADR-0037); an off target is not offered for new use
  */
-data class TargetChoice(val value: String, val label: String, val device: String)
+data class TargetChoice(val value: String, val label: String, val device: String, val on: Boolean = true)
