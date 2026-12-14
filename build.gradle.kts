@@ -38,6 +38,7 @@ dependencies {
     implementation(project(":plugins:source-radioid-repeaters"))
     implementation(project(":plugins:source-nedecn"))
     implementation(project(":plugins:source-qdmr-import"))
+    implementation(project(":plugins:source-anytone-import"))
     implementation(project(":plugins:target-qdmr"))
     implementation(project(":plugins:target-dm32uv-cps"))
     implementation(project(":plugins:target-anytone-cps"))

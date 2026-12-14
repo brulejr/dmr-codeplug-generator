@@ -48,6 +48,28 @@ The project already writes qdmr YAML (`target-qdmr`) and the AnyTone CSV set
 - **Read back what we write.** Each import with a matching target is tested by importing
   that target's output for a made-up codeplug and comparing repeaters and talkgroups.
 
+## Amendment for step 8b (proposed)
+
+Building the imports settled details the decision above left open, or got wrong:
+
+- **RX group lists are not read**, by the qdmr import (8a) or the AnyTone one. A repeater's
+  talkgroup plan comes from its channels' contacts and timeslots (ADR-0021). An RX group
+  list holds the talkgroups a radio listens to on a channel, and codeplugs often share one
+  list across many repeaters, so reading it would give every such repeater talkgroups it
+  does not carry. qdmr's `groupLists` and AnyTone's `ReceiveGroupCallList.CSV` are ignored
+  like the other files.
+- **AnyTone mixed channels** (`A+D TX A`, `D+A TX D`) are read by the mode they transmit in,
+  with one warning that counts them.
+- **AnyTone text** is UTF-8 when it is valid UTF-8, and otherwise Windows-1252, which the
+  Windows CPS writes. Files are found by name anywhere in the ZIP, so a zipped folder and
+  zipped files both work. Only `Channel.CSV`, `Zone.CSV` and `TalkGroups.CSV` are unpacked,
+  at most `dmr.plugins.source-anytone-import.max-unpacked-bytes` (20 MB) in all, against ZIP
+  bombs. The app's 5 MB upload limit stays: a GD-168 export with a 16 MB
+  `DigitalContactList.CSV` zips to about 3.4 MB, and the form's help says that file can be
+  left out of the ZIP anyway.
+- **A contact not in `TalkGroups.CSV`** has no number, so its channels add nothing to a plan;
+  one warning names such contacts.
+
 ## Consequences
 
 - Fixes and improvements to channel grouping reach every codeplug import at once.
