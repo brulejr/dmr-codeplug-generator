@@ -186,7 +186,7 @@ class IngestService(
         if (priority !in PRIORITIES) errors["priority"] = "must be from ${PRIORITIES.first} to ${PRIORITIES.last}"
         val params = settings(form.params)
         if (pluginKnown) errors += parameterErrors(form.pluginId!!, params)
-        val schedule = if (!feed) null else form.schedule?.trim().let { if (it == null) datafill.defaultSchedule else it.ifEmpty { null } }
+        val schedule = if (!feed) null else form.schedule?.trim().let { if (it == null) defaultSchedule(form.pluginId) else it.ifEmpty { null } }
         schedule?.let(::scheduleProblem)?.let { errors["schedule"] = it }
         if (errors.isNotEmpty()) return SourceCreation(null, errors)
         val id = repository.insertSource(form.pluginId!!, name, ownerId, priority, params, schedule, Instant.now(clock))
@@ -211,6 +211,10 @@ class IngestService(
         plan(source(viewer, id))
         return emptyMap()
     }
+
+    /** The schedule a new feed of [pluginId] starts with: the plugin's own, or the application's default. */
+    fun defaultSchedule(pluginId: String?): String =
+        pluginService.sources().firstOrNull { it.descriptor.id == pluginId }?.defaultSchedule ?: datafill.defaultSchedule
 
     /** Why [cron] cannot be a schedule, or null. */
     fun scheduleProblem(cron: String): String? = FeedScheduler.problem(cron, datafill.scheduleZone, datafill.minScheduleInterval)

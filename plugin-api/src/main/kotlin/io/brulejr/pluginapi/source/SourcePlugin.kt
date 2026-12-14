@@ -28,5 +28,12 @@ import io.brulejr.pluginapi.Plugin
 interface SourcePlugin : Plugin {
     val storagePolicy: StoragePolicy
 
+    /**
+     * The cron schedule a new shared feed of this plugin starts with; null for the
+     * application's default. Admins change it on the source's page.
+     */
+    val defaultSchedule: String?
+        get() = null
+
     fun fetch(ctx: SourceContext): SourceBatch
 }

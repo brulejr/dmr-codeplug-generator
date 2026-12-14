@@ -36,6 +36,7 @@ dependencies {
     implementation(project(":plugins:source-brandmeister-talkgroups"))
     implementation(project(":plugins:source-radioid-contacts"))
     implementation(project(":plugins:source-radioid-repeaters"))
+    implementation(project(":plugins:source-nedecn"))
     implementation(project(":plugins:target-qdmr"))
     implementation(project(":plugins:target-dm32uv-cps"))
     implementation(project(":plugins:target-anytone-cps"))

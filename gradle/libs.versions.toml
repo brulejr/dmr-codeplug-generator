@@ -9,6 +9,7 @@ bootstrap-icons = "1.13.2"
 kotest = "6.2.7"
 mockk = "1.14.13"
 commons-csv = "1.14.1"
+jsoup = "1.24.1"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -39,6 +40,7 @@ testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgr
 testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 # Build logic (build-logic/): the Kotlin Gradle plugins, applied by id from the convention plugin.

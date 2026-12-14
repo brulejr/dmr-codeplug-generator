@@ -86,7 +86,7 @@ class IngestViewController(
         model.addAttribute("paramValues", emptyMap<String, String>())
         model.addAttribute("errors", emptyMap<String, String>())
         model.addAttribute("feed", ingestService.isFeed(pluginId))
-        model.addAttribute("schedule", ingestService.datafill().defaultSchedule)
+        model.addAttribute("schedule", ingestService.defaultSchedule(pluginId))
         model.addAttribute("scheduleZone", ingestService.datafill().scheduleZone.id)
         return "ingest/sourceParams"
     }
@@ -280,7 +280,7 @@ class IngestViewController(
         model.addAttribute("errors", errors)
         model.addAttribute("paramSpecs", ingestService.settingSpecs(chosen.pluginId))
         model.addAttribute("feed", ingestService.isFeed(chosen.pluginId))
-        model.addAttribute("schedule", chosen.schedule ?: ingestService.datafill().defaultSchedule)
+        model.addAttribute("schedule", chosen.schedule ?: ingestService.defaultSchedule(chosen.pluginId))
         model.addAttribute("scheduleZone", ingestService.datafill().scheduleZone.id)
     }
 

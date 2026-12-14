@@ -69,3 +69,20 @@ Checked on 2026-12-13:
 - **Asking NEDECN for a data file.** Better for both sides if they offer one; worth asking,
   but nothing to build against today.
 - **RepeaterBook first.** Its API needs approval that has not been applied for.
+
+## Amendment for step 7a (proposed, 2026-12-13)
+
+Building 7a against the live site showed two things the decision above did not foresee:
+
+- **Two page layouts.** Older repeater pages use labelled lines (`Callsign: …`,
+  `Time Slot #1 – Group Call 3172 = Northeast`, `*` for PTT). Newer ones use a two-column
+  settings table and, under a `Timeslot 1 Talkgroups` heading for each timeslot, a table of
+  Talkgroup ID, Link Status (`Full-Time` or `PTT`) and Description. The parser reads both;
+  `PTT` is `DYNAMIC` as `*` is.
+- **Matching a page to its row by callsign and output frequency**, not callsign and city:
+  one trustee holds several repeaters, and the page's place line is not always the index's
+  Location. A page without a frequency still matches when its callsign is the only one of
+  its kind.
+
+Also: a new feed of this plugin starts on a weekly schedule (Sunday 04:30) through a new
+`SourcePlugin.defaultSchedule`, which other plugins leave null for the application's default.

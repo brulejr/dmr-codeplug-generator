@@ -1,0 +1,29 @@
+info:
+  name: Create NEDECN Source
+  type: http
+  seq: 16
+
+http:
+  method: POST
+  url: "{{dmr_codeplug_generator_url}}/api/sources"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "NEDECN repeaters",
+        "pluginId": "source-nedecn",
+        "params": {
+          "regions": "VT, NH",
+          "pause": 2
+        }
+      }
+  auth:
+    type: basic
+    username: "{{admin_username}}"
+    password: "{{admin_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
