@@ -1,6 +1,6 @@
 # ADR-0039: How shared recipes are seen and copied
 
-- Status: proposed
+- Status: accepted (2026-12-13)
 - Date: 2026-12-13
 
 ## Context
@@ -37,7 +37,7 @@ what a user sees of the pool when imports are shared.
   It counts against the viewer's recipe limit. The copy opens with a note listing what was
   left out; the API returns the same list. Nothing links the two recipes afterwards.
 - **API.** `GET /api/recipes/shared`; `GET /api/recipes/{id}/shares`, `PUT` and `DELETE
-  /api/recipes/{id}/shares/{username}` for the owner; `POST /api/recipes/{id}/copy`.
+/api/recipes/{id}/shares/{username}` for the owner; `POST /api/recipes/{id}/copy`.
 
 ## Consequences
 
