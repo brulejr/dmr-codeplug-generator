@@ -26,7 +26,7 @@
 @param editor: CodeplugEditorView?
 @param error: String?
 @param zone: String
-@param budget: Int
+@param pageRows: Int
 
 <%-- The codeplug editor (ADR-0045): the recipe's codeplug after the transforms, its common edits laid over it. --%>
 @template.layout(title = "Edit codeplug", active = "recipes", page = page, content = @`
@@ -72,6 +72,24 @@
                 </div>
             </details>
         @endif
-        @template.generation.codeplugEditorLayout(editor = editor, zone = zone, budget = budget)
+        <details class="card card-section mb-4" data-section="zones">
+            <summary class="card-header"><i class="bi bi-collection"></i>Zones
+                @template.generation.codeplugEditorZonesStatus(editor = editor)
+            </summary>
+            <div class="card-body">
+                <%-- Loaded the first time the section opens: a large layout is a megabyte of inputs. --%>
+                <div id="editor-zones" hx-get="/recipes/${recipeId}/codeplug/edit/zones" hx-trigger="intersect once" hx-swap="outerHTML">
+                    <span class="small text-body-secondary">Loading the zones...</span>
+                </div>
+            </div>
+        </details>
+        <details class="card card-section" data-section="channels" open>
+            <summary class="card-header"><i class="bi bi-pencil-square"></i>Channels
+                @template.generation.codeplugEditorChannelsStatus(editor = editor)
+            </summary>
+            <div class="card-body">
+                @template.generation.codeplugEditorGrid(editor = editor, zone = zone, pageRows = pageRows)
+            </div>
+        </details>
     @endif
 `)

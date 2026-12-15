@@ -42,8 +42,13 @@ data class ZoneLayout(
     /** Every channel id, zone by zone and then those in no zone, each once. */
     fun order(): List<String> = (zones.flatMap { it.channelIds } + unzoned).distinct()
 
+    /** Each channel's first zone, worked out once: the editor asks for every channel. */
+    private val firstZone: Map<String, String> by lazy {
+        buildMap { zones.forEach { zone -> zone.channelIds.forEach { putIfAbsent(it, zone.id) } } }
+    }
+
     /** The id of the first zone holding [channelId]; null for none. */
-    fun zoneOf(channelId: String): String? = zones.firstOrNull { channelId in it.channelIds }?.id
+    fun zoneOf(channelId: String): String? = firstZone[channelId]
 
     // The editor's changes to a layout (ADR-0045). Each refuses an unknown zone or channel with a
     // [CodeplugEditException]; names are checked when the layout is saved ([checkLayout]).

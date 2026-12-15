@@ -22,16 +22,18 @@
 @import io.brulejr.generation.CodeplugEditorView
 @param editor: CodeplugEditorView
 @param zone: String
-@param budget: Int
+@param pageRows: Int
+@param oob: Boolean = false
 
-<%-- The codeplug editor's grid (ADR-0045): the channels the zone filter picks, in the layout's order. --%>
+<%-- The codeplug editor's grid (ADR-0045): the channels the zone filter picks, in the layout's order, a page at a time.
+     The filter swaps this alone; a zone change sends it out of band. --%>
 !{val rows = editor.rows(zone)}
-<div id="editor-grid">
+<div id="editor-grid" hx-swap-oob="${if (oob) "outerHTML:#editor-grid" else null}">
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
         <label for="editor-zone" class="small text-body-secondary">Show</label>
         <select id="editor-zone" name="zone" class="form-select form-select-sm w-auto"
                 hx-get="/recipes/${editor.recipe.id}/codeplug/edit/grid" hx-include="this" hx-trigger="change"
-                hx-target="#editor-layout" hx-swap="outerHTML">
+                hx-target="#editor-grid" hx-swap="outerHTML">
             <option value="" selected="${zone == ""}">Every zone</option>
             @for(z in editor.zones)
                 <option value="${z.first}" selected="${zone == z.first}">${z.second}</option>
@@ -43,9 +45,15 @@
         </select>
         <span class="small text-body-secondary">${rows.size} ${if (rows.size == 1) "channel" else "channels"}</span>
     </div>
+    <%-- Suggestions shared by every row, rather than a menu repeated in each. --%>
     <datalist id="scan-list-names">
         @for(name in editor.scanLists)
             <option value="${name}"></option>
+        @endfor
+    </datalist>
+    <datalist id="zone-names">
+        @for(z in editor.zones)
+            <option value="${z.second}"></option>
         @endfor
     </datalist>
     @if(rows.isEmpty())
@@ -55,14 +63,9 @@
             <table class="table table-sm table-striped align-middle small mb-0">
                 <thead><tr><th>Name</th><th>Power</th><th>Bandwidth</th><th>Scan list</th><th>RX / TX MHz</th><th>Mode</th><th>Talkgroup, RX list</th><th>Zone</th><th></th></tr></thead>
                 <tbody>
-                @for(row in rows.take(budget))
-                    @template.generation.codeplugEditorRow(editor = editor, row = row, zone = zone)
-                @endfor
+                @template.generation.codeplugEditorRows(editor = editor, zone = zone, offset = 0, pageRows = pageRows)
                 </tbody>
             </table>
         </div>
-        @if(rows.size > budget)
-            <p class="small text-body-secondary mt-2 mb-0">Only the first ${budget} channels are listed: choose a zone above to see the rest.</p>
-        @endif
     @endif
 </div>

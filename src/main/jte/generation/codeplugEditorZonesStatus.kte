@@ -1,0 +1,39 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.generation.CodeplugEditorView
+@param editor: CodeplugEditorView
+@param oob: Boolean = false
+
+<%-- The Zones section's header status (ADR-0045): its count, "edited" and its undo; sent out of band with each zone change. --%>
+<span id="zones-status" class="section-actions" hx-swap-oob="${if (oob) "outerHTML:#zones-status" else null}">
+    <span class="badge text-bg-secondary">${editor.layout.zones.size}</span>
+    @if(editor.laidOut)
+        <span class="badge text-bg-warning">edited</span>
+        @if(editor.owned)
+            <button type="button" class="btn btn-sm btn-outline-secondary fw-normal" hx-post="/recipes/${editor.recipe.id}/codeplug/edit/zones/undo"
+                    hx-include="#editor-zone" hx-target="#editor-zones" hx-swap="outerHTML"
+                    hx-confirm="Drop your zone changes and use the transforms' zones again?" data-confirm-label="Use the transforms' zones">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Undo zone edits
+            </button>
+        @endif
+    @endif
+</span>

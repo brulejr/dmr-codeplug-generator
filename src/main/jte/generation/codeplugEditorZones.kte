@@ -1,0 +1,104 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.generation.CodeplugEditorView
+@param editor: CodeplugEditorView
+@param errors: Map<String, String> = mapOf()
+
+<%-- The Zones section's body (ADR-0045), loaded when the section first opens and sent back by every zone change.
+     Changes carry the grid's filter by including #editor-zone. --%>
+!{val base = "/recipes/${editor.recipe.id}/codeplug/edit"}
+!{val unzoned = editor.rows.count { it.zoneId == null }}
+<div id="editor-zones">
+    @if(errors.isNotEmpty())
+        <div class="alert alert-danger py-2" role="alert">
+            @for(e in errors.entries)<div><i class="bi bi-x-octagon me-1"></i>${e.key.substringAfterLast('.')} ${e.value}</div>@endfor
+        </div>
+    @endif
+    <p class="small text-body-secondary">Zones in the order the radios list them. Changing one takes over the whole
+        layout from the transforms; channels new to the pool then join their zone, or a zone called New.</p>
+    <table class="table table-sm align-middle small mb-2">
+        <tbody>
+        @for(entry in editor.layout.zones.withIndex())
+            !{val z = entry.value}
+            !{val renamed = editor.zoneRenamed(z.id)}
+            !{val moved = editor.zoneChannelsEdited(z.id)}
+            !{val count = "${z.channelIds.size} ${if (z.channelIds.size == 1) "channel" else "channels"}"}
+            <tr>
+                <td style="min-width: 14rem" class="${if (renamed) "table-warning" else ""}">
+                    @if(editor.owned)
+                        <div class="input-group input-group-sm flex-nowrap">
+                            <input name="name" value="${z.name}" maxlength="32" aria-label="name of zone ${z.name}"
+                                   class="form-control" hx-post="${base}/zones/${z.id}/name" hx-include="this, #editor-zone"
+                                   hx-trigger="change" hx-target="#editor-zones" hx-swap="outerHTML">
+                            @if(renamed)
+                                <button type="button" class="btn btn-outline-secondary" title="Undo: back to the transforms' name"
+                                        aria-label="Undo name of zone ${z.name}" hx-post="${base}/zones/${z.id}/undo?field=name" hx-include="#editor-zone"
+                                        hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-counterclockwise"></i></button>
+                            @endif
+                        </div>
+                    @else
+                        ${z.name}
+                        @if(renamed)<span class="badge text-bg-warning ms-1">edited</span>@endif
+                    @endif
+                </td>
+                <td class="text-body-secondary text-nowrap ${if (moved) "table-warning" else ""}">
+                    ${count}
+                    @if(editor.zoneAdded(z.id))<span class="badge text-bg-warning ms-1">added</span>@endif
+                    @if(moved)
+                        @if(editor.owned)
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-1" title="Undo: back to the transforms' channels"
+                                    aria-label="Undo channels of zone ${z.name}" hx-post="${base}/zones/${z.id}/undo?field=channels" hx-include="#editor-zone"
+                                    hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-counterclockwise"></i></button>
+                        @else
+                            <span class="badge text-bg-warning ms-1">edited</span>
+                        @endif
+                    @endif
+                </td>
+                <td class="text-end text-nowrap">
+                    @if(editor.owned)
+                        <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move zone ${z.name} up"
+                                disabled="${entry.index == 0}" hx-post="${base}/zones/${z.id}/move?delta=-1" hx-include="#editor-zone"
+                                hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-up"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move zone ${z.name} down"
+                                disabled="${entry.index == editor.layout.zones.size - 1}" hx-post="${base}/zones/${z.id}/move?delta=1" hx-include="#editor-zone"
+                                hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-down"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" aria-label="Remove zone ${z.name}"
+                                hx-post="${base}/zones/${z.id}/remove" hx-include="#editor-zone" hx-target="#editor-zones" hx-swap="outerHTML"
+                                hx-confirm="Remove zone ${z.name}? Its channels in no other zone go to no zone." data-confirm-label="Remove">
+                            <i class="bi bi-trash"></i></button>
+                    @endif
+                </td>
+            </tr>
+        @endfor
+        @if(unzoned > 0)
+            <tr><td class="text-body-secondary">In no zone</td><td class="text-body-secondary">${unzoned} ${if (unzoned == 1) "channel" else "channels"}</td><td></td></tr>
+        @endif
+        </tbody>
+    </table>
+    @if(editor.owned)
+        <form class="d-flex gap-2" hx-post="${base}/zones" hx-include="#editor-zone" hx-target="#editor-zones" hx-swap="outerHTML">
+            <input name="name" maxlength="32" required placeholder="New zone name" aria-label="New zone name"
+                   class="form-control form-control-sm w-auto">
+            <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1"></i>Add zone</button>
+        </form>
+    @endif
+</div>

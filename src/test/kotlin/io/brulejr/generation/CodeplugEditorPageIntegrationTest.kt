@@ -49,8 +49,9 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
 
-/** Steps 10b and 10c: the codeplug editor page for the common layer, its channels and zones (ADR-0045). */
-@SpringBootTest
+/** Steps 10b, 10c and 10c2: the codeplug editor page for the common layer, its channels and zones (ADR-0045). */
+// A small page of rows, so the grid's paging shows with a few channels.
+@SpringBootTest(properties = ["dmr.generation.editor-page-rows=10"])
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration::class)
 class CodeplugEditorPageIntegrationTest(
@@ -128,15 +129,15 @@ class CodeplugEditorPageIntegrationTest(
 
     @Test
     fun `zone changes take over the transforms' zones, and a channel new to the pool joins its zone`() {
-        val zoneIds = Regex("/codeplug/edit/zones/([^/\"]+)/name").findAll(page(alice)).map { it.groupValues[1] }.toList()
+        val zoneIds = zoneNames().keys.toList()
         val home = zoneIds.first { grid(it).contains("id=\"row-$ridge\"") }
 
         post("/recipes/$recipe/codeplug/edit/zones/$home/name?zone=&name=Hills").contentAsString shouldContain "value=\"Hills\""
         edits()["zones"].toList().map { it["id"].asString() } shouldContainExactly zoneIds
         post("/recipes/$recipe/codeplug/edit/zones?zone=&name=Spare")
-        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=&from=$home&to=zone-spare")
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=&from=$home", "to" to "spare")
         zone("zone-spare") shouldContainExactly listOf(ridge)
-        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=$home&from=zone-spare&to=$home")
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=$home&from=zone-spare", "to" to "Hills")
             .contentAsString shouldContain "/codeplug/edit/channels/$ridge/move?delta=-1"
         // A refused name comes back on the zones panel, and nothing is saved.
         post("/recipes/$recipe/codeplug/edit/zones/zone-spare/name?zone=&name=hills").contentAsString shouldContain "must differ from zone to zone"
@@ -164,6 +165,10 @@ class CodeplugEditorPageIntegrationTest(
         val page = page(alice)
         page shouldContain "data-section=\"zones\""
         page shouldContain "data-section=\"channels\" open"
+        // The Zones body loads when its section opens.
+        page shouldContain "hx-get=\"/recipes/$recipe/codeplug/edit/zones\" hx-trigger=\"intersect once\""
+        page shouldNotContain "aria-label=\"name of zone"
+        get("/recipes/$recipe/codeplug/edit/zones") shouldContain "aria-label=\"name of zone"
         page shouldNotContain "Undo channel edits"
 
         // A saved cell brings the Channels section's "edited" and its undo, out of band.
@@ -172,19 +177,19 @@ class CodeplugEditorPageIntegrationTest(
             it shouldContain "Undo channel edits"
         }
 
-        val zoneIds = Regex("/codeplug/edit/zones/([^/\"]+)/name").findAll(page).map { it.groupValues[1] }.toList()
-        val home = zoneIds.first { grid(it).contains("id=\"row-$ridge\"") }
-        val other = zoneIds.first { it != home }
+        val names = zoneNames()
+        val home = names.keys.first { grid(it).contains("id=\"row-$ridge\"") }
+        val other = names.getValue(names.keys.first { it != home })
         val renamed = post("/recipes/$recipe/codeplug/edit/zones/$home/name?zone=&name=Hills").contentAsString
         renamed shouldContain "aria-label=\"Undo name of zone Hills\""
         renamed shouldNotContain "Undo channels of zone"
-        val moved = post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=&from=$home&to=$other").contentAsString
+        val moved = post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=&from=$home", "to" to other).contentAsString
         moved shouldContain "Undo channels of zone Hills"
         moved shouldContain "aria-label=\"Undo zone of Ridge Top\""
 
         post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone/undo?zone=").contentAsString shouldNotContain "Undo zone of Ridge Top"
         zone(home) shouldContain ridge
-        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=&from=$home&to=$other")
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=&from=$home", "to" to other)
         post("/recipes/$recipe/codeplug/edit/zones/$home/undo?zone=&field=channels").contentAsString shouldNotContain "Undo channels of zone"
         post("/recipes/$recipe/codeplug/edit/zones/$home/undo?zone=&field=name").contentAsString shouldNotContain "value=\"Hills\""
         zoneName(home) shouldNotBe "Hills"
@@ -193,6 +198,32 @@ class CodeplugEditorPageIntegrationTest(
         post("/recipes/$recipe/codeplug/edit/channels/undo").getHeader("HX-Redirect") shouldBe "/recipes/$recipe/codeplug/edit"
         edits()["channels"].isEmpty shouldBe true
         edits()["zones"].isNull shouldBe false
+    }
+
+    @Test
+    fun `the grid sends a page of rows and fetches the next as it scrolls, and the zone menu is one shared list`() {
+        val header = "kind,name,callsign,rx_mhz,tx_mhz,mode,color_code,ctcss_tx,ctcss_rx,city,region,country,network,talkgroups\n"
+        val many = source(header + (1..12).joinToString("") { "repeater,Peak $it,N${it % 10}CALL,146.${600 + it * 15},146.${it * 15},FM,,100.0,100.0,Testville,NH,US,,\n" })
+        val big = recipe(many)
+
+        val page = mockMvc.get("/recipes/$big/codeplug/edit") { with(alice) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
+        Regex("<tr id=\"row-").findAll(page).count() shouldBe 10
+        page shouldContain "hx-get=\"/recipes/$big/codeplug/edit/rows?zone=&offset=10\""
+        page shouldContain "hx-trigger=\"revealed\""
+        page shouldContain "<datalist id=\"zone-names\">"
+        page shouldNotContain "<select name=\"to\""
+
+        val rest = get("/recipes/$big/codeplug/edit/rows?zone=&offset=10")
+        Regex("<tr id=\"row-").findAll(rest).count() shouldBe 2
+        rest shouldNotContain "editor-more"
+    }
+
+    @Test
+    fun `a zone typed in a row's zone field must be one of the zones`() {
+        val home = zoneNames().keys.first { grid(it).contains("id=\"row-$ridge\"") }
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=&from=$home", "to" to "Nowhere").contentAsString shouldContain
+            "\"Nowhere\" is not one of the zones: add it first"
+        (edits().get("zones")?.isNull ?: true) shouldBe true
     }
 
     @Test
@@ -251,8 +282,18 @@ class CodeplugEditorPageIntegrationTest(
             fields.forEach { (key, value) -> param(key, value) }
         }.andExpect { status { isOk() } }.andReturn().response
 
-    private fun post(path: String): MockHttpServletResponse =
-        mockMvc.post(path) { with(alice); with(csrf()); header("HX-Request", "true") }.andExpect { status { isOk() } }.andReturn().response
+    private fun post(path: String, vararg params: Pair<String, String>): MockHttpServletResponse =
+        mockMvc.post(path) {
+            with(alice); with(csrf()); header("HX-Request", "true")
+            params.forEach { (key, value) -> param(key, value) }
+        }.andExpect { status { isOk() } }.andReturn().response
+
+    private fun get(path: String): String =
+        mockMvc.get(path) { with(alice) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
+
+    /** The transforms' zones of the recipe's codeplug: name by id. */
+    private fun zoneNames(): Map<String, String> =
+        json.readTree(get("/api/recipes/$recipe/codeplug"))["zones"].toList().associate { it["id"].asString() to it["name"].asString() }
 
     private fun grid(zone: String): String =
         mockMvc.get("/recipes/$recipe/codeplug/edit/grid") { with(alice); param("zone", zone) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
@@ -269,15 +310,15 @@ class CodeplugEditorPageIntegrationTest(
             mockMvc.post("/profile") { with(login); with(csrf()); param("callsign", "N0CALL"); param("dmrId", "1234567") }
         }
 
-    private fun source(): Long {
+    private fun source(rows: String = csv): Long {
         val id = json.readTree(
             mockMvc.post("/api/sources") {
                 with(alice); with(csrf())
                 contentType = MediaType.APPLICATION_JSON
-                content = """{"name": "Made up $tag", "pluginId": "source-csv-import"}"""
+                content = """{"name": "Made up $tag ${rows.length}", "pluginId": "source-csv-import"}"""
             }.andExpect { status { isCreated() } }.andReturn().response.contentAsString,
         )["id"].asLong()
-        upload(csv, id)
+        upload(rows, id)
         return id
     }
 
@@ -288,11 +329,11 @@ class CodeplugEditorPageIntegrationTest(
         }.andExpect { status { isCreated() } }
     }
 
-    private fun recipe(): Long = json.readTree(
+    private fun recipe(sourceId: Long = source): Long = json.readTree(
         mockMvc.post("/api/recipes") {
             with(alice); with(csrf())
             contentType = MediaType.APPLICATION_JSON
-            content = """{"name": "Editor $tag", "targets": ["target-dm32uv-cps/dm32uv"], "sourceIds": [$source]}"""
+            content = """{"name": "Editor $tag $sourceId", "targets": ["target-dm32uv-cps/dm32uv"], "sourceIds": [$sourceId]}"""
         }.andExpect { status { isCreated() } }.andReturn().response.contentAsString,
     )["id"].asLong()
 }

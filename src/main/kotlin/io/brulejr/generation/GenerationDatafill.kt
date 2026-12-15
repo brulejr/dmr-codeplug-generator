@@ -37,6 +37,8 @@ import java.time.Duration
  * @property history how many recent runs the generations page shows
  * @property previewChannelRows how many channels the recipe page's codeplug preview lists before
  *   it shows the remaining zones by their counts only (ADR-0032)
+ * @property editorPageRows how many channels the codeplug editor sends at a time; the next ones
+ *   load as its grid scrolls (ADR-0045)
  */
 @Validated
 @ConfigurationProperties(prefix = "dmr.generation")
@@ -51,4 +53,6 @@ data class GenerationDatafill(
     val history: Int = 50,
     @field:Min(1) @field:Max(20_000)
     val previewChannelRows: Int = 2_000,
+    @field:Min(10) @field:Max(2_000)
+    val editorPageRows: Int = 100,
 )

@@ -187,7 +187,11 @@ class CatalogService(
         val dmrWanted = query.modes.isEmpty() || "DMR" in query.modes
         val fmWanted = query.modes.isEmpty() || "FM" in query.modes
         val networks = query.networks.map { it.lowercase() }.toSet()
-        val repeaters = repository.repeaterCandidates(viewerId, query).mapNotNull { row ->
+        val rows = repository.repeaterCandidates(viewerId, query)
+        // Every plan in two reads, not one per repeater.
+        val sourcePlans = repository.plans(rows.filterNot { it.planEdited }.map { it.id }, viewerId)
+        val editedPlans = edits.plans(viewerId, rows.filter { it.planEdited }.map { it.id })
+        val repeaters = rows.mapNotNull { row ->
             var mode = RepeaterMode.valueOf(row.mode)
             // The mode filter narrows a mixed repeater to the mode wanted; the network filter applies to DMR.
             mode = when {
@@ -209,7 +213,11 @@ class CatalogService(
                 report += selectEntry("MISSING_COLOR_CODE", subject, "no color code: only the FM channel is made")
                 mode = RepeaterMode.FM
             }
-            val plan = if (mode == RepeaterMode.FM) emptyList() else planInUse(viewerId, row)
+            val plan = when {
+                mode == RepeaterMode.FM -> emptyList()
+                row.planEdited -> editedPlans[row.id].orEmpty()
+                else -> sourcePlan(sourcePlans[row.id].orEmpty())
+            }
             CandidateRepeater(
                 poolId = row.id,
                 callsign = row.callsign,
@@ -254,9 +262,6 @@ class CatalogService(
         }
         return CandidateSelection(CandidateSet(repeaters, simplex, talkgroups.values.toList()), report)
     }
-
-    private fun planInUse(viewerId: Long, row: RepeaterCandidateRow): List<PlanEntry> =
-        if (row.planEdited) edits.plan(viewerId, row.id) else sourcePlan(repository.plans(row.id, viewerId))
 
     private fun selectEntry(code: String, subject: String, detail: String) =
         ReportEntry(Severity.WARN, ReportStage.SELECT, code, subject, detail)
