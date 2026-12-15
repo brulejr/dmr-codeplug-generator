@@ -1,9 +1,10 @@
 # ADR-0045: A codeplug editor with common and per-radio layers
 
-- Status: proposed
+- Status: accepted (2026-12-15)
 - Date: 2026-12-15
 
 ## Context
+
 The Codeplug card shows a recipe's codeplug raw, common, or as each of its radios gets it
 (ADR-0044). What the transforms cannot express can't be changed: renaming one channel,
 dropping another, moving a channel to a different zone, or adding a channel the pool
@@ -25,6 +26,7 @@ edits can't be written into it. They have to be kept apart and replayed, as pool
 list ids come from their names.
 
 ## Decision
+
 1. **Layers in the pipeline.**
 
     ```
@@ -95,10 +97,11 @@ list ids come from their names.
     - a zone filter (every zone, one zone, no zone, hidden);
     - a grid of the layer's result in the card's columns.
 
-   Each editable cell saves on change by htmx, and an edited cell is marked with per-field
-   undo. Rows can be hidden, shown, moved to another zone, and moved up or down. A zone
-   panel adds, renames, removes and reorders zones. An "Add channel" row adds a channel.
-   "Reset layer" removes all of a layer's edits after a confirmation.
+    Each editable cell saves on change by htmx, and an edited cell is marked with per-field
+    undo. Rows can be hidden, shown, moved to another zone, and moved up or down. A zone
+    panel adds, renames, removes and reorders zones. An "Add channel" row adds a channel.
+    "Reset layer" removes all of a layer's edits after a confirmation.
+
 8. **Sharing.** Edits are part of the recipe (ADR-0039):
     - a viewer of a shared recipe sees them applied, and sees the editor read-only;
     - Copy takes every layer, for the targets it copies;
@@ -115,6 +118,7 @@ list ids come from their names.
     A viewer gets 404 on every change. The Bruno collection gets each request.
 
 ## Consequences
+
 - The owner can fix what no transform expresses, for all radios or for one, and the fixes
   survive pool refreshes.
 - Every preview and generation replays the edits, which costs little next to building.
@@ -126,6 +130,7 @@ list ids come from their names.
   made each change.
 
 ## Alternatives considered
+
 - **Edits as an ordered log of operations:** undo is easy, but replaying a log over a
   changed pool goes wrong when an operation's target is gone. A declarative overlay can
   be checked field by field.
