@@ -24,7 +24,10 @@ package io.brulejr.generation
 
 import io.brulejr.TestcontainersConfiguration
 import io.brulejr.security.TestLogins
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
@@ -46,7 +49,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
 
-/** Step 10b: the codeplug editor page for the common layer (ADR-0045). */
+/** Steps 10b and 10c: the codeplug editor page for the common layer, its channels and zones (ADR-0045). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration::class)
@@ -73,7 +76,7 @@ class CodeplugEditorPageIntegrationTest(
         page shouldContain "id=\"row-$ridge\""
         page shouldContain "id=\"row-${ids.getValue("TG 9990")}\""
         page shouldContain "name=\"f.name\""
-        page shouldContain "hx-post=\"/recipes/$recipe/codeplug/edit/channels/$ridge\""
+        page shouldContain "hx-post=\"/recipes/$recipe/codeplug/edit/channels/$ridge?zone="
         page shouldContain "/pool/repeaters/"
         mockMvc.get("/recipes/$recipe/codeplug") { with(alice); header("HX-Request", "true") }
             .andReturn().response.contentAsString shouldContain "href=\"/recipes/$recipe/codeplug/edit\""
@@ -124,6 +127,75 @@ class CodeplugEditorPageIntegrationTest(
     }
 
     @Test
+    fun `zone changes take over the transforms' zones, and a channel new to the pool joins its zone`() {
+        val zoneIds = Regex("/codeplug/edit/zones/([^/\"]+)/name").findAll(page(alice)).map { it.groupValues[1] }.toList()
+        val home = zoneIds.first { grid(it).contains("id=\"row-$ridge\"") }
+
+        post("/recipes/$recipe/codeplug/edit/zones/$home/name?zone=&name=Hills").contentAsString shouldContain "value=\"Hills\""
+        edits()["zones"].toList().map { it["id"].asString() } shouldContainExactly zoneIds
+        post("/recipes/$recipe/codeplug/edit/zones?zone=&name=Spare")
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=&from=$home&to=zone-spare")
+        zone("zone-spare") shouldContainExactly listOf(ridge)
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=$home&from=zone-spare&to=$home")
+            .contentAsString shouldContain "/codeplug/edit/channels/$ridge/move?delta=-1"
+        // A refused name comes back on the zones panel, and nothing is saved.
+        post("/recipes/$recipe/codeplug/edit/zones/zone-spare/name?zone=&name=hills").contentAsString shouldContain "must differ from zone to zone"
+        zoneName("zone-spare") shouldBe "Spare"
+
+        // A repeater new at Ridge's site joins the renamed zone, with a warning.
+        upload(csv + "repeater,Notch,N3CALL,146.8200,146.2200,FM,,100.0,100.0,Testville,NH,US,,\n")
+        val preview = json.readTree(mockMvc.get("/api/recipes/$recipe/codeplug") { with(alice) }.andReturn().response.contentAsString)
+        val names = preview["channels"].toList().associate { it["id"].asString() to it["name"].asString() }
+        val hills = preview["zones"].toList().single { it["name"].asString() == "Hills" }
+        hills["channelIds"].toList().map { names[it.asString()] } shouldContainExactly listOf("Ridge", "Notch")
+        preview["entries"].toList().filter { it["code"].asString() == "EDIT_NEW_CHANNEL" }.map { it["severity"].asString() } shouldContainExactly listOf("WARN")
+
+        val notch = preview["channels"].toList().single { it["name"].asString() == "Notch" }["id"].asString()
+        post("/recipes/$recipe/codeplug/edit/channels/$notch/move?zone=$home&delta=-1")
+        zone(home) shouldContainExactly listOf(notch, ridge)
+        post("/recipes/$recipe/codeplug/edit/zones/zone-spare/remove?zone=zone-spare").contentAsString shouldNotContain "zone-spare/name"
+
+        post("/recipes/$recipe/codeplug/edit/zones/undo?zone=").contentAsString shouldNotContain "value=\"Hills\""
+        (edits().get("zones")?.isNull ?: true) shouldBe true
+    }
+
+    @Test
+    fun `sections fold, edits are marked in each, and each section and part has its undo`() {
+        val page = page(alice)
+        page shouldContain "data-section=\"zones\""
+        page shouldContain "data-section=\"channels\" open"
+        page shouldNotContain "Undo channel edits"
+
+        // A saved cell brings the Channels section's "edited" and its undo, out of band.
+        cell(ridge, "f.name" to "Ridge Top").contentAsString.let {
+            it shouldContain "hx-swap-oob=\"outerHTML:#channels-status\""
+            it shouldContain "Undo channel edits"
+        }
+
+        val zoneIds = Regex("/codeplug/edit/zones/([^/\"]+)/name").findAll(page).map { it.groupValues[1] }.toList()
+        val home = zoneIds.first { grid(it).contains("id=\"row-$ridge\"") }
+        val other = zoneIds.first { it != home }
+        val renamed = post("/recipes/$recipe/codeplug/edit/zones/$home/name?zone=&name=Hills").contentAsString
+        renamed shouldContain "aria-label=\"Undo name of zone Hills\""
+        renamed shouldNotContain "Undo channels of zone"
+        val moved = post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=&from=$home&to=$other").contentAsString
+        moved shouldContain "Undo channels of zone Hills"
+        moved shouldContain "aria-label=\"Undo zone of Ridge Top\""
+
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone/undo?zone=").contentAsString shouldNotContain "Undo zone of Ridge Top"
+        zone(home) shouldContain ridge
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=&from=$home&to=$other")
+        post("/recipes/$recipe/codeplug/edit/zones/$home/undo?zone=&field=channels").contentAsString shouldNotContain "Undo channels of zone"
+        post("/recipes/$recipe/codeplug/edit/zones/$home/undo?zone=&field=name").contentAsString shouldNotContain "value=\"Hills\""
+        zoneName(home) shouldNotBe "Hills"
+
+        // Undoing the channel edits keeps the zones.
+        post("/recipes/$recipe/codeplug/edit/channels/undo").getHeader("HX-Redirect") shouldBe "/recipes/$recipe/codeplug/edit"
+        edits()["channels"].isEmpty shouldBe true
+        edits()["zones"].isNull shouldBe false
+    }
+
+    @Test
     fun `unused edits are listed and deleted, and reset removes every edit`() {
         cell(ridge, "f.name" to "Ridge Top")
         mockMvc.put("/api/recipes/$recipe/codeplug/edits/hidden/ch-0-fm") {
@@ -156,6 +228,11 @@ class CodeplugEditorPageIntegrationTest(
             "/recipes/$recipe/codeplug/edit/channels/$ridge/hidden?hidden=true",
             "/recipes/$recipe/codeplug/edit/channels/$ridge/forget",
             "/recipes/$recipe/codeplug/edit/reset",
+            "/recipes/$recipe/codeplug/edit/zones?name=Bob",
+            "/recipes/$recipe/codeplug/edit/zones/undo",
+            "/recipes/$recipe/codeplug/edit/channels/$ridge/zone?to=",
+            "/recipes/$recipe/codeplug/edit/channels/$ridge/zone/undo",
+            "/recipes/$recipe/codeplug/edit/channels/undo",
         ).forEach { path ->
             mockMvc.post(path) { with(bob); with(csrf()); header("HX-Request", "true") }.andExpect { status { isNotFound() } }
         }
@@ -177,6 +254,13 @@ class CodeplugEditorPageIntegrationTest(
     private fun post(path: String): MockHttpServletResponse =
         mockMvc.post(path) { with(alice); with(csrf()); header("HX-Request", "true") }.andExpect { status { isOk() } }.andReturn().response
 
+    private fun grid(zone: String): String =
+        mockMvc.get("/recipes/$recipe/codeplug/edit/grid") { with(alice); param("zone", zone) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
+
+    private fun zone(id: String): List<String> = edits()["zones"].toList().single { it["id"].asString() == id }["channelIds"].toList().map { it.asString() }
+
+    private fun zoneName(id: String): String = edits()["zones"].toList().single { it["id"].asString() == id }["name"].asString()
+
     private fun edits(): JsonNode =
         json.readTree(mockMvc.get("/api/recipes/$recipe/codeplug/edits") { with(alice) }.andExpect { status { isOk() } }.andReturn().response.contentAsString)
 
@@ -193,11 +277,15 @@ class CodeplugEditorPageIntegrationTest(
                 content = """{"name": "Made up $tag", "pluginId": "source-csv-import"}"""
             }.andExpect { status { isCreated() } }.andReturn().response.contentAsString,
         )["id"].asLong()
+        upload(csv, id)
+        return id
+    }
+
+    private fun upload(content: String, id: Long = source) {
         mockMvc.multipart("/api/sources/$id/uploads") {
-            file(MockMultipartFile("file", "made-up.csv", "text/csv", csv.toByteArray()))
+            file(MockMultipartFile("file", "made-up.csv", "text/csv", content.toByteArray()))
             with(alice); with(csrf())
         }.andExpect { status { isCreated() } }
-        return id
     }
 
     private fun recipe(): Long = json.readTree(

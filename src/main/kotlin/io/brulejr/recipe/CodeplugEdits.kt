@@ -29,13 +29,23 @@ package io.brulejr.recipe
  * @property v the document's version
  * @property channels per channel id, its edited fields; a null value clears the field
  * @property hidden the ids of the channels this layer leaves out, in no particular order
+ * @property zones the whole zone layout, zones and their channels in order; null when the layer
+ *   keeps the transforms' zones
+ * @property unzoned with [zones], the channels the layout puts in no zone, in order, so they are
+ *   not taken for channels new to the pool
  */
 data class CodeplugEdits(
     val v: Int = VERSION,
     val channels: Map<String, Map<String, String?>> = emptyMap(),
     val hidden: Set<String> = emptySet(),
+    val zones: List<LayoutZone>? = null,
+    val unzoned: List<String> = emptyList(),
 ) {
-    fun isEmpty(): Boolean = channels.isEmpty() && hidden.isEmpty()
+    fun isEmpty(): Boolean = channels.isEmpty() && hidden.isEmpty() && zones == null
+
+    /** These edits with [zones] and [unzoned] as the whole layout, or none for null. */
+    fun withLayout(zones: List<LayoutZone>?, unzoned: List<String> = emptyList()): CodeplugEdits =
+        copy(zones = zones, unzoned = if (zones == null) emptyList() else unzoned)
 
     /** These edits with [channelId]'s [fields] set, over its earlier ones. */
     fun withFields(channelId: String, fields: Map<String, String?>): CodeplugEdits =
@@ -49,6 +59,9 @@ data class CodeplugEdits(
 
     fun withHidden(channelId: String, hidden: Boolean): CodeplugEdits =
         copy(hidden = if (hidden) this.hidden + channelId else this.hidden - channelId)
+
+    /** These edits without any channel's fields or hidden channels; the zone layout stays. */
+    fun withoutChannelEdits(): CodeplugEdits = copy(channels = emptyMap(), hidden = emptySet())
 
     /** These edits without any of [channelId]'s. */
     fun without(channelId: String): CodeplugEdits = copy(channels = channels - channelId, hidden = hidden - channelId)

@@ -26,7 +26,7 @@ package io.brulejr.generation
  * One channel row of the codeplug editor (ADR-0045): the channel as the layer's edits leave it, or
  * as the transforms made it when the layer hides it.
  *
- * @property zoneId the id of the first zone the transforms put it in; null for none
+ * @property zoneId the id of the first zone the layout puts it in; null for none
  * @property edited the fields the layer edits
  * @property poolPath the pool page of the repeater or simplex channel it was made from, where its
  *   frequencies, color code, tones and plan are edited; null for none

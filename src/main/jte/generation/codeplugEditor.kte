@@ -53,8 +53,9 @@
         <div class="alert alert-danger"><i class="bi bi-x-octagon me-1"></i>${error ?: "The codeplug cannot be built."}</div>
     @else
         @if(editor.unused.isNotEmpty())
-            <div class="card mb-4">
-                <div class="card-header"><i class="bi bi-question-circle"></i>Edits of channels the codeplug no longer has</div>
+            <details class="card card-section mb-4" data-section="unused">
+                <summary class="card-header"><i class="bi bi-question-circle"></i>Edits of channels the codeplug no longer has
+                    <span class="badge text-bg-secondary">${editor.unused.size}</span></summary>
                 <div class="card-body">
                     <p class="small text-body-secondary">Their repeaters left your pool or the recipe's selection. The edits are kept
                         in case they come back.</p>
@@ -69,13 +70,8 @@
                         @endfor
                     </ul>
                 </div>
-            </div>
+            </details>
         @endif
-        <div class="card">
-            <div class="card-header"><i class="bi bi-pencil-square"></i>Channels</div>
-            <div class="card-body">
-                @template.generation.codeplugEditorGrid(editor = editor, zone = zone, budget = budget)
-            </div>
-        </div>
+        @template.generation.codeplugEditorLayout(editor = editor, zone = zone, budget = budget)
     @endif
 `)

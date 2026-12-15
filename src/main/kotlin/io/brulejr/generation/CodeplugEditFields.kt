@@ -24,8 +24,9 @@ package io.brulejr.generation
 
 import io.brulejr.pluginapi.radio.Bandwidth
 import io.brulejr.pluginapi.radio.Power
+import io.brulejr.recipe.LayoutZone
 
-// The channel fields a codeplug edit can set (ADR-0045), and how their text values are checked.
+// The channel fields and zone layout a codeplug edit can set (ADR-0045), and how they are checked.
 
 /** Channel fields an edit can set, in the editor's order. */
 val CHANNEL_EDITABLE: List<String> = listOf("name", "power", "bandwidth", "scanList")
@@ -58,4 +59,35 @@ fun checkChannelField(field: String, value: String?): Result<String?> {
         else -> Bandwidth.entries.firstOrNull { it.name.equals(text, ignoreCase = true) }?.let { Result.success(it.name.lowercase()) }
             ?: refuse("is one of ${Bandwidth.entries.joinToString { it.name.lowercase() }}")
     }
+}
+
+/** The most zones an edited layout holds. */
+const val EDIT_MAX_ZONES = 250
+
+/** The longest zone or channel id an edit names. */
+const val EDIT_MAX_ID = 100
+
+/**
+ * Why a zone layout is refused, as messages keyed like the API's `errors`; empty when it is not.
+ * Names are trimmed, required, at most [EDIT_NAME_LENGTH] characters and unique ignoring case; ids
+ * are required and unique. Channel ids are not checked against the codeplug: a gone one leaves the
+ * layout silently, and comes back with its channel.
+ */
+fun checkLayout(zones: List<LayoutZone>, unzoned: List<String>): Map<String, String> {
+    val errors = linkedMapOf<String, String>()
+    if (zones.size > EDIT_MAX_ZONES) errors["zones"] = "are at most $EDIT_MAX_ZONES"
+    val ids = zones.map { it.id }
+    if (ids.any { it.isBlank() || it.length > EDIT_MAX_ID }) errors["zones.id"] = "is required, at most $EDIT_MAX_ID characters"
+    else if (ids.toSet().size != ids.size) errors["zones.id"] = "must differ from zone to zone"
+    val names = zones.map { it.name.trim() }
+    when {
+        names.any { it.isEmpty() } -> errors["zones.name"] = "is required"
+        names.any { it.length > EDIT_NAME_LENGTH } -> errors["zones.name"] = "is at most $EDIT_NAME_LENGTH characters"
+        names.map { it.lowercase() }.toSet().size != names.size ->
+            errors["zones.name"] = "must differ from zone to zone: ${names.groupBy { it.lowercase() }.values.first { it.size > 1 }.first()}"
+    }
+    if ((zones.flatMap { it.channelIds } + unzoned).any { it.isBlank() || it.length > EDIT_MAX_ID }) {
+        errors["zones.channelIds"] = "are channel ids, at most $EDIT_MAX_ID characters"
+    }
+    return errors
 }

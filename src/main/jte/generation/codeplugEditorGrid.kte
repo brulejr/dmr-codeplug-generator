@@ -24,14 +24,14 @@
 @param zone: String
 @param budget: Int
 
-<%-- The codeplug editor's grid (ADR-0045), swapped whole when the zone filter changes. --%>
+<%-- The codeplug editor's grid (ADR-0045): the channels the zone filter picks, in the layout's order. --%>
 !{val rows = editor.rows(zone)}
 <div id="editor-grid">
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
         <label for="editor-zone" class="small text-body-secondary">Show</label>
         <select id="editor-zone" name="zone" class="form-select form-select-sm w-auto"
                 hx-get="/recipes/${editor.recipe.id}/codeplug/edit/grid" hx-include="this" hx-trigger="change"
-                hx-target="#editor-grid" hx-swap="outerHTML">
+                hx-target="#editor-layout" hx-swap="outerHTML">
             <option value="" selected="${zone == ""}">Every zone</option>
             @for(z in editor.zones)
                 <option value="${z.first}" selected="${zone == z.first}">${z.second}</option>
@@ -41,7 +41,7 @@
             @endif
             <option value="${CodeplugEditorView.HIDDEN}" selected="${zone == CodeplugEditorView.HIDDEN}">Hidden</option>
         </select>
-        <span class="small text-body-secondary">${rows.size} channels</span>
+        <span class="small text-body-secondary">${rows.size} ${if (rows.size == 1) "channel" else "channels"}</span>
     </div>
     <datalist id="scan-list-names">
         @for(name in editor.scanLists)
@@ -56,7 +56,7 @@
                 <thead><tr><th>Name</th><th>Power</th><th>Bandwidth</th><th>Scan list</th><th>RX / TX MHz</th><th>Mode</th><th>Talkgroup, RX list</th><th>Zone</th><th></th></tr></thead>
                 <tbody>
                 @for(row in rows.take(budget))
-                    @template.generation.codeplugEditorRow(editor = editor, row = row)
+                    @template.generation.codeplugEditorRow(editor = editor, row = row, zone = zone)
                 @endfor
                 </tbody>
             </table>

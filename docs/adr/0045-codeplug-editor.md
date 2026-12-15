@@ -196,3 +196,54 @@ Building the editor page settled these details:
   for the values the editor leaves to pool edits.
 - **Stored edits are read by hand.** A cleared field is a JSON null inside a map, which a
   typed read refused. This was found building 10b and fixed there.
+
+## Amendment for step 10c (proposed)
+
+Building zone editing settled these details:
+
+- **The layout is stored whole**, as `zones` (each with id, name and channel ids in order)
+  and `unzoned` (the channels it puts in no zone, so they aren't taken for new ones). The
+  first change in the editor starts from the transforms' zones, so it takes over the whole
+  layout.
+- **Applying a layout**, after the field edits and the hidden channels:
+    - a channel the layout doesn't place, new to the pool, joins the laid-out zone with its
+      transformed zone's id, or else a zone `New` (`zone-new`) added at the end. It's
+      reported as a warning, `EDIT_NEW_CHANNEL`;
+    - a channel gone from the codeplug leaves the layout silently, and is not an unused
+      edit. A hidden channel keeps its place for when it is shown again;
+    - the channels follow the layout's order, zone by zone, then those in no zone;
+    - a laid-out zone left empty is kept, since the owner made it. Emptied scan lists are
+      still dropped. `EDIT_ZONES` notes that the layout was applied.
+- **Rules.** Zone names are trimmed, required, at most 32 characters, and unique ignoring
+  case; ids are required and unique; at most 250 zones. Channel ids aren't checked against
+  the codeplug, so a gone one comes back with its channel.
+- **A channel may be in several zones**, as the transforms allow. A move takes it out of the
+  zone it's moved from only. Removing a zone sends its channels that are in no other zone to
+  no zone.
+- **Editor.**
+    - A Zones panel above the grid renames zones (on change), moves them up and down,
+      removes them, adds a zone, and undoes the layout.
+    - Each row has a zone menu that moves the channel out of the zone the filter shows (or
+      its first zone) into the one chosen. Up and down buttons appear when the filter shows
+      one zone, whose order the grid then follows.
+    - Zone changes send back the panel and the grid together, with a refusal on the panel.
+      Every request carries the filter as `zone`, and a filter for a zone that is gone falls
+      back to every zone.
+- **One way to show edits, everywhere on the page** (the owner's review of 10c):
+    - Each section (Zones, Channels, unused edits) is a card that folds. Zones and unused
+      edits start folded, Channels open; each stays as the owner left it, through swaps
+      and reloads, for the browser session.
+    - A section with edits has an "edited" tag on its title and, for the owner, its undo:
+      **Undo zone edits** drops the layout, and **Undo channel edits** drops every channel
+      field edit and hidden channel but keeps the layout. A cell save updates the
+      Channels title out of band.
+    - An edited cell is highlighted with its own undo: a channel's fields, as in 10b; a
+      zone's name (back to the transforms' name); a zone's channels (back to the
+      transforms' channels: those it gained go to their own zone, or to no zone when in no
+      other, and those it lost come back); and a channel's zone (back to the transforms'
+      zone, while that zone is still laid out). A zone added by hand is tagged "added".
+- **Routes.** The API gains `PUT .../zones` (the whole layout), `DELETE .../zones` (undo)
+  and `DELETE .../channels` (undo the channel edits). The page posts to `.../zones` (add), `.../zones/{zoneId}/name`, `/move?delta=`,
+  `/remove`, `.../zones/undo`, `.../channels/{channelId}/zone?from=&to=` and
+  `.../channels/{channelId}/move?delta=`, with the undos `.../zones/{zoneId}/undo?field=name`
+  or `channels`, `.../channels/{channelId}/zone/undo` and `.../channels/undo`.

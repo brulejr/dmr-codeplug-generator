@@ -44,12 +44,19 @@ class CodeplugEditRepository(private val jdbc: JdbcClient, private val json: Jso
         val channels = root.path("channels").properties().associate { (id, fields) ->
             id to fields.properties().associate { (field, value) -> field to value.takeUnless { it.isNull }?.asString() }
         }
+        val zones = root.path("zones").takeIf { it.isArray }?.toList()?.map { zone: JsonNode ->
+            LayoutZone(zone.path("id").asString(), zone.path("name").asString(), strings(zone.path("channelIds")))
+        }
         return CodeplugEdits(
             v = root.path("v").asInt(CodeplugEdits.VERSION),
             channels = channels,
-            hidden = root.path("hidden").toList().map { node: JsonNode -> node.asString() }.toSet(),
+            hidden = strings(root.path("hidden")).toSet(),
+            zones = zones,
+            unzoned = strings(root.path("unzoned")),
         )
     }
+
+    private fun strings(node: JsonNode): List<String> = node.toList().map { item: JsonNode -> item.asString() }
 
     /** Stores the layer's edits, or deletes its row when nothing is left. */
     fun save(recipeId: Long, layer: String, edits: CodeplugEdits, now: Instant) {
