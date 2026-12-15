@@ -74,12 +74,18 @@ class CpeditorTargetPlugin(private val mapper: JsonMapper = JsonMapper()) : Targ
 
     override val deviceProfiles = listOf(DB25D)
 
+    /** Every channel in a zone, and CPEditor's names (ADR-0034, ADR-0043). */
+    override fun prepare(ir: CodeplugIR, ctx: TargetContext): CodeplugIR {
+        val limits = ctx.deviceProfile.limits
+        return withNames(withEveryChannelZoned(ir, limits, ctx), limits, ctx)
+    }
+
     override fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport {
         val file = ctx.file(BASE_CODEPLUG)
             ?: throw IllegalStateException("the DB25-D codeplug is built from your own: upload a CPEditor .json as the Base codeplug on the recipe page")
         val root = base(file, ctx)
         val limits = ctx.deviceProfile.limits
-        val codeplug = withNames(withEveryChannelZoned(ir, limits, ctx), contacts, limits, ctx)
+        val codeplug = withContacts(prepare(ir, ctx), contacts, limits, ctx)
         reportPowers(codeplug.ir, ctx)
         CpeditorCodeplugWriter().fill(root, codeplug.ir, codeplug.privates)
         resetAprsChannels(root, ctx)
@@ -142,50 +148,20 @@ class CpeditorTargetPlugin(private val mapper: JsonMapper = JsonMapper()) : Targ
 
     /**
      * Every name as plain ASCII, unique in its kind (a channel's in each zone that holds it) and within the radio's
-     * length. Talkgroups and private contacts share the radio's contact list, so their names are unique together, and
-     * private contacts fill only the room the talkgroups leave.
+     * length.
      */
-    private fun withNames(ir: CodeplugIR, contacts: Sequence<PrivateContact>, limits: DeviceLimits, ctx: TargetContext): Named {
-        fun names(
-            kind: String,
-            names: List<String>,
-            max: Int?,
-            report: Boolean = true,
-            scopes: List<Collection<String>> = emptyList(),
-        ): List<String> {
+    private fun withNames(ir: CodeplugIR, limits: DeviceLimits, ctx: TargetContext): CodeplugIR {
+        fun names(kind: String, names: List<String>, max: Int?, scopes: List<Collection<String>> = emptyList()): List<String> {
             val fitted = NameFit.unique(names.map { CpeditorText.clean(it).ifEmpty { "-" } }, max, scopes = scopes)
-            if (report) {
-                names.zip(fitted).filter { (old, new) -> old != new }.forEach { (old, new) ->
-                    ctx.report.add(
-                        ReportEntry(
-                            Severity.INFO, ReportStage.WRITE, "CPE_NAME", old,
-                            "$kind written as \"$new\": CPEditor links records by name, so names are plain text and unique",
-                        ),
-                    )
-                }
+            names.zip(fitted).filter { (old, new) -> old != new }.forEach { (old, new) ->
+                ctx.report.add(
+                    ReportEntry(
+                        Severity.INFO, ReportStage.WRITE, "CPE_NAME", old,
+                        "$kind written as \"$new\": CPEditor links records by name, so names are plain text and unique",
+                    ),
+                )
             }
             return fitted
-        }
-        val room = (limits.maxContacts ?: Int.MAX_VALUE) - ir.talkgroups.size
-        val kept = mutableListOf<PrivateContact>()
-        var left = 0
-        contacts.forEach { if (kept.size < room) kept += it else left++ }
-        if (left > 0) {
-            ctx.report.add(
-                ReportEntry(
-                    Severity.WARN, ReportStage.WRITE, "CONTACTS_CUT", "$left contacts",
-                    "left out: the DB25-D's contact list holds ${limits.maxContacts}, the ${ir.talkgroups.size} talkgroups included",
-                ),
-            )
-        }
-        val contactNames = names("talkgroup", ir.talkgroups.map { it.name } + kept.map { it.callsign }, limits.talkgroupNameLength, report = false)
-        ir.talkgroups.zip(contactNames).filter { (tg, new) -> tg.name != new }.forEach { (tg, new) ->
-            ctx.report.add(
-                ReportEntry(
-                    Severity.INFO, ReportStage.WRITE, "CPE_NAME", tg.name,
-                    "talkgroup written as \"$new\": CPEditor links records by name, so names are plain text and unique",
-                ),
-            )
         }
         // CPEditor keeps channels in zones and names them by zone and name, so a channel name need only be
         // unique in each zone that holds it: every site's Parrot stays Parrot (ADR-0043).
@@ -199,7 +175,8 @@ class CpeditorTargetPlugin(private val mapper: JsonMapper = JsonMapper()) : Targ
         val zoneNames = names("zone", ir.zones.map { it.name }, limits.zoneNameLength)
         val scanNames = names("scan list", ir.scanLists.map { it.name }, limits.scanListNameLength)
         val groupNames = names("RX group list", ir.rxGroupLists.map { it.name }, limits.rxGroupListNameLength)
-        val named = ir.copy(
+        val talkgroupNames = names("talkgroup", ir.talkgroups.map { it.name }, limits.talkgroupNameLength)
+        return ir.copy(
             channels = ir.channels.mapIndexed { i, channel ->
                 when (channel) {
                     is DigitalChannel -> channel.copy(name = channelNames[i])
@@ -209,10 +186,33 @@ class CpeditorTargetPlugin(private val mapper: JsonMapper = JsonMapper()) : Targ
             zones = ir.zones.mapIndexed { i, zone -> zone.copy(name = zoneNames[i]) },
             scanLists = ir.scanLists.mapIndexed { i, list -> list.copy(name = scanNames[i]) },
             rxGroupLists = ir.rxGroupLists.mapIndexed { i, list -> list.copy(name = groupNames[i]) },
-            talkgroups = ir.talkgroups.mapIndexed { i, tg -> tg.copy(name = contactNames[i]) },
+            talkgroups = ir.talkgroups.mapIndexed { i, tg -> tg.copy(name = talkgroupNames[i]) },
         )
-        val privates = kept.mapIndexed { i, c -> CpeditorCodeplugWriter.Contact(contactNames[ir.talkgroups.size + i], c.dmrId) }
-        return Named(named, privates)
+    }
+
+    /**
+     * The private contacts for the radio's contact list, which they share with the talkgroups: they fill only the
+     * room the talkgroups leave, and their names are unique with the talkgroups' (already the radio's, so unchanged).
+     */
+    private fun withContacts(ir: CodeplugIR, contacts: Sequence<PrivateContact>, limits: DeviceLimits, ctx: TargetContext): Named {
+        val room = (limits.maxContacts ?: Int.MAX_VALUE) - ir.talkgroups.size
+        val kept = mutableListOf<PrivateContact>()
+        var left = 0
+        contacts.forEach { if (kept.size < room) kept += it else left++ }
+        if (left > 0) {
+            ctx.report.add(
+                ReportEntry(
+                    Severity.WARN, ReportStage.WRITE, "CONTACTS_CUT", "$left contacts",
+                    "left out: the DB25-D's contact list holds ${limits.maxContacts}, the ${ir.talkgroups.size} talkgroups included",
+                ),
+            )
+        }
+        val names = NameFit.unique(
+            ir.talkgroups.map { it.name } + kept.map { CpeditorText.clean(it.callsign).ifEmpty { "-" } },
+            limits.talkgroupNameLength,
+        )
+        val privates = kept.mapIndexed { i, c -> CpeditorCodeplugWriter.Contact(names[ir.talkgroups.size + i], c.dmrId) }
+        return Named(ir, privates)
     }
 
     private fun reportPowers(ir: CodeplugIR, ctx: TargetContext) {

@@ -58,8 +58,11 @@ class Dm32uvCpsTargetPlugin : TargetPlugin {
 
     override val deviceProfiles = listOf(DM32UV)
 
+    /** The CPS's names (ADR-0043). */
+    override fun prepare(ir: CodeplugIR, ctx: TargetContext): CodeplugIR = withCpsNames(ir, ctx)
+
     override fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport {
-        val codeplug = withCpsNames(ir, ctx)
+        val codeplug = prepare(ir, ctx)
         reportPowers(codeplug, ctx)
         val files = Dm32uvCpsWriter().write(codeplug)
         files.forEach { (name, text) -> out.file(name).use { it.write(text.toByteArray(Charsets.US_ASCII)) } }

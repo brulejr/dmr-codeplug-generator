@@ -68,8 +68,11 @@ class AnytoneCpsTargetPlugin : TargetPlugin {
 
     override val deviceProfiles = listOf(GD168)
 
+    /** A `Local` talkgroup when there is none, and the CPS's names (ADR-0043). */
+    override fun prepare(ir: CodeplugIR, ctx: TargetContext): CodeplugIR = withCpsNames(withTalkgroup(ir, ctx), ctx)
+
     override fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport {
-        val codeplug = withCpsNames(withTalkgroup(ir, ctx), ctx)
+        val codeplug = prepare(ir, ctx)
         reportPowers(codeplug, ctx)
         val written = linkedMapOf<String, Int>()
         AnytoneCpsWriter().write(codeplug).forEach { (name, text) ->

@@ -1,6 +1,6 @@
 # ADR-0032: A neutral codeplug preview on the recipe page
 
-- Status: accepted (2026-12-13)
+- Status: accepted (2026-12-13); extended by ADR-0044
 - Date: 2026-12-13
 
 ## Context

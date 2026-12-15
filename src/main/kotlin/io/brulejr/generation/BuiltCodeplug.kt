@@ -28,10 +28,18 @@ import io.brulejr.pluginapi.report.ReportEntry
 
 /**
  * A recipe's codeplug before the fit to a device: what [CodeplugBuilder] makes for a generation
- * and for the preview (ADR-0032).
+ * and for the preview (ADR-0032, ADR-0044).
  *
  * @property selection what the recipe selected from the pool
  * @property ir the codeplug after expansion and the transform chain
  * @property entries the report entries of selection, expansion and the transforms, in order
+ * @property expanded the codeplug after expansion, before the transform chain: the preview's raw view (ADR-0044)
+ * @property expandedEntries the report entries of selection and expansion, the first of [entries]
  */
-data class BuiltCodeplug(val selection: CandidateSelection, val ir: CodeplugIR, val entries: List<ReportEntry>)
+data class BuiltCodeplug(
+    val selection: CandidateSelection,
+    val ir: CodeplugIR,
+    val entries: List<ReportEntry>,
+    val expanded: CodeplugIR,
+    val expandedEntries: List<ReportEntry>,
+)

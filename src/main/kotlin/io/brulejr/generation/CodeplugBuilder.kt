@@ -65,9 +65,10 @@ class CodeplugBuilder(
         val expansion = Expander(recipe.name, settings, recipe.spec.power(), recipe.spec.bandwidth()).expand(selection.candidates)
         entries += expansion.report
 
+        val expandedEntries = entries.toList()
         onStep("transform", selection.candidates.repeaters.size)
         val transformed = transform(expansion.ir, recipe, profile, entries) { selection.candidates.candidate(it) }
-        return BuiltCodeplug(selection, transformed, entries.toList())
+        return BuiltCodeplug(selection, transformed, entries.toList(), expansion.ir, expandedEntries)
     }
 
     private fun transform(
