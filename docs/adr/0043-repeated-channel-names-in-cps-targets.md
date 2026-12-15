@@ -1,9 +1,10 @@
 # ADR-0043: Repeated channel names in CPS targets
 
-- Status: proposed
+- Status: accepted (2026-12-15)
 - Date: 2026-12-15
 
 ## Context
+
 The Names transform names DMR channels `{tg}` by default (ADR-0029), so every site's Parrot
 channel is `Parrot`. The Zones transform puts each site in its own zone, so on the radio the
 zone tells the copies apart. The GD-168 through qdmr shows exactly that, since qdmr refers
@@ -21,6 +22,7 @@ The formats differ in what they actually need:
   name. A channel name need only be unique in each zone that holds it.
 
 ## Decision
+
 At the owner's choice (2026-12-15), `NameFit.unique` takes optional tags and scopes, both
 per name:
 
@@ -40,6 +42,7 @@ Zones, scan lists, RX group lists and talkgroups keep codeplug-wide uniqueness w
 Each changed name is still reported as `CPS_NAME` or `CPE_NAME`.
 
 ## Consequences
+
 - Repeated channel names show the site on the DM-32UV and GD-168 CPS, and stay plain on the
   DB25-D.
 - A tag eats room: a long talkgroup name loses letters to it. Recipes can still name
@@ -48,6 +51,7 @@ Each changed name is still reported as `CPS_NAME` or `CPE_NAME`.
   channel in no zone has no tag and gets a number.
 
 ## Alternatives considered
+
 - **Tag every copy of a repeated name**, the first included: consistent, but every Parrot
   loses letters, including the one that needs none.
 - **A number without the tilde** (`Parrot 2`): shorter, but still says nothing about the site.
