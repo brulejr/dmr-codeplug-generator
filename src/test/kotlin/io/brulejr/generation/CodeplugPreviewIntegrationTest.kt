@@ -315,6 +315,14 @@ class CodeplugPreviewIntegrationTest(
         card shouldContain "<option value=\"target-dm32uv-cps/dm32uv\" selected"
         card shouldContain "as this radio gets it"
 
+        // Every view opens collapsed, the raw view's single zone too.
+        listOf("raw", "common", "target-dm32uv-cps/dm32uv").forEach { view ->
+            val html = mockMvc.get("/recipes/$id/codeplug") { with(alice); header("HX-Request", "true"); param("view", view) }
+                .andExpect { status { isOk() } }.andReturn().response.contentAsString
+            html shouldContain "<details"
+            Regex("<details[^>]*\\sopen").containsMatchIn(html) shouldBe false
+        }
+
         mockMvc.get("/recipes/$id") { with(alice) }.andExpect {
             content { string(org.hamcrest.Matchers.containsString("hx-include=\"#codeplug-view\"")) }
         }

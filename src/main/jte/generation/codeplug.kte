@@ -75,10 +75,10 @@
         @endif
     </div>
     <div class="list-group list-group-flush">
-        <details class="list-group-item" open="${zones.size == 1}">
+        <details class="list-group-item">
             <summary class="fw-semibold">Zones <span class="text-body-secondary fw-normal">${preview.zones.size}</span></summary>
             @for(zone in zones)
-                <details class="mt-2 ms-2" open="${zones.size == 1}">
+                <details class="mt-2 ms-2">
                     <summary>@if(zone.name == null)<em>In no zone</em>@else${zone.name}@endif
                         <span class="text-body-secondary small">${zone.channelCount} channels</span></summary>
                     @if(zone.channels == null)

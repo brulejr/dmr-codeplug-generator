@@ -28,7 +28,9 @@ A CHIRP-like editor for the common or device form comes later and is not part of
       (point 2). The report adds the fit's and `prepare`'s entries.
 
    Every view is shown in the same tables (zones, channels, talkgroups, RX group lists,
-   scan lists, report), so the views can be compared row for row.
+   scan lists, report), so the views can be compared row for row. Every view opens with
+   its sections collapsed, the raw view's single zone too, so switching views starts from
+   the same overview (owner, 2026-12-15).
 2. **`TargetPlugin.prepare(ir, ctx): CodeplugIR`.** A new plugin API method, defaulting to
    no change. It returns the codeplug as the target writes it: the format's names
    (ADR-0043), plus the zones and talkgroups the format adds (CPEditor's `Other` zones,
