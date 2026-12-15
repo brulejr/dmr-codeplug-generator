@@ -22,12 +22,13 @@
 @import io.brulejr.generation.CodeplugEditorView
 @param editor: CodeplugEditorView
 @param errors: Map<String, String> = mapOf()
+@param oob: Boolean = false
 
 <%-- The Zones section's body (ADR-0045), loaded when the section first opens and sent back by every zone change.
      Changes carry the grid's filter by including #editor-zone. --%>
 !{val base = "/recipes/${editor.recipe.id}/codeplug/edit"}
 !{val unzoned = editor.rows.count { it.zoneId == null }}
-<div id="editor-zones">
+<div id="editor-zones" hx-swap-oob="${if (oob) "outerHTML:#editor-zones" else null}">
     @if(errors.isNotEmpty())
         <div class="alert alert-danger py-2" role="alert">
             @for(e in errors.entries)<div><i class="bi bi-x-octagon me-1"></i>${e.key.substringAfterLast('.')} ${e.value}</div>@endfor

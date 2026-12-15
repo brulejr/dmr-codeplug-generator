@@ -1,0 +1,28 @@
+info:
+  name: Add Codeplug Channel
+  type: http
+  seq: 29
+
+http:
+  method: POST
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/codeplug/edits/channels?layer=common"
+  body:
+    type: json
+    data: |-
+      {
+        "kind": "fm",
+        "name": "Calling 2m",
+        "rxMhz": "146.52",
+        "power": "low",
+        "bandwidth": "wide"
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

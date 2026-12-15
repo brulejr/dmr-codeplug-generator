@@ -80,11 +80,30 @@
             </td>
         @endif
     @endfor
-    <td class="freq text-nowrap">${c.rxMhz} / ${c.txMhz}
-        @if(row.poolPath != null)
-            <a href="${row.poolPath}" class="ms-1" title="Frequencies, color code, tones and plan are edited in the pool"><i class="bi bi-box-arrow-up-right"></i></a>
-        @endif
-    </td>
+    @if(editable && row.added)
+        <%-- An added channel's frequencies are its own; the pool's channels' are edited in the pool. --%>
+        <td class="freq text-nowrap">
+            <div class="input-group input-group-sm flex-nowrap">
+                @for(field in listOf("rxMhz", "txMhz"))
+                    <input name="f.${field}" value="${if (field == "rxMhz") c.rxMhz else c.txMhz}" style="min-width: 6.5rem"
+                           aria-label="${if (field == "rxMhz") "receive" else "transmit"} MHz of ${c.name}"
+                           class="form-control ${if (row.errors[field] != null) "is-invalid" else ""}"
+                           hx-post="${base}?${q}" hx-include="this" hx-trigger="change" hx-target="#row-${c.id}" hx-swap="outerHTML">
+                @endfor
+            </div>
+            @for(field in listOf("rxMhz", "txMhz"))
+                @if(row.errors[field] != null)
+                    <div class="invalid-feedback d-block">${if (field == "rxMhz") "RX" else "TX"} ${row.errors[field]}</div>
+                @endif
+            @endfor
+        </td>
+    @else
+        <td class="freq text-nowrap">${c.rxMhz} / ${c.txMhz}
+            @if(row.poolPath != null)
+                <a href="${row.poolPath}" class="ms-1" title="Frequencies, color code, tones and plan are edited in the pool"><i class="bi bi-box-arrow-up-right"></i></a>
+            @endif
+        </td>
+    @endif
     <td class="text-nowrap">${c.mode} @if(c.mode == "DMR")CC${c.colorCode} TS${c.timeslot}@else<span title="transmit / receive tone">${c.txTone ?: "no tone"} / ${c.rxTone ?: "no tone"}</span>@endif</td>
     <td>${c.talkgroup ?: ""}@if(c.rxGroupList != null)<div class="text-body-secondary">${c.rxGroupList}</div>@endif</td>
     !{val zoneEdited = editor.zoneEdited(row)}
@@ -113,6 +132,9 @@
             <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} down"
                     hx-post="${base}/move?delta=1&${q}" hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-down"></i></button>
         @endif
+        @if(row.added)
+            <span class="badge text-bg-warning" title="Added by hand: it is in no pool">added</span>
+        @endif
         @if(row.hidden)
             <span class="badge text-bg-secondary">hidden</span>
         @endif
@@ -121,6 +143,11 @@
                     hx-post="${base}/hidden?hidden=${!row.hidden}&${q}" hx-target="#row-${c.id}" hx-swap="outerHTML">
                 @if(row.hidden)<i class="bi bi-eye"></i> Show@else<i class="bi bi-eye-slash"></i> Hide@endif
             </button>
+            @if(row.added)
+                <button type="button" class="btn btn-sm btn-outline-danger" aria-label="Remove ${c.name}"
+                        hx-post="/recipes/${editor.recipe.id}/codeplug/edit/added/${c.id}/remove?${q}" hx-target="#editor-zones" hx-swap="outerHTML"
+                        hx-confirm="Remove the added channel ${c.name}?" data-confirm-label="Remove"><i class="bi bi-trash"></i></button>
+            @endif
         @endif
     </td>
 </tr>

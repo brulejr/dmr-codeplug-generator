@@ -47,12 +47,20 @@ class CodeplugEditRepository(private val jdbc: JdbcClient, private val json: Jso
         val zones = root.path("zones").takeIf { it.isArray }?.toList()?.map { zone: JsonNode ->
             LayoutZone(zone.path("id").asString(), zone.path("name").asString(), strings(zone.path("channelIds")))
         }
+        val added = root.path("added").toList().map { channel: JsonNode ->
+            AddedChannel(
+                id = channel.path("id").asString(),
+                zoneId = channel.path("zoneId").takeUnless { it.isNull || it.isMissingNode }?.asString(),
+                fields = channel.path("fields").properties().associate { (field, value) -> field to value.takeUnless { it.isNull }?.asString() },
+            )
+        }
         return CodeplugEdits(
             v = root.path("v").asInt(CodeplugEdits.VERSION),
             channels = channels,
             hidden = strings(root.path("hidden")).toSet(),
             zones = zones,
             unzoned = strings(root.path("unzoned")),
+            added = added,
         )
     }
 

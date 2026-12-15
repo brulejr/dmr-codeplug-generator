@@ -32,14 +32,18 @@ import io.brulejr.pluginapi.ir.Zone
 import io.brulejr.pluginapi.radio.Bandwidth
 import io.brulejr.pluginapi.radio.Power
 import io.brulejr.pluginapi.radio.Timeslot
+import io.brulejr.recipe.AddedChannel
 import io.brulejr.recipe.CodeplugEdits
+import io.brulejr.recipe.LayoutZone
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
-/** Step 10a: replaying a layer's channel edits and hidden channels (ADR-0045). */
+/** Steps 10a and 10d: replaying a layer's channel edits, hidden channels and added channels (ADR-0045). */
 class CodeplugEditorTest {
     private val editor = CodeplugEditor("edit:common")
 
@@ -122,5 +126,62 @@ class CodeplugEditorTest {
         checkChannelField("power", "turbo").exceptionOrNull()?.message shouldBe "is one of min, low, mid, high, max"
         checkChannelField("name", "x".repeat(33)).exceptionOrNull()?.message shouldBe "is at most 32 characters"
         checkChannelField("rxHz", "446000000").exceptionOrNull()?.message shouldBe "is not a channel field an edit can set"
+    }
+
+    @Test
+    fun `added channels join their zone, or New when it is gone, and a DMR one brings its talkgroup`() {
+        val edits = CodeplugEdits()
+            .withAdded(AddedChannel("hand-1", "zone-nh", mapOf("kind" to "fm", "name" to "Calling", "rxMhz" to "146.52", "txMhz" to "146.52", "power" to "low", "txTone" to "C1000", "scanList" to "FM")))
+            .withAdded(
+                AddedChannel(
+                    "hand-2", "zone-gone",
+                    mapOf("kind" to "dmr", "name" to "Hill TS2", "rxMhz" to "442.1125", "txMhz" to "447.1125", "power" to "high", "colorCode" to "3",
+                        "timeslot" to "2", "network" to "BrandMeister", "talkgroup" to "3100", "talkgroupName" to "USA"),
+                ),
+            )
+            .withAdded(AddedChannel("hand-3", null, mapOf("kind" to "fm", "name" to "Loose", "rxMhz" to "146.55", "power" to "high")))
+        val (edited, report) = editor.apply(ir, edits)
+
+        edited.zones.map { it.name to it.channelIds } shouldContainExactly listOf(
+            "VT Sampleton" to listOf("ch-1-9990-ts1", "ch-2-fm"),
+            "NH Testville" to listOf("ch-3-fm", "hand-1"),
+            "New" to listOf("hand-2"),
+        )
+        val fm = edited.channels.single { it.id == "hand-1" } as AnalogChannel
+        listOf(fm.rxHz, fm.txHz, fm.power, fm.txTone?.text, fm.scanListId) shouldContainExactly listOf(146_520_000L, 146_520_000L, Power.LOW, "C1000", "scan-fm")
+        val dmr = edited.channels.single { it.id == "hand-2" } as DigitalChannel
+        listOf(dmr.colorCode, dmr.timeslot, dmr.txTalkgroupId) shouldContainExactly listOf(3, Timeslot.TS2, "tg-brandmeister-3100")
+        edited.talkgroups.map { it.name to it.number } shouldContain ("USA" to 3100)
+        edited.channels.single { it.id == "hand-3" }.let { it.txHz shouldBe it.rxHz }
+        report.map { it.code to it.subject } shouldContainExactlyInAnyOrder listOf(
+            "EDIT_ADDED" to "Calling", "EDIT_ADDED" to "Hill TS2", "EDIT_ADDED" to "Loose", "EDIT_NEW_CHANNEL" to "Hill TS2",
+        )
+    }
+
+    @Test
+    fun `with a zone layout, the layout places an added channel, and edits apply to it after it is added`() {
+        val edits = CodeplugEdits()
+            .withAdded(AddedChannel("hand-1", "zone-nh", mapOf("kind" to "fm", "name" to "Calling", "rxMhz" to "146.52", "power" to "high")))
+            .withLayout(listOf(LayoutZone("zone-mine", "Mine", listOf("hand-1", "ch-3-fm"))), listOf("ch-1-9990-ts1", "ch-2-fm"))
+            .withHidden("ch-2-fm", true)
+        val (edited, report) = editor.apply(ir, edits)
+
+        edited.zones.map { it.name to it.channelIds } shouldContainExactly listOf("Mine" to listOf("hand-1", "ch-3-fm"))
+        edited.channels.map { it.id } shouldContainExactly listOf("hand-1", "ch-3-fm", "ch-1-9990-ts1")
+        report.map { it.code } shouldNotContain "EDIT_NEW_CHANNEL"
+    }
+
+    @Test
+    fun `an added channel's fields are checked as the pool checks them, with defaults filled in`() {
+        checkAddedChannel(mapOf("kind" to "FM", "name" to "  Calling   2m ", "rxMhz" to "146.520", "rxTone" to "D023", "txTone" to "")).getOrThrow() shouldBe
+            mapOf("kind" to "fm", "name" to "Calling 2m", "rxMhz" to "146.52", "txMhz" to "146.52", "power" to "high", "bandwidth" to "wide", "rxTone" to "D023N")
+        val refused = (checkAddedChannel(mapOf("kind" to "dmr", "name" to "X", "rxMhz" to "442.1", "bandwidth" to "narrow")).exceptionOrNull() as CodeplugEditException).errors
+        refused shouldBe mapOf(
+            "bandwidth" to "is not a field of DMR channels",
+            "colorCode" to "is required",
+            "timeslot" to "is required",
+            "network" to "is required",
+            "talkgroup" to "is required",
+        )
     }
 }

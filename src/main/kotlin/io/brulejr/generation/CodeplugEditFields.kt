@@ -22,11 +22,17 @@
 
 package io.brulejr.generation
 
+import io.brulejr.catalog.normalizeField
+import io.brulejr.catalog.parseMhz
+import io.brulejr.pluginapi.place.Places
 import io.brulejr.pluginapi.radio.Bandwidth
+import io.brulejr.pluginapi.radio.DmrLimits
 import io.brulejr.pluginapi.radio.Power
+import io.brulejr.recipe.AddedChannel
 import io.brulejr.recipe.LayoutZone
+import java.math.BigDecimal
 
-// The channel fields and zone layout a codeplug edit can set (ADR-0045), and how they are checked.
+// The channel fields, added channels and zone layout a codeplug edit can set (ADR-0045), and how they are checked.
 
 /** Channel fields an edit can set, in the editor's order. */
 val CHANNEL_EDITABLE: List<String> = listOf("name", "power", "bandwidth", "scanList")
@@ -94,3 +100,75 @@ fun checkLayout(zones: List<LayoutZone>, unzoned: List<String>): Map<String, Str
     }
     return errors
 }
+
+/** An added channel's fields, in the editor's order (ADR-0045); `kind` is `fm` or `dmr`. */
+val ADDED_FIELDS: List<String> = listOf(
+    "kind", "name", "rxMhz", "txMhz", "power", "scanList", "bandwidth", "rxTone", "txTone", "colorCode", "timeslot", "network", "talkgroup",
+)
+
+/** The fields only an FM added channel has. */
+val ADDED_FM_FIELDS: Set<String> = setOf("bandwidth", "rxTone", "txTone")
+
+/** The fields only a DMR added channel has. */
+val ADDED_DMR_FIELDS: Set<String> = setOf("colorCode", "timeslot", "network", "talkgroup")
+
+/**
+ * An added channel's [input] checked as the pool checks a hand-added record (ADR-0022, decision 9),
+ * in its stored form, or the reasons it is refused keyed by field. Blank is no value; the transmit
+ * frequency defaults to the receive one, power to high and FM bandwidth to wide. The talkgroup is
+ * checked here only as a number; the service checks the viewer can see it.
+ */
+fun checkAddedChannel(input: Map<String, String?>): Result<Map<String, String?>> {
+    val errors = linkedMapOf<String, String>()
+    val values = linkedMapOf<String, String?>()
+    val text = input.mapValues { (_, v) -> v?.trim()?.replace(Regex("\\s+"), " ")?.ifEmpty { null } }
+    input.keys.filterNot { it in ADDED_FIELDS }.forEach { errors[it] = "is not a field of an added channel" }
+    val kind = text["kind"]?.lowercase()
+    if (kind != AddedChannel.FM && kind != AddedChannel.DMR) {
+        errors["kind"] = "is fm or dmr"
+        return Result.failure(CodeplugEditException(errors))
+    }
+    values["kind"] = kind
+    val other = if (kind == AddedChannel.FM) ADDED_DMR_FIELDS else ADDED_FM_FIELDS
+    other.filter { text[it] != null }.forEach { errors[it] = "is not a field of ${kind.uppercase()} channels" }
+    fun read(field: String, check: (String) -> String?) {
+        val value = text[field] ?: return
+        try {
+            values[field] = check(value)
+        } catch (e: IllegalArgumentException) {
+            errors[field] = e.message ?: "is not valid"
+        }
+    }
+    fun name(field: String, required: Boolean) {
+        if (required && text[field] == null) errors[field] = "is required"
+        read(field) { require(it.length <= EDIT_NAME_LENGTH) { "is at most $EDIT_NAME_LENGTH characters" }; it }
+    }
+    name("name", required = true)
+    if (text["rxMhz"] == null) errors["rxMhz"] = "is required"
+    read("rxMhz") { mhz(parseMhz(it)) }
+    if (text["txMhz"] == null) values["txMhz"] = values["rxMhz"] else read("txMhz") { mhz(parseMhz(it)) }
+    values["power"] = Power.HIGH.name.lowercase()
+    read("power") { checkChannelField("power", it).getOrThrow() }
+    name("scanList", required = false)
+    if (kind == AddedChannel.FM) {
+        values["bandwidth"] = Bandwidth.WIDE.name.lowercase()
+        read("bandwidth") { checkChannelField("bandwidth", it).getOrThrow() }
+        read("rxTone") { normalizeField("rxTone", it) }
+        read("txTone") { normalizeField("txTone", it) }
+    } else {
+        listOf("colorCode", "timeslot", "network", "talkgroup").filter { text[it] == null }.forEach { errors[it] = "is required" }
+        read("colorCode") { normalizeField("colorCode", it) }
+        read("timeslot") { it.removePrefix("TS").removePrefix("ts").also { slot -> require(slot == "1" || slot == "2") { "is 1 or 2" } } }
+        read("network") { require(it.length <= 100) { "is at most 100 characters" }; Places.network(it) ?: it }
+        read("talkgroup") {
+            (it.toIntOrNull()?.takeIf { n -> n in DmrLimits.DMR_IDS } ?: throw IllegalArgumentException("is a number from 1 to 16777215")).toString()
+        }
+    }
+    return if (errors.isEmpty()) Result.success(values) else Result.failure(CodeplugEditException(errors))
+}
+
+/** Hertz as an added channel stores them: plain megahertz, such as `448.575`. */
+fun mhz(hz: Long): String = BigDecimal(hz).movePointLeft(6).stripTrailingZeros().toPlainString()
+
+/** The most channels a layer adds by hand: a guard against absurd input only. */
+const val EDIT_MAX_ADDED = 1_000

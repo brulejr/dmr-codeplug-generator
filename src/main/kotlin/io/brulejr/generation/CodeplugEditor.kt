@@ -28,17 +28,22 @@ import io.brulejr.pluginapi.ir.Channel
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
 import io.brulejr.pluginapi.ir.ScanList
+import io.brulejr.pluginapi.ir.TalkgroupContact
 import io.brulejr.pluginapi.ir.Zone
 import io.brulejr.pluginapi.radio.Bandwidth
 import io.brulejr.pluginapi.radio.Power
+import io.brulejr.pluginapi.radio.Timeslot
+import io.brulejr.pluginapi.radio.Tone
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.Severity
+import io.brulejr.recipe.AddedChannel
 import io.brulejr.recipe.CodeplugEdits
 import io.brulejr.recipe.LayoutZone
+import java.math.BigDecimal
 
 /**
- * Replays one layer of a recipe's hand edits over its codeplug (ADR-0045): the channels' fields,
- * then the hidden channels, then the zone layout. Every change is reported at [stage], and so is
+ * Replays one layer of a recipe's hand edits over its codeplug (ADR-0045): the added channels, then
+ * the channels' fields, then the hidden channels, then the zone layout. Every change is reported at [stage], and so is
  * every edit whose channel the codeplug no longer has, which is kept for when it comes back.
  */
 class CodeplugEditor(private val stage: String) {
@@ -47,18 +52,84 @@ class CodeplugEditor(private val stage: String) {
     fun apply(ir: CodeplugIR, edits: CodeplugEdits): Pair<CodeplugIR, List<ReportEntry>> {
         if (edits.isEmpty()) return ir to emptyList()
         val report = mutableListOf<ReportEntry>()
-        val present = ir.channels.map { it.id }.toSet()
+        val base = base(ir, edits, report)
+        val present = base.channels.map { it.id }.toSet()
         edits.channelIds().filterNot { it in present }.sorted().forEach { id ->
             report += ReportEntry(Severity.INFO, stage, "EDIT_UNUSED", id, "edited, but this codeplug has no such channel now; the edit is kept")
         }
-        var edited = ir
+        var edited = base
         edits.channels.filterKeys { it in present }.forEach { (id, fields) -> edited = withFields(edited, id, fields, report) }
         val hidden = edits.hidden.filter { it in present }.toSet()
         if (hidden.isNotEmpty()) edited = withoutChannels(edited, hidden, report)
-        if (edits.zones == null) return withoutEmptied(ir, edited, report, zones = true) to report
+        if (edits.zones == null) return withoutEmptied(base, edited, report, zones = true) to report
         // Laid-out zones left empty are kept: the owner made them.
-        return withoutEmptied(ir, withLayout(ir, edited, layout(ir, edits), report), report, zones = false) to report
+        return withoutEmptied(base, withLayout(base, edited, layout(base, edits), report), report, zones = false) to report
     }
+
+    /**
+     * [ir] with the layer's added channels in it, the codeplug its other edits apply to. Without a
+     * zone layout, each added channel goes last in the zone it was added to, in `New` when that zone
+     * is gone, or in no zone; with one, the layout places it. A DMR one's talkgroup is added to the
+     * contacts when the codeplug lacks it.
+     */
+    fun base(ir: CodeplugIR, edits: CodeplugEdits, report: MutableList<ReportEntry> = mutableListOf()): CodeplugIR {
+        if (edits.added.isEmpty()) return ir
+        var result = ir
+        edits.added.forEach { added ->
+            val channel = channel(added)
+            var talkgroups = result.talkgroups
+            if (channel is DigitalChannel && talkgroups.none { it.id == channel.txTalkgroupId }) {
+                val number = added.fields.getValue("talkgroup")!!.toInt()
+                talkgroups = talkgroups + TalkgroupContact(channel.txTalkgroupId!!, added.fields["talkgroupName"] ?: "TG $number", number)
+            }
+            var zones = result.zones
+            // With a zone layout the layout places it; the editor puts it there when adding it.
+            val zoneId = added.zoneId?.takeIf { edits.zones == null }?.let { id ->
+                if (zones.any { it.id == id }) return@let id
+                report += ReportEntry(Severity.WARN, stage, "EDIT_NEW_CHANNEL", channel.name, "added to a zone that is gone; put in zone \"$NEW_ZONE_NAME\"")
+                if (zones.none { it.id == NEW_ZONE }) zones = zones + Zone(NEW_ZONE, NEW_ZONE_NAME, emptyList())
+                NEW_ZONE
+            }
+            zones = zones.map { if (it.id == zoneId) it.copy(channelIds = it.channelIds + channel.id) else it }
+            result = result.copy(channels = result.channels + channel, zones = zones, talkgroups = talkgroups)
+            added.fields["scanList"]?.let { result = inScanList(result, channel.id, it) }
+            report += ReportEntry(Severity.INFO, stage, "EDIT_ADDED", channel.name, "added by hand; it is in no pool")
+        }
+        return result
+    }
+
+    /** The IR channel of an added one, from its checked, stored values. */
+    private fun channel(added: AddedChannel): Channel {
+        val f = added.fields
+        val rx = hz(f.getValue("rxMhz")!!)
+        val tx = f["txMhz"]?.let(::hz) ?: rx
+        val power = Power.valueOf(f.getValue("power")!!.uppercase())
+        return if (added.kind() == AddedChannel.DMR) {
+            DigitalChannel(
+                id = added.id,
+                name = f.getValue("name")!!,
+                rxHz = rx,
+                txHz = tx,
+                power = power,
+                colorCode = f.getValue("colorCode")!!.toInt(),
+                timeslot = if (f["timeslot"] == "2") Timeslot.TS2 else Timeslot.TS1,
+                txTalkgroupId = StableIds.talkgroup(f.getValue("network")!!, f.getValue("talkgroup")!!.toInt()),
+            )
+        } else {
+            AnalogChannel(
+                id = added.id,
+                name = f.getValue("name")!!,
+                rxHz = rx,
+                txHz = tx,
+                power = power,
+                bandwidth = Bandwidth.valueOf((f["bandwidth"] ?: "wide").uppercase()),
+                rxTone = f["rxTone"]?.let(Tone::parse),
+                txTone = f["txTone"]?.let(Tone::parse),
+            )
+        }
+    }
+
+    private fun hz(mhz: String): Long = BigDecimal(mhz).movePointRight(6).longValueExact()
 
     private fun withFields(ir: CodeplugIR, id: String, fields: Map<String, String?>, report: MutableList<ReportEntry>): CodeplugIR {
         var channel = ir.channels.first { it.id == id }

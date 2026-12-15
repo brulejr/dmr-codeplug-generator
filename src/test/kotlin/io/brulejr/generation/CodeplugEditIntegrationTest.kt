@@ -53,7 +53,7 @@ import java.io.ByteArrayInputStream
 import java.util.UUID
 import java.util.zip.ZipInputStream
 
-/** Steps 10a and 10c: a recipe's common codeplug edits, replayed over the pool (ADR-0045). */
+/** Steps 10a, 10c and 10d: a recipe's common codeplug edits, replayed over the pool (ADR-0045). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration::class)
@@ -235,6 +235,99 @@ class CodeplugEditIntegrationTest(
         }.andExpect { status { isNotFound() } }
         mockMvc.delete("/api/recipes/$recipe/codeplug/edits/zones") { with(bob); with(csrf()) }.andExpect { status { isNotFound() } }
     }
+
+    @Test
+    fun `added FM and DMR channels are in the views, their zone and the generated files`() {
+        val ridge = ids.getValue("Ridge")
+        val ridgeZone = preview(alice)["zones"].toList().first { zone -> zone["channelIds"].toList().any { it.asString() == ridge } }
+        val fm = add("""{"kind": "FM", "name": " Calling  2m ", "rxMhz": "146.52", "txTone": "100", "zone": "${ridgeZone["id"].asString()}", "scanList": "Hills"}""")
+            .andExpect { status { isCreated() } }.andReturn().response.contentAsString.let(json::readTree)["id"].asString()
+        val dmr = add(
+            """{"kind": "dmr", "name": "Hill TS2", "rxMhz": "442.1125", "txMhz": "447.1125", "colorCode": "1", "timeslot": "2",
+               "network": "brandmeister", "talkgroup": "9990", "power": "low"}""",
+        ).andExpect { status { isCreated() } }.andReturn().response.contentAsString.let(json::readTree)["id"].asString()
+        (fm to dmr) shouldBe ("hand-1" to "hand-2")
+
+        val common = preview(alice)
+        val channels = common["channels"].toList().associateBy { it["id"].asString() }
+        channels.getValue(fm).let { c -> listOf("name", "mode", "rxMhz", "txMhz", "txTone", "scanList").map { c[it].asString() } } shouldBe
+            listOf("Calling 2m", "FM", "146.520", "146.520", "100.0", "Hills")
+        channels.getValue(dmr).let { c -> listOf("mode", "timeslot", "talkgroup", "power").map { c[it].asString() } } shouldBe
+            listOf("DMR", "2", "TG 9990", "low")
+        zones(common).single { it.first == ridgeZone["name"].asString() }.second.last() shouldBe "Calling 2m"
+        common["entries"].toList().filter { it["code"].asString() == "EDIT_ADDED" }.map { it["subject"].asString() } shouldContainExactlyInAnyOrder
+            listOf("Calling 2m", "Hill TS2")
+        names(preview(alice, radio)) shouldContain "Calling 2m"
+        // The network is stored as the pool names it.
+        edits(alice)["added"].toList().map { it["fields"]["network"]?.asString() } shouldContainExactly listOf(null, "BrandMeister")
+
+        val written = generate(alice, "channels.csv").lines().drop(1).filter { it.isNotBlank() }.map { it.split(',')[1].trim('"') }
+        written shouldContain "Calling 2m"
+        written shouldContain "Hill TS2"
+        generate(alice, "zones.csv").lines().single { it.contains("Ridge") }.contains("Calling 2m") shouldBe true
+    }
+
+    @Test
+    fun `bad values and a talkgroup the viewer cannot see are refused, and nothing is saved`() {
+        val refused = errors(add("""{"kind": "fm", "name": " ", "rxMhz": "abc", "colorCode": "1", "txTone": "999.9", "rxHz": "1"}"""))
+        refused["name"].asString() shouldBe "is required"
+        refused["rxMhz"].asString() shouldBe "must be in MHz, such as 448.575"
+        refused["colorCode"].asString() shouldBe "is not a field of FM channels"
+        refused["rxHz"].asString() shouldBe "is not a field of an added channel"
+        refused.has("txTone") shouldBe true
+        errors(add("""{"kind": "ssb", "name": "X", "rxMhz": "14.2"}"""))["kind"].asString() shouldBe "is fm or dmr"
+        val dmr = """"kind": "dmr", "name": "Hill TS2", "rxMhz": "442.1125", "network": "BrandMeister""""
+        errors(add("""{$dmr, "colorCode": "1", "timeslot": "2", "talkgroup": "3100"}"""))["talkgroup"].asString() shouldBe
+            "is not a talkgroup of BrandMeister in your pool"
+        errors(add("""{$dmr, "talkgroup": "9990", "timeslot": "3", "colorCode": "16"}""")).let { it["timeslot"].asString() to it["colorCode"].asString() } shouldBe
+            ("is 1 or 2" to "must be a number from 0 to 15")
+        errors(add("""{"kind": "fm", "name": "X", "rxMhz": "146.52", "zone": "zone-nope"}"""))["zone"].asString() shouldBe "is not one of the zones"
+        edits(alice)["added"].toList().shouldBeEmpty()
+
+        mockMvc.put("/api/recipes/$recipe/shares/user-bob-$tag") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
+        mockMvc.post("/api/recipes/$recipe/codeplug/edits/channels") {
+            with(bob); with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"kind": "fm", "name": "Bob's", "rxMhz": "146.52"}"""
+        }.andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `an added channel's fields change, and removing it removes it everywhere, the layout included`() {
+        val hill = ids.getValue("TG 9990")
+        layout("""{"zones": [{"id": "zone-mine", "name": "Mine", "channelIds": ["$hill"]}]}""").andExpect { status { isOk() } }
+        val added = add("""{"kind": "fm", "name": "Calling", "rxMhz": "146.52", "zone": "zone-mine"}""")
+            .andExpect { status { isCreated() } }.andReturn().response.contentAsString.let(json::readTree)["id"].asString()
+        val placed = preview(alice)
+        zones(placed).first() shouldBe ("Mine" to listOf("TG 9990", "Calling"))
+        placed["entries"].toList().filter { it["code"].asString() == "EDIT_NEW_CHANNEL" }.map { it["subject"].asString() } shouldNotContain "Calling"
+
+        patch(added, """{"name": "Calling 2m", "txMhz": "146.55"}""").andExpect { status { isOk() } }
+        preview(alice)["channels"].toList().single { it["id"].asString() == added }
+            .let { it["name"].asString() to it["txMhz"].asString() } shouldBe ("Calling 2m" to "146.550")
+        patch(added, """{"rxMhz": "lots"}""").andExpect { status { isBadRequest() } }
+        mockMvc.delete("/api/recipes/$recipe/codeplug/edits/channels/$added/name") { with(alice); with(csrf()) }.andExpect { status { isBadRequest() } }
+        hide(added, true).andExpect { status { isOk() } }
+
+        mockMvc.delete("/api/recipes/$recipe/codeplug/edits/added/$added") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
+        val gone = edits(alice)
+        gone["added"].toList().shouldBeEmpty()
+        gone["hidden"].toList().shouldBeEmpty()
+        gone["zones"][0]["channelIds"].toList().map { it.asString() } shouldContainExactly listOf(hill)
+        names(preview(alice)) shouldNotContain "Calling 2m"
+        zones(preview(alice)).first() shouldBe ("Mine" to listOf("TG 9990"))
+        mockMvc.delete("/api/recipes/$recipe/codeplug/edits/added/$added") { with(alice); with(csrf()) }.andExpect { status { isNotFound() } }
+    }
+
+    private fun add(body: String): ResultActionsDsl =
+        mockMvc.post("/api/recipes/$recipe/codeplug/edits/channels") {
+            with(alice); with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = body
+        }
+
+    private fun errors(result: ResultActionsDsl): JsonNode =
+        json.readTree(result.andExpect { status { isBadRequest() } }.andReturn().response.contentAsString)["errors"]
 
     private fun valley(): String = ids.getValue("Valley")
 

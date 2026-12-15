@@ -22,6 +22,7 @@
 
 package io.brulejr.generation
 
+import io.brulejr.recipe.AddedChannel
 import io.brulejr.recipe.CodeplugEdits
 import io.brulejr.recipe.LayoutZone
 
@@ -32,6 +33,7 @@ import io.brulejr.recipe.LayoutZone
  * @property hidden the hidden channel ids, sorted
  * @property unused the edited channel ids the codeplug built from the viewer's pool now lacks,
  *   sorted; null where the codeplug was not built to find them
+ * @property added the channels that exist only in this recipe, in the order they were added
  */
 data class CodeplugEditsView(
     val layer: String,
@@ -40,9 +42,10 @@ data class CodeplugEditsView(
     val unused: List<String>? = null,
     val zones: List<LayoutZone>? = null,
     val unzoned: List<String> = emptyList(),
+    val added: List<AddedChannel> = emptyList(),
 ) {
     companion object {
         fun of(layer: String, edits: CodeplugEdits, unused: List<String>? = null) =
-            CodeplugEditsView(layer, edits.channels.toSortedMap(), edits.hidden.sorted(), unused, edits.zones, edits.unzoned)
+            CodeplugEditsView(layer, edits.channels.toSortedMap(), edits.hidden.sorted(), unused, edits.zones, edits.unzoned, edits.added)
     }
 }

@@ -22,6 +22,7 @@
 
 package io.brulejr.generation
 
+import io.brulejr.catalog.CatalogService
 import io.brulejr.contacts.ContactsService
 import io.brulejr.plugin.PluginService
 import io.brulejr.recipe.RecipeService
@@ -59,8 +60,8 @@ class GenerationConfiguration {
         CodeplugBuilder(recipeService, pluginService)
 
     @Bean
-    fun codeplugEditService(recipeService: RecipeService, codeplugBuilder: CodeplugBuilder): CodeplugEditService =
-        CodeplugEditService(recipeService, codeplugBuilder)
+    fun codeplugEditService(recipeService: RecipeService, codeplugBuilder: CodeplugBuilder, catalogService: CatalogService): CodeplugEditService =
+        CodeplugEditService(recipeService, codeplugBuilder, catalogService)
 
     @Bean
     fun generationService(

@@ -1,0 +1,107 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.pluginapi.radio.Bandwidth
+@import io.brulejr.pluginapi.radio.Power
+@param editor: CodeplugEditorView
+@param zone: String
+@param values: Map<String, String> = mapOf()
+@param errors: Map<String, String> = mapOf()
+@param added: String? = null
+@param pageRows: Int = 0
+@param refresh: Boolean = false
+
+<%-- The Add a channel form (ADR-0045). Choosing FM or DMR redraws it with that kind's fields, keeping what was typed;
+     a channel added comes back as an empty form, with the grid, the zones and the section headers out of band. --%>
+!{val base = "/recipes/${editor.recipe.id}/codeplug/edit/added"}
+!{val kind = if (values["kind"] == "dmr") "dmr" else "fm"}
+!{val zoneName = values["addTo"] ?: editor.zoneName(zone) ?: ""}
+<form id="editor-add" hx-post="${base}" hx-include="#editor-zone" hx-target="#editor-add" hx-swap="outerHTML">
+    @if(added != null)
+        <div class="alert alert-success py-2" role="status"><i class="bi bi-check-circle me-1"></i>Added ${added}.</div>
+    @endif
+    @if(errors.isNotEmpty())
+        <div class="alert alert-danger py-2" role="alert"><i class="bi bi-x-octagon me-1"></i>The channel was not added: see the fields marked below.</div>
+    @endif
+    <p class="small text-body-secondary">A channel that exists only in this recipe, for one no source lists. Its values are
+        checked as the pool checks a repeater you add by hand.</p>
+    <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+            <label class="form-label small" for="add-kind">Mode</label>
+            <select id="add-kind" name="kind" class="form-select form-select-sm"
+                    hx-get="${base}/form" hx-include="closest form, #editor-zone" hx-trigger="change" hx-target="#editor-add" hx-swap="outerHTML">
+                <option value="fm" selected="${kind == "fm"}">FM</option>
+                <option value="dmr" selected="${kind == "dmr"}">DMR</option>
+            </select>
+        </div>
+        @template.generation.codeplugEditorAddField(id = "name", label = "Name", values = values, errors = errors, width = "col-12 col-md-4", maxlength = 32, required = true)
+        @template.generation.codeplugEditorAddField(id = "rxMhz", label = "RX MHz", values = values, errors = errors, placeholder = "446.000", required = true)
+        @template.generation.codeplugEditorAddField(id = "txMhz", label = "TX MHz", values = values, errors = errors, placeholder = "same as RX")
+        <div class="col-6 col-md-2">
+            <label class="form-label small" for="add-power">Power</label>
+            <select id="add-power" name="power" class="form-select form-select-sm">
+                @for(p in Power.entries.map { it.name.lowercase() })
+                    <option value="${p}" selected="${(values["power"] ?: "high") == p}">${p}</option>
+                @endfor
+            </select>
+        </div>
+        @if(kind == "fm")
+            <div class="col-6 col-md-2">
+                <label class="form-label small" for="add-bandwidth">Bandwidth</label>
+                <select id="add-bandwidth" name="bandwidth" class="form-select form-select-sm">
+                    @for(b in Bandwidth.entries.map { it.name.lowercase() })
+                        <option value="${b}" selected="${(values["bandwidth"] ?: "wide") == b}">${b}</option>
+                    @endfor
+                </select>
+            </div>
+            @template.generation.codeplugEditorAddField(id = "txTone", label = "TX tone", values = values, errors = errors, placeholder = "none, 100.0, D023N")
+            @template.generation.codeplugEditorAddField(id = "rxTone", label = "RX tone", values = values, errors = errors, placeholder = "none")
+        @else
+            @template.generation.codeplugEditorAddField(id = "colorCode", label = "Color code", values = values, errors = errors, placeholder = "0 to 15", required = true)
+            <div class="col-6 col-md-2">
+                <label class="form-label small" for="add-timeslot">Timeslot</label>
+                <select id="add-timeslot" name="timeslot" class="form-select form-select-sm">
+                    <option value="1" selected="${values["timeslot"] != "2"}">TS1</option>
+                    <option value="2" selected="${values["timeslot"] == "2"}">TS2</option>
+                </select>
+            </div>
+            @template.generation.codeplugEditorAddField(id = "network", label = "Network", values = values, errors = errors, list = "add-networks", required = true)
+            @template.generation.codeplugEditorAddField(id = "talkgroup", label = "Talkgroup", values = values, errors = errors, placeholder = "number", required = true)
+            <datalist id="add-networks">
+                @for(n in editor.networks)
+                    <option value="${n}"></option>
+                @endfor
+            </datalist>
+        @endif
+        @template.generation.codeplugEditorAddField(id = "addTo", label = "Zone", values = values + ("addTo" to zoneName), errors = errors, list = "zone-names", placeholder = "no zone", maxlength = 32)
+        @template.generation.codeplugEditorAddField(id = "scanList", label = "Scan list", values = values, errors = errors, list = "scan-list-names", placeholder = "none", maxlength = 32)
+        <div class="col-12 col-md-2">
+            <button type="submit" class="btn btn-sm btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Add channel</button>
+        </div>
+    </div>
+</form>
+@if(refresh)
+    @template.generation.codeplugEditorGrid(editor = editor, zone = zone, pageRows = pageRows, oob = true)
+    @template.generation.codeplugEditorZones(editor = editor, oob = true)
+    @template.generation.codeplugEditorZonesStatus(editor = editor, oob = true)
+    @template.generation.codeplugEditorAddedStatus(editor = editor, oob = true)
+@endif

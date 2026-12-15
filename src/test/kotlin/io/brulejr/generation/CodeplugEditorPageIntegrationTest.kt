@@ -24,6 +24,7 @@ package io.brulejr.generation
 
 import io.brulejr.TestcontainersConfiguration
 import io.brulejr.security.TestLogins
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -243,6 +244,50 @@ class CodeplugEditorPageIntegrationTest(
     }
 
     @Test
+    fun `a channel added from the form joins its zone and the grid, refusals come back on their fields, and Remove takes it out`() {
+        val zones = zoneNames()
+        val home = zones.keys.first { grid(it).contains("id=\"row-$ridge\"") }
+        page(alice) shouldContain "id=\"editor-add\""
+        // Choosing DMR redraws the form with DMR's fields, keeping what was typed.
+        mockMvc.get("/recipes/$recipe/codeplug/edit/added/form") { with(alice); param("kind", "dmr"); param("name", "Hill TS2") }
+            .andExpect { status { isOk() } }.andReturn().response.contentAsString.let {
+            it shouldContain "name=\"talkgroup\""
+            it shouldContain "value=\"Hill TS2\""
+            it shouldNotContain "name=\"bandwidth\""
+        }
+
+        val refused = post("/recipes/$recipe/codeplug/edit/added", "kind" to "fm", "name" to "Calling", "rxMhz" to "lots").contentAsString
+        refused shouldContain "is-invalid"
+        refused shouldContain "must be in MHz, such as 448.575"
+        refused shouldContain "value=\"Calling\""
+        post("/recipes/$recipe/codeplug/edit/added", "kind" to "fm", "name" to "Calling", "rxMhz" to "146.52", "addTo" to "Nowhere")
+            .contentAsString shouldContain "is not one of the zones"
+        edits()["added"].toList().shouldBeEmpty()
+
+        val added = post(
+            "/recipes/$recipe/codeplug/edit/added",
+            "zone" to home, "kind" to "fm", "name" to "Calling", "rxMhz" to "146.52", "addTo" to zones.getValue(home).lowercase(),
+        ).contentAsString
+        added shouldContain "Added Calling."
+        added shouldContain "hx-swap-oob=\"outerHTML:#editor-grid\""
+        added shouldContain "id=\"row-hand-1\""
+        added shouldContain "1 added"
+        json.readTree(get("/api/recipes/$recipe/codeplug"))["zones"].toList().single { it["id"].asString() == home }["channelIds"]
+            .toList().map { it.asString() } shouldContain "hand-1"
+        grid(home).let {
+            it shouldContain "name=\"f.rxMhz\""
+            it shouldContain ">added<"
+            it shouldContain "/codeplug/edit/added/hand-1/remove"
+        }
+        // Its frequencies are its own, so they are edited in the grid.
+        cell("hand-1", "f.txMhz" to "146.55").contentAsString shouldContain "value=\"146.550\""
+
+        post("/recipes/$recipe/codeplug/edit/added/hand-1/remove?zone=").contentAsString shouldContain "id=\"editor-zones\""
+        edits()["added"].toList().shouldBeEmpty()
+        grid("") shouldNotContain "id=\"row-hand-1\""
+    }
+
+    @Test
     fun `a viewer of a shared recipe gets the page without inputs, and a 404 for every change`() {
         cell(ridge, "f.name" to "Ridge Top")
         mockMvc.put("/api/recipes/$recipe/shares/user-bob-$tag") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
@@ -253,6 +298,7 @@ class CodeplugEditorPageIntegrationTest(
         page shouldContain "Ridge Top"
         page shouldNotContain "name=\"f."
         page shouldNotContain "Reset edits"
+        page shouldNotContain "id=\"editor-add\""
         listOf(
             "/recipes/$recipe/codeplug/edit/channels/$ridge?f.name=Bob",
             "/recipes/$recipe/codeplug/edit/channels/$ridge/undo?field=name",
@@ -264,6 +310,8 @@ class CodeplugEditorPageIntegrationTest(
             "/recipes/$recipe/codeplug/edit/channels/$ridge/zone?to=",
             "/recipes/$recipe/codeplug/edit/channels/$ridge/zone/undo",
             "/recipes/$recipe/codeplug/edit/channels/undo",
+            "/recipes/$recipe/codeplug/edit/added?kind=fm&name=Bob&rxMhz=146.52",
+            "/recipes/$recipe/codeplug/edit/added/hand-1/remove",
         ).forEach { path ->
             mockMvc.post(path) { with(bob); with(csrf()); header("HX-Request", "true") }.andExpect { status { isNotFound() } }
         }

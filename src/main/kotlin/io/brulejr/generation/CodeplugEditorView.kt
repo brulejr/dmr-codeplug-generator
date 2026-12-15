@@ -34,6 +34,7 @@ import io.brulejr.recipe.Recipe
  * @property original the transforms' zones, which the edited layout is marked against
  * @property scanLists the scan list names the edited codeplug has, for the editor's suggestions
  * @property unused the edited channel ids the codeplug lacks now
+ * @property networks the networks of the talkgroups the viewer can see, for adding a DMR channel
  */
 data class CodeplugEditorView(
     val recipe: Recipe,
@@ -45,7 +46,14 @@ data class CodeplugEditorView(
     val original: ZoneLayout,
     val scanLists: List<String>,
     val unused: List<String>,
+    val networks: List<String> = emptyList(),
 ) {
+    /** How many channels the layer adds by hand. */
+    val added: Int get() = rows.count { it.added }
+
+    /** The name of zone [zoneId], or null for none. */
+    fun zoneName(zoneId: String?): String? = layout.zones.firstOrNull { it.id == zoneId }?.name
+
     /** The zones, by id and name, in order. */
     val zones: List<Pair<String, String>> get() = layout.zones.map { it.id to it.name }
 

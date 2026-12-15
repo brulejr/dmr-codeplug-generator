@@ -30,3 +30,4 @@
 @template.generation.codeplugEditorGrid(editor = editor, zone = zone, pageRows = pageRows, oob = true)
 @template.generation.codeplugEditorZonesStatus(editor = editor, oob = true)
 @template.generation.codeplugEditorChannelsStatus(editor = editor, oob = true)
+@template.generation.codeplugEditorAddedStatus(editor = editor, oob = true)
