@@ -157,6 +157,8 @@ class CodeplugEditorLayoutTest {
     @Test
     fun `a layout is checked for names and ids`() {
         checkLayout(layout.zones!!, emptyList()) shouldBe emptyMap()
+        // A large pool's transforms make a zone per site, hundreds of them.
+        checkLayout((1..400).map { LayoutZone("zone-$it", "Site $it", emptyList()) }, emptyList()) shouldBe emptyMap()
         checkLayout(listOf(LayoutZone("a", "Hills", emptyList()), LayoutZone("b", "HILLS", emptyList())), emptyList()) shouldBe
             mapOf("zones.name" to "must differ from zone to zone: Hills")
         checkLayout(listOf(LayoutZone("a", "", emptyList())), emptyList()) shouldBe mapOf("zones.name" to "is required")

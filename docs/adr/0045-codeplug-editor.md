@@ -215,7 +215,8 @@ Building zone editing settled these details:
     - a laid-out zone left empty is kept, since the owner made it. Emptied scan lists are
       still dropped. `EDIT_ZONES` notes that the layout was applied.
 - **Rules.** Zone names are trimmed, required, at most 32 characters, and unique ignoring
-  case; ids are required and unique; at most 250 zones. Channel ids aren't checked against
+  case; ids are required and unique; at most 5,000 zones, a guard only (250, first chosen, refused
+  any edit of a large pool's layout, whose transforms make a zone per site). Channel ids aren't checked against
   the codeplug, so a gone one comes back with its channel.
 - **A channel may be in several zones**, as the transforms allow. A move takes it out of the
   zone it's moved from only. Removing a zone sends its channels that are in no other zone to
@@ -247,3 +248,43 @@ Building zone editing settled these details:
   `/remove`, `.../zones/undo`, `.../channels/{channelId}/zone?from=&to=` and
   `.../channels/{channelId}/move?delta=`, with the undos `.../zones/{zoneId}/undo?field=name`
   or `channels`, `.../channels/{channelId}/zone/undo` and `.../channels/undo`.
+
+## Amendment for step 10c2 (proposed)
+
+The owner asked for the editor to be tuned before going further. Measured on a throwaway
+instance with a made-up pool of 3,000 channels in 400 zones:
+
+| | Before | After |
+| --- | --- | --- |
+| Editor page | 1 s, 79 MB | 0.13 s, 540 KB (20 KB gzipped) |
+| Codeplug build (every request) | ~400 ms | ~55 ms |
+| Cell save | ~0.45 s | ~0.12 s |
+| Zone change | the whole layout and grid | 0.17 s, 37 KB gzipped |
+
+What changed:
+
+- **The grid sends a page at a time** (`dmr.generation.editor-page-rows`, 100). Its last
+  row fetches the next page when scrolled into view (`hx-trigger="revealed"`,
+  `GET .../edit/rows?zone=&offset=`). The preview's 2,000-row budget no longer applies to
+  the editor.
+- **The Zones body loads when its section first opens** (`hx-trigger="intersect once"`,
+  `GET .../edit/zones`). The section headers, with their "edited" and undo, stay in the page.
+- **One shared zone list.** Each row had a menu of every zone: 400 zones on 2,000 rows was
+  half the page. A row's zone is now a field with the zone names as suggestions (a
+  `datalist`), and the server matches the name ignoring case, as names are unique.
+- **Smaller swaps.** The filter swaps only the grid. A zone change sends back the Zones
+  body, with the grid's first page and both headers out of band. Zone controls carry the
+  filter by including `#editor-zone`.
+- **Gzip** for pages, fragments and JSON (`server.compression`): the grid's repeated markup
+  shrinks about twentyfold.
+- **The build.** Two fixes outside the editor that also speed the recipe page's preview
+  and generation:
+    - The Order transform rebuilt the set of zoned channels once per channel, which was
+      quadratic and took 330 ms of the 400. It now builds it once. The "simplex only" key
+      of each zone is also worked out once rather than at each comparison.
+    - Selection read each DMR repeater's talkgroup plan in its own query. It now reads them
+      all in two, chunked.
+- **Not done: a saved copy of the built codeplug** between requests. With the build at
+  about 55 ms it isn't worth the risk of showing stale data after a pool or recipe change.
+- **Found on the way:** the 250-zone guard of 10c refused any zone edit of a pool whose
+  transforms made more zones than that. It is now 5,000.

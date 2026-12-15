@@ -72,6 +72,24 @@ class PoolEditRepository(private val jdbc: JdbcClient, private val json: JsonMap
             }
             .list()
 
+    /** The user's plans of many repeaters at once, as [plan] gives each, by repeater id. */
+    fun plans(accountId: Long, repeaterIds: Collection<Long>): Map<Long, List<PlanEntry>> =
+        repeaterIds.distinct().chunked(ID_CHUNK).flatMap { ids ->
+            jdbc.sql(
+                """
+                SELECT p.repeater_id, p.timeslot, t.id, t.network, t.number, t.name FROM repeater_plan_edit p JOIN talkgroup t ON t.id = p.talkgroup_id
+                WHERE p.account_id = :account AND p.repeater_id IN (:ids) ORDER BY p.repeater_id, p.timeslot, t.number, t.network
+                """,
+            ).param("account", accountId).param("ids", ids)
+                .query { rs, _ ->
+                    rs.getLong("repeater_id") to PlanEntry(
+                        YOUR_PLAN, Int.MAX_VALUE, rs.getInt("timeslot"), rs.getString("network"), rs.getInt("number"),
+                        rs.getString("name"), "STATIC", rs.getLong("id"),
+                    )
+                }
+                .list()
+        }.groupBy({ it.first }, { it.second })
+
     /** Replaces the user's plan: (talkgroup id, timeslot) entries. The edit record must exist unless [entries] is empty. */
     fun replacePlan(accountId: Long, repeaterId: Long, entries: List<Pair<Long, Int>>) {
         jdbc.sql("DELETE FROM repeater_plan_edit WHERE account_id = :account AND repeater_id = :id")
@@ -126,5 +144,8 @@ class PoolEditRepository(private val jdbc: JdbcClient, private val json: JsonMap
     companion object {
         /** The source name shown for a user's own plan. */
         const val YOUR_PLAN = "Your plan"
+
+        /** How many ids one batched read binds, well within PostgreSQL's 65,535 parameters. */
+        private const val ID_CHUNK = 5_000
     }
 }

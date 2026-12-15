@@ -91,18 +91,14 @@
     <td class="${if (zoneEdited) "table-warning" else ""}">
         @if(editor.owned)
             <div class="input-group input-group-sm flex-nowrap">
-            <select name="to" aria-label="zone of ${c.name}" class="form-select" style="min-width: 8rem"
-                    hx-post="${base}/zone?from=${from ?: ""}&${q}" hx-include="this" hx-trigger="change"
-                    hx-target="#editor-layout" hx-swap="outerHTML">
-                @for(z in editor.zones)
-                    <option value="${z.first}" selected="${z.first == from}">${z.second}</option>
-                @endfor
-                <option value="" selected="${from == null}">no zone</option>
-            </select>
+            <input name="to" value="${editor.zones.firstOrNull { it.first == from }?.second ?: ""}" list="zone-names"
+                   aria-label="zone of ${c.name}" placeholder="no zone" maxlength="32" class="form-control" style="min-width: 9rem"
+                   hx-post="${base}/zone?from=${from ?: ""}&${q}" hx-include="this" hx-trigger="change"
+                   hx-target="#editor-zones" hx-swap="outerHTML">
             @if(zoneEdited && editor.zoneUndoable(row))
                 <button type="button" class="btn btn-outline-secondary" title="Undo: back to the transforms' zone"
                         aria-label="Undo zone of ${c.name}" hx-post="${base}/zone/undo?${q}"
-                        hx-target="#editor-layout" hx-swap="outerHTML"><i class="bi bi-arrow-counterclockwise"></i></button>
+                        hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-counterclockwise"></i></button>
             @endif
             </div>
         @else
@@ -113,9 +109,9 @@
     <td class="text-end text-nowrap">
         @if(editor.owned && editor.isZone(zone))
             <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} up"
-                    hx-post="${base}/move?delta=-1&${q}" hx-target="#editor-layout" hx-swap="outerHTML"><i class="bi bi-arrow-up"></i></button>
+                    hx-post="${base}/move?delta=-1&${q}" hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-up"></i></button>
             <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} down"
-                    hx-post="${base}/move?delta=1&${q}" hx-target="#editor-layout" hx-swap="outerHTML"><i class="bi bi-arrow-down"></i></button>
+                    hx-post="${base}/move?delta=1&${q}" hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-down"></i></button>
         @endif
         @if(row.hidden)
             <span class="badge text-bg-secondary">hidden</span>

@@ -284,6 +284,29 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
             }
             .list()
 
+    /**
+     * The sources' talkgroup plans of many repeaters at once, as [plans] gives each, by repeater id;
+     * read in chunks, so selecting a large pool costs a few queries rather than one per repeater.
+     */
+    fun plans(repeaterIds: Collection<Long>, viewerId: Long): Map<Long, List<PlanEntry>> =
+        repeaterIds.distinct().chunked(ID_CHUNK).flatMap { ids ->
+            jdbc.sql(
+                """
+                SELECT a.repeater_id, s.name AS source_name, s.priority, a.timeslot, t.network, t.number, t.name, a.kind, t.id AS talkgroup_id
+                FROM talkgroup_assignment a JOIN talkgroup t ON t.id = a.talkgroup_id JOIN source s ON s.id = a.source_id
+                WHERE a.repeater_id IN (:ids) AND ${visibleSource("s")}
+                ORDER BY a.repeater_id, s.priority DESC, s.name, a.timeslot, t.number
+                """,
+            ).param("ids", ids).param("viewer", viewerId)
+                .query { rs, _ ->
+                    rs.getLong("repeater_id") to PlanEntry(
+                        rs.getString("source_name"), rs.getInt("priority"), rs.getInt("timeslot"), rs.getString("network"),
+                        rs.getInt("number"), rs.getString("name"), rs.getString("kind"), rs.getLong("talkgroup_id"),
+                    )
+                }
+                .list()
+        }.groupBy({ it.first }, { it.second })
+
     // --- reading the pool, scoped to a viewer -------------------------------------------
 
     fun repeaters(viewerId: Long, filter: PoolFilter, limit: Int): PoolPage<RepeaterSummary> {
@@ -585,6 +608,9 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
     private companion object {
         /** Any fixed number; it only has to be the same for every merge. */
         const val MERGE_LOCK = 1_480_001L
+
+        /** How many ids one batched read binds, well within PostgreSQL's 65,535 parameters. */
+        const val ID_CHUNK = 5_000
 
         /**
          * Whether the viewer `:viewer` may see source [alias] (ADR-0038): a shared feed, one of their

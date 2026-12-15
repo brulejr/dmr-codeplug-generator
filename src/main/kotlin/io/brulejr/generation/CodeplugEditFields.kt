@@ -61,8 +61,11 @@ fun checkChannelField(field: String, value: String?): Result<String?> {
     }
 }
 
-/** The most zones an edited layout holds. */
-const val EDIT_MAX_ZONES = 250
+/**
+ * The most zones an edited layout holds: a guard against absurd input only, well above what the
+ * transforms make of a large pool (one zone per site). Each radio's fit applies its own limit.
+ */
+const val EDIT_MAX_ZONES = 5_000
 
 /** The longest zone or channel id an edit names. */
 const val EDIT_MAX_ID = 100

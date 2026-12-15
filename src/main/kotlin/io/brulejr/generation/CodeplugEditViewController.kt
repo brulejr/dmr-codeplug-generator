@@ -40,10 +40,12 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 
 /**
- * The codeplug editor page (ADR-0045): a recipe's codeplug as its zones and a grid of its channels,
- * each editable cell saved on change and its row sent back; zone changes send back the zones and
- * the grid. Every request carries the grid's zone filter as `zone`. Viewers of a shared recipe get
- * the page without inputs, and a 404 for every change.
+ * The codeplug editor page (ADR-0045): a recipe's codeplug as its zones and a grid of its channels.
+ * The page sends the grid's first page; the next pages load as it scrolls, and the Zones body when
+ * its section first opens. Each editable cell saves on change and its row comes back; a zone change
+ * sends back the Zones body, with the grid's first page and the section headers out of band. Every
+ * request carries the grid's zone filter as `zone`. Viewers of a shared recipe get the page without
+ * inputs, and a 404 for every change.
  */
 @Controller
 class CodeplugEditViewController(
@@ -63,7 +65,7 @@ class CodeplugEditViewController(
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("recipeId", id)
         model.addAttribute("zone", zone)
-        model.addAttribute("budget", generationService.datafill().previewChannelRows)
+        model.addAttribute("pageRows", pageRows())
         try {
             val editor = codeplugEditService.editor(viewer(authentication), id, CodeplugEdits.COMMON)
             model.addAttribute("editor", editor)
@@ -76,10 +78,40 @@ class CodeplugEditViewController(
         return "generation/codeplugEditor"
     }
 
-    /** The zones and the grid, for the zone filter. */
+    /** The grid with its first page, for the zone filter. */
     @GetMapping("/recipes/{id}/codeplug/edit/grid")
-    fun grid(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = "") zone: String, model: Model): String =
-        layout(viewer(authentication), id, zone, model)
+    fun grid(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = "") zone: String, model: Model): String {
+        val editor = codeplugEditService.editor(viewer(authentication), id, CodeplugEdits.COMMON)
+        model.addAttribute("editor", editor)
+        model.addAttribute("zone", editor.filter(zone))
+        model.addAttribute("pageRows", pageRows())
+        return "generation/codeplugEditorGrid"
+    }
+
+    /** The grid's rows from [offset], one page, for its scrolling. */
+    @GetMapping("/recipes/{id}/codeplug/edit/rows")
+    fun rows(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = "") zone: String,
+        @RequestParam(defaultValue = "0") offset: Int,
+        model: Model,
+    ): String {
+        val editor = codeplugEditService.editor(viewer(authentication), id, CodeplugEdits.COMMON)
+        model.addAttribute("editor", editor)
+        model.addAttribute("zone", editor.filter(zone))
+        model.addAttribute("offset", offset.coerceAtLeast(0))
+        model.addAttribute("pageRows", pageRows())
+        return "generation/codeplugEditorRows"
+    }
+
+    /** The Zones body, when its section first opens. */
+    @GetMapping("/recipes/{id}/codeplug/edit/zones")
+    fun zones(authentication: Authentication, @PathVariable id: Long, model: Model): String {
+        model.addAttribute("editor", codeplugEditService.editor(viewer(authentication), id, CodeplugEdits.COMMON))
+        model.addAttribute("errors", emptyMap<String, String>())
+        return "generation/codeplugEditorZones"
+    }
 
     @PostMapping("/recipes/{id}/codeplug/edit/zones")
     fun addZone(authentication: Authentication, @PathVariable id: Long, @RequestParam zone: String?, @RequestParam name: String, model: Model): String =
@@ -149,10 +181,13 @@ class CodeplugEditViewController(
     fun undoZones(authentication: Authentication, @PathVariable id: Long, @RequestParam zone: String?, model: Model): String {
         val viewer = viewer(authentication)
         codeplugEditService.undoLayout(viewer, id, CodeplugEdits.COMMON)
-        return layout(viewer, id, zone.orEmpty(), model)
+        return changed(viewer, id, zone.orEmpty(), model)
     }
 
-    /** Moves a channel out of zone `from` (empty for no zone) to the end of zone `to` (empty for no zone). */
+    /**
+     * Moves a channel out of zone `from` (an id; empty for no zone) to the end of the zone named
+     * `to`, in any case (empty for no zone): zone names are unique, and the grid offers them by name.
+     */
     @PostMapping("/recipes/{id}/codeplug/edit/channels/{channelId}/zone")
     fun moveToZone(
         authentication: Authentication,
@@ -163,7 +198,10 @@ class CodeplugEditViewController(
         @RequestParam(defaultValue = "") to: String,
         model: Model,
     ): String = changeLayout(authentication, id, zone.orEmpty(), model) { layout, _ ->
-        layout.channelMoved(channelId, from.ifEmpty { null }, to.ifEmpty { null })
+        val name = to.trim()
+        val target = if (name.isEmpty()) null else layout.zones.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id
+            ?: throw CodeplugEditException(mapOf("zone" to "\"$name\" is not one of the zones: add it first"))
+        layout.channelMoved(channelId, from.ifEmpty { null }, target)
     }
 
     /** Moves a channel up or down within the zone the filter shows. */
@@ -271,17 +309,19 @@ class CodeplugEditViewController(
         } catch (e: CodeplugEditException) {
             e.errors
         }
-        return layout(viewer, id, zone, model, errors)
+        return changed(viewer, id, zone, model, errors)
     }
 
-    private fun layout(viewer: Account, id: Long, zone: String, model: Model, errors: Map<String, String> = emptyMap()): String {
+    private fun changed(viewer: Account, id: Long, zone: String, model: Model, errors: Map<String, String> = emptyMap()): String {
         val editor = codeplugEditService.editor(viewer, id, CodeplugEdits.COMMON)
         model.addAttribute("editor", editor)
         model.addAttribute("zone", editor.filter(zone))
-        model.addAttribute("budget", generationService.datafill().previewChannelRows)
+        model.addAttribute("pageRows", pageRows())
         model.addAttribute("errors", errors)
-        return "generation/codeplugEditorLayout"
+        return "generation/codeplugEditorChanged"
     }
+
+    private fun pageRows(): Int = generationService.datafill().editorPageRows
 
     private fun viewer(authentication: Authentication): Account = accountService.currentAccount(LoginIdentity.of(authentication))
 

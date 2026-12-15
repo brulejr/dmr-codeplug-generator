@@ -28,6 +28,12 @@ server:
   # Traefik terminates TLS in production; this makes redirects use https and the public
   # host name. Harmless without a proxy.
   forward-headers-strategy: framework
+  # Pages, fragments and JSON gzipped: the editor's grid and the codeplug preview are large and
+  # repetitive, and shrink about tenfold.
+  compression:
+    enabled: true
+    mime-types: text/html, text/css, text/javascript, application/javascript, application/json
+    min-response-size: 2KB
 
 gg:
   jte:
@@ -103,3 +109,5 @@ dmr:
     retention: 7d
     # Channels the recipe page's codeplug preview lists; later zones show counts only.
     preview-channel-rows: 2000
+    # Channels the codeplug editor sends at a time; the next ones load as the grid scrolls.
+    editor-page-rows: 100

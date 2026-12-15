@@ -83,8 +83,10 @@ class OrderTransformPlugin : TransformPlugin {
             ids.all { id -> byId[id]?.provenance?.candidateId?.let(ctx::candidate) is CandidateSimplex }
         fun sortIds(ids: List<String>) = ids.mapNotNull(byId::get).sortedWith(channelOrder).map { it.id }
         fun <T> sortGroups(groups: List<T>, name: (T) -> String, ids: (T) -> List<String>): List<T> {
+            // Worked out once per group, not at each comparison.
+            val simplex = groups.map { simplexLast && simplexOnly(ids(it)) }
             val keyed = groups.withIndex().sortedWith(
-                compareBy<IndexedValue<T>>({ simplexLast && simplexOnly(ids(it.value)) })
+                compareBy<IndexedValue<T>>({ simplex[it.index] })
                     .thenBy { if (byName) name(it.value).lowercase() else "" }
                     .thenBy { if (byName) name(it.value) else "" }
                     .thenBy { it.index },
@@ -95,7 +97,8 @@ class OrderTransformPlugin : TransformPlugin {
         val zones = sortGroups(input.zones.map { it.copy(channelIds = sortIds(it.channelIds)) }, { it.name }, { it.channelIds })
         val scanLists = sortGroups(input.scanLists.map { it.copy(channelIds = sortIds(it.channelIds)) }, { it.name }, { it.channelIds })
         val zoned = zones.flatMap { it.channelIds }.distinct()
-        val rest = input.channels.filter { it.id !in zoned.toSet() }.sortedWith(channelOrder)
+        val zonedIds = zoned.toSet()
+        val rest = input.channels.filter { it.id !in zonedIds }.sortedWith(channelOrder)
         // RX group lists keep no order of their own, so they go by name and stable id.
         val rxGroupLists = input.rxGroupLists.sortedWith(compareBy({ it.name.lowercase() }, { it.name }, { it.id }))
         return input.copy(channels = zoned.mapNotNull(byId::get) + rest, zones = zones, scanLists = scanLists, rxGroupLists = rxGroupLists)
