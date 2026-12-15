@@ -96,6 +96,42 @@ data class ZoneLayout(
         it.copy(channelIds = moved(it.channelIds, from, delta))
     }
 
+    // Undoing part of a layout against [original], the transforms' zones (ADR-0045).
+
+    /** Zone [zoneId] with the transforms' name again. */
+    fun nameUndone(zoneId: String, original: ZoneLayout): ZoneLayout = renamed(zoneId, original.zoneFrom(zoneId).name)
+
+    /**
+     * Zone [zoneId] with the transforms' channels again: those it gained leave it (to their own
+     * zone, or to no zone, when in no other), and those it lost come back from where they went.
+     */
+    fun channelsUndone(zoneId: String, original: ZoneLayout): ZoneLayout {
+        val restored = original.zoneFrom(zoneId).channelIds
+        val gained = zone(zoneId).channelIds - restored.toSet()
+        val originally = original.zones.associate { it.id to it.channelIds.toSet() }
+        var zones = zones.map { z ->
+            if (z.id == zoneId) z.copy(channelIds = restored)
+            else z.copy(channelIds = z.channelIds.filterNot { it in restored && it !in originally[z.id].orEmpty() })
+        }
+        var unzoned = unzoned - restored.toSet()
+        gained.filter { id -> zones.none { id in it.channelIds } }.forEach { id ->
+            val home = original.zoneOf(id)?.takeIf { home -> home != zoneId && zones.any { it.id == home } }
+            if (home == null) unzoned = unzoned + id
+            else zones = zones.map { if (it.id == home) it.copy(channelIds = it.channelIds + id) else it }
+        }
+        return copy(zones = zones, unzoned = unzoned)
+    }
+
+    /** Channel [channelId] moved from its first zone back to the transforms' first zone for it. */
+    fun zoneUndone(channelId: String, original: ZoneLayout): ZoneLayout {
+        val home = original.zoneOf(channelId)
+        if (home != null && zones.none { it.id == home }) throw CodeplugEditException(mapOf("zone" to "the channel came in was removed"))
+        return channelMoved(channelId, zoneOf(channelId), home)
+    }
+
+    private fun zoneFrom(zoneId: String): LayoutZone =
+        zones.firstOrNull { it.id == zoneId } ?: throw CodeplugEditException(mapOf("zone" to "was added by hand, so has nothing to go back to"))
+
     private fun zone(zoneId: String): LayoutZone =
         zones.firstOrNull { it.id == zoneId } ?: throw CodeplugEditException(mapOf("zone" to "is not a zone of this codeplug"))
 

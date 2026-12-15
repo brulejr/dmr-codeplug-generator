@@ -24,8 +24,10 @@ package io.brulejr.generation
 
 import io.brulejr.TestcontainersConfiguration
 import io.brulejr.security.TestLogins
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
@@ -158,6 +160,42 @@ class CodeplugEditorPageIntegrationTest(
     }
 
     @Test
+    fun `sections fold, edits are marked in each, and each section and part has its undo`() {
+        val page = page(alice)
+        page shouldContain "data-section=\"zones\""
+        page shouldContain "data-section=\"channels\" open"
+        page shouldNotContain "Undo channel edits"
+
+        // A saved cell brings the Channels section's "edited" and its undo, out of band.
+        cell(ridge, "f.name" to "Ridge Top").contentAsString.let {
+            it shouldContain "hx-swap-oob=\"outerHTML:#channels-status\""
+            it shouldContain "Undo channel edits"
+        }
+
+        val zoneIds = Regex("/codeplug/edit/zones/([^/\"]+)/name").findAll(page).map { it.groupValues[1] }.toList()
+        val home = zoneIds.first { grid(it).contains("id=\"row-$ridge\"") }
+        val other = zoneIds.first { it != home }
+        val renamed = post("/recipes/$recipe/codeplug/edit/zones/$home/name?zone=&name=Hills").contentAsString
+        renamed shouldContain "aria-label=\"Undo name of zone Hills\""
+        renamed shouldNotContain "Undo channels of zone"
+        val moved = post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=&from=$home&to=$other").contentAsString
+        moved shouldContain "Undo channels of zone Hills"
+        moved shouldContain "aria-label=\"Undo zone of Ridge Top\""
+
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone/undo?zone=").contentAsString shouldNotContain "Undo zone of Ridge Top"
+        zone(home) shouldContain ridge
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge/zone?zone=&from=$home&to=$other")
+        post("/recipes/$recipe/codeplug/edit/zones/$home/undo?zone=&field=channels").contentAsString shouldNotContain "Undo channels of zone"
+        post("/recipes/$recipe/codeplug/edit/zones/$home/undo?zone=&field=name").contentAsString shouldNotContain "value=\"Hills\""
+        zoneName(home) shouldNotBe "Hills"
+
+        // Undoing the channel edits keeps the zones.
+        post("/recipes/$recipe/codeplug/edit/channels/undo").getHeader("HX-Redirect") shouldBe "/recipes/$recipe/codeplug/edit"
+        edits()["channels"].isEmpty shouldBe true
+        edits()["zones"].isNull shouldBe false
+    }
+
+    @Test
     fun `unused edits are listed and deleted, and reset removes every edit`() {
         cell(ridge, "f.name" to "Ridge Top")
         mockMvc.put("/api/recipes/$recipe/codeplug/edits/hidden/ch-0-fm") {
@@ -193,6 +231,8 @@ class CodeplugEditorPageIntegrationTest(
             "/recipes/$recipe/codeplug/edit/zones?name=Bob",
             "/recipes/$recipe/codeplug/edit/zones/undo",
             "/recipes/$recipe/codeplug/edit/channels/$ridge/zone?to=",
+            "/recipes/$recipe/codeplug/edit/channels/$ridge/zone/undo",
+            "/recipes/$recipe/codeplug/edit/channels/undo",
         ).forEach { path ->
             mockMvc.post(path) { with(bob); with(csrf()); header("HX-Request", "true") }.andExpect { status { isNotFound() } }
         }

@@ -31,6 +31,7 @@ import io.brulejr.recipe.Recipe
  * @property rows every channel the transforms made, in the layout's order, hidden ones included
  * @property layout the zones as they apply: the edited layout, or the transforms' zones
  * @property laidOut whether the layer has an edited layout
+ * @property original the transforms' zones, which the edited layout is marked against
  * @property scanLists the scan list names the edited codeplug has, for the editor's suggestions
  * @property unused the edited channel ids the codeplug lacks now
  */
@@ -41,6 +42,7 @@ data class CodeplugEditorView(
     val rows: List<EditorRow>,
     val layout: ZoneLayout,
     val laidOut: Boolean,
+    val original: ZoneLayout,
     val scanLists: List<String>,
     val unused: List<String>,
 ) {
@@ -67,6 +69,27 @@ data class CodeplugEditorView(
 
     /** Whether [filter] picks one zone, whose channels can then be moved up and down. */
     fun isZone(filter: String): Boolean = layout.zones.any { it.id == filter }
+
+    /** Whether the layer edits a channel's fields or hides one, of the codeplug or gone from it. */
+    val channelsEdited: Boolean get() = unused.isNotEmpty() || rows.any { it.hidden || it.edited.isNotEmpty() }
+
+    /** Whether zone [zoneId] was added by hand. */
+    fun zoneAdded(zoneId: String): Boolean = original.zones.none { it.id == zoneId }
+
+    /** Whether zone [zoneId] has a name other than the transforms'. */
+    fun zoneRenamed(zoneId: String): Boolean = laidOut && name(original, zoneId)?.let { it != name(layout, zoneId) } ?: false
+
+    /** Whether zone [zoneId] holds other channels than the transforms', or in another order. */
+    fun zoneChannelsEdited(zoneId: String): Boolean = laidOut &&
+        original.zones.firstOrNull { it.id == zoneId }?.let { it.channelIds != layout.zones.firstOrNull { z -> z.id == zoneId }?.channelIds } ?: false
+
+    /** Whether [row]'s first zone is another than the transforms' for it. */
+    fun zoneEdited(row: EditorRow): Boolean = laidOut && row.zoneId != original.zoneOf(row.channel.id)
+
+    /** Whether [row] can go back to the transforms' zone for it: that zone is still laid out, or was none. */
+    fun zoneUndoable(row: EditorRow): Boolean = original.zoneOf(row.channel.id).let { it == null || layout.zones.any { z -> z.id == it } }
+
+    private fun name(of: ZoneLayout, zoneId: String): String? = of.zones.firstOrNull { it.id == zoneId }?.name
 
     /** How many channels zone [zoneId] holds. */
     fun count(zoneId: String): Int = layout.zones.firstOrNull { it.id == zoneId }?.channelIds?.size ?: 0

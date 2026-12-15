@@ -60,6 +60,9 @@ data class CodeplugEdits(
     fun withHidden(channelId: String, hidden: Boolean): CodeplugEdits =
         copy(hidden = if (hidden) this.hidden + channelId else this.hidden - channelId)
 
+    /** These edits without any channel's fields or hidden channels; the zone layout stays. */
+    fun withoutChannelEdits(): CodeplugEdits = copy(channels = emptyMap(), hidden = emptySet())
+
     /** These edits without any of [channelId]'s. */
     fun without(channelId: String): CodeplugEdits = copy(channels = channels - channelId, hidden = hidden - channelId)
 

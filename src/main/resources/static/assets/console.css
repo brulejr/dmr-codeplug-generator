@@ -258,3 +258,18 @@ tr[data-href] { cursor: pointer; }
 /* The login page has no frame: one card in the middle of the page. */
 .console-login { min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; }
 .console-login .card { width: 100%; max-width: 24rem; }
+
+/* A card that folds: its header is the <summary> of a <details class="card card-section">,
+   with a chevron at its end. console.js keeps each one open or closed as left. */
+.card-section > summary { cursor: pointer; list-style: none; }
+.card-section > summary::-webkit-details-marker { display: none; }
+.card-section > summary::after {
+  content: "\f282";
+  font-family: bootstrap-icons;
+  color: var(--bs-secondary-color);
+  margin-left: .25rem;
+}
+.card-section > summary .section-actions { margin-left: auto; display: flex; align-items: center; gap: .5rem; }
+.card-section:not(:has(.section-actions)) > summary::after { margin-left: auto; }
+.card-section[open] > summary::after { transform: rotate(180deg); }
+.card-section:not([open]) > summary { border-bottom: 0; }

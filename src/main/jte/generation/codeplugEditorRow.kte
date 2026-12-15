@@ -26,6 +26,7 @@
 @param editor: CodeplugEditorView
 @param row: EditorRow
 @param zone: String
+@param oob: Boolean = false
 
 <%-- One channel of the codeplug editor (ADR-0045): each editable cell saves on change and this row comes back. --%>
 !{val c = row.channel}
@@ -86,9 +87,11 @@
     </td>
     <td class="text-nowrap">${c.mode} @if(c.mode == "DMR")CC${c.colorCode} TS${c.timeslot}@else<span title="transmit / receive tone">${c.txTone ?: "no tone"} / ${c.rxTone ?: "no tone"}</span>@endif</td>
     <td>${c.talkgroup ?: ""}@if(c.rxGroupList != null)<div class="text-body-secondary">${c.rxGroupList}</div>@endif</td>
-    <td>
+    !{val zoneEdited = editor.zoneEdited(row)}
+    <td class="${if (zoneEdited) "table-warning" else ""}">
         @if(editor.owned)
-            <select name="to" aria-label="zone of ${c.name}" class="form-select form-select-sm" style="min-width: 8rem"
+            <div class="input-group input-group-sm flex-nowrap">
+            <select name="to" aria-label="zone of ${c.name}" class="form-select" style="min-width: 8rem"
                     hx-post="${base}/zone?from=${from ?: ""}&${q}" hx-include="this" hx-trigger="change"
                     hx-target="#editor-layout" hx-swap="outerHTML">
                 @for(z in editor.zones)
@@ -96,8 +99,15 @@
                 @endfor
                 <option value="" selected="${from == null}">no zone</option>
             </select>
+            @if(zoneEdited && editor.zoneUndoable(row))
+                <button type="button" class="btn btn-outline-secondary" title="Undo: back to the transforms' zone"
+                        aria-label="Undo zone of ${c.name}" hx-post="${base}/zone/undo?${q}"
+                        hx-target="#editor-layout" hx-swap="outerHTML"><i class="bi bi-arrow-counterclockwise"></i></button>
+            @endif
+            </div>
         @else
             ${row.zone ?: ""}
+            @if(zoneEdited)<span class="badge text-bg-warning ms-1">edited</span>@endif
         @endif
     </td>
     <td class="text-end text-nowrap">
@@ -118,3 +128,6 @@
         @endif
     </td>
 </tr>
+@if(oob)
+    @template.generation.codeplugEditorChannelsStatus(editor = editor, oob = true)
+@endif

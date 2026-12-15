@@ -83,7 +83,7 @@ class CodeplugEditViewController(
 
     @PostMapping("/recipes/{id}/codeplug/edit/zones")
     fun addZone(authentication: Authentication, @PathVariable id: Long, @RequestParam zone: String?, @RequestParam name: String, model: Model): String =
-        changeLayout(authentication, id, zone.orEmpty(), model) { it.withZone(name) }
+        changeLayout(authentication, id, zone.orEmpty(), model) { layout, _ -> layout.withZone(name) }
 
     @PostMapping("/recipes/{id}/codeplug/edit/zones/{zoneId}/name")
     fun renameZone(
@@ -93,7 +93,7 @@ class CodeplugEditViewController(
         @RequestParam zone: String?,
         @RequestParam name: String,
         model: Model,
-    ): String = changeLayout(authentication, id, zone.orEmpty(), model) { it.renamed(zoneId, name) }
+    ): String = changeLayout(authentication, id, zone.orEmpty(), model) { layout, _ -> layout.renamed(zoneId, name) }
 
     @PostMapping("/recipes/{id}/codeplug/edit/zones/{zoneId}/move")
     fun moveZone(
@@ -103,11 +103,46 @@ class CodeplugEditViewController(
         @RequestParam zone: String?,
         @RequestParam delta: Int,
         model: Model,
-    ): String = changeLayout(authentication, id, zone.orEmpty(), model) { it.zoneMoved(zoneId, delta) }
+    ): String = changeLayout(authentication, id, zone.orEmpty(), model) { layout, _ -> layout.zoneMoved(zoneId, delta) }
 
     @PostMapping("/recipes/{id}/codeplug/edit/zones/{zoneId}/remove")
     fun removeZone(authentication: Authentication, @PathVariable id: Long, @PathVariable zoneId: String, @RequestParam zone: String?, model: Model): String =
-        changeLayout(authentication, id, zone.orEmpty(), model) { it.withoutZone(zoneId) }
+        changeLayout(authentication, id, zone.orEmpty(), model) { layout, _ -> layout.withoutZone(zoneId) }
+
+    /** Undoes one part of a zone: `field=name` or `field=channels`, back to the transforms'. */
+    @PostMapping("/recipes/{id}/codeplug/edit/zones/{zoneId}/undo")
+    fun undoZone(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable zoneId: String,
+        @RequestParam zone: String?,
+        @RequestParam field: String,
+        model: Model,
+    ): String = changeLayout(authentication, id, zone.orEmpty(), model) { layout, original ->
+        when (field) {
+            "name" -> layout.nameUndone(zoneId, original)
+            "channels" -> layout.channelsUndone(zoneId, original)
+            else -> throw CodeplugEditException(mapOf(field to "is not a part of a zone to undo"))
+        }
+    }
+
+    /** Moves a channel back to the transforms' zone for it. */
+    @PostMapping("/recipes/{id}/codeplug/edit/channels/{channelId}/zone/undo")
+    fun undoChannelZone(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable channelId: String,
+        @RequestParam zone: String?,
+        model: Model,
+    ): String = changeLayout(authentication, id, zone.orEmpty(), model) { layout, original -> layout.zoneUndone(channelId, original) }
+
+    /** Removes every channel field edit and hidden channel, keeping the zones, then reloads the page. */
+    @PostMapping("/recipes/{id}/codeplug/edit/channels/undo")
+    fun undoChannels(authentication: Authentication, @PathVariable id: Long, response: HttpServletResponse): String {
+        codeplugEditService.undoChannels(viewer(authentication), id, CodeplugEdits.COMMON)
+        response.setHeader("HX-Redirect", "/recipes/$id/codeplug/edit")
+        return "ui/nothing"
+    }
 
     /** Drops the zone layout, so the transforms' zones show again. */
     @PostMapping("/recipes/{id}/codeplug/edit/zones/undo")
@@ -127,8 +162,8 @@ class CodeplugEditViewController(
         @RequestParam(defaultValue = "") from: String,
         @RequestParam(defaultValue = "") to: String,
         model: Model,
-    ): String = changeLayout(authentication, id, zone.orEmpty(), model) {
-        it.channelMoved(channelId, from.ifEmpty { null }, to.ifEmpty { null })
+    ): String = changeLayout(authentication, id, zone.orEmpty(), model) { layout, _ ->
+        layout.channelMoved(channelId, from.ifEmpty { null }, to.ifEmpty { null })
     }
 
     /** Moves a channel up or down within the zone the filter shows. */
@@ -140,7 +175,7 @@ class CodeplugEditViewController(
         @RequestParam zone: String,
         @RequestParam delta: Int,
         model: Model,
-    ): String = changeLayout(authentication, id, zone, model) { it.channelMovedWithin(zone, channelId, delta) }
+    ): String = changeLayout(authentication, id, zone, model) { layout, _ -> layout.channelMovedWithin(zone, channelId, delta) }
 
     /** Saves the cells sent as `f.<field>`; an empty scan list means none. The row comes back, with any refusal on its cells. */
     @PostMapping("/recipes/{id}/codeplug/edit/channels/{channelId}")
@@ -222,11 +257,13 @@ class CodeplugEditViewController(
         model.addAttribute("editor", editor)
         model.addAttribute("row", row.copy(errors = errors))
         model.addAttribute("zone", editor.filter(zone))
+        // The Channels section's "edited" and its undo follow the row, out of band.
+        model.addAttribute("oob", true)
         return "generation/codeplugEditorRow"
     }
 
     /** Applies [change] to the zone layout and sends back the zones and grid, with its refusal if any. */
-    private fun changeLayout(authentication: Authentication, id: Long, zone: String, model: Model, change: (ZoneLayout) -> ZoneLayout): String {
+    private fun changeLayout(authentication: Authentication, id: Long, zone: String, model: Model, change: (ZoneLayout, ZoneLayout) -> ZoneLayout): String {
         val viewer = viewer(authentication)
         val errors = try {
             codeplugEditService.changeLayout(viewer, id, CodeplugEdits.COMMON, change)

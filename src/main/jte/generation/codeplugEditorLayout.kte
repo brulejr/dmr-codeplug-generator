@@ -25,22 +25,25 @@
 @param budget: Int
 @param errors: Map<String, String> = mapOf()
 
-<%-- The codeplug editor's zones and channels (ADR-0045), swapped whole by the zone filter and every zone change. --%>
+<%-- The codeplug editor's Zones and Channels sections (ADR-0045), swapped whole by the zone filter and every zone change. --%>
 !{val base = "/recipes/${editor.recipe.id}/codeplug/edit"}
 !{val q = "zone=${zone}"}
 !{val unzoned = editor.rows.count { it.zoneId == null }}
 <div id="editor-layout">
-    <div class="card mb-4">
-        <div class="card-header d-flex align-items-center"><i class="bi bi-collection"></i>Zones
-            @if(editor.laidOut)<span class="badge text-bg-warning ms-2">edited</span>@endif
-            @if(editor.owned && editor.laidOut)
-                <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" hx-post="${base}/zones/undo?${q}"
-                        hx-target="#editor-layout" hx-swap="outerHTML"
-                        hx-confirm="Drop your zone changes and use the transforms' zones again?" data-confirm-label="Use the transforms' zones">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i>Undo zone edits
-                </button>
-            @endif
-        </div>
+    <details class="card card-section mb-4" data-section="zones">
+        <summary class="card-header"><i class="bi bi-collection"></i>Zones
+            <span class="badge text-bg-secondary">${editor.layout.zones.size}</span>
+            <span class="section-actions">
+                @if(editor.laidOut)<span class="badge text-bg-warning">edited</span>@endif
+                @if(editor.owned && editor.laidOut)
+                    <button type="button" class="btn btn-sm btn-outline-secondary fw-normal" hx-post="${base}/zones/undo?${q}"
+                            hx-target="#editor-layout" hx-swap="outerHTML"
+                            hx-confirm="Drop your zone changes and use the transforms' zones again?" data-confirm-label="Use the transforms' zones">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>Undo zone edits
+                    </button>
+                @endif
+            </span>
+        </summary>
         <div class="card-body">
             @if(errors.isNotEmpty())
                 <div class="alert alert-danger py-2" role="alert">
@@ -53,17 +56,40 @@
                 <tbody>
                 @for(entry in editor.layout.zones.withIndex())
                     !{val z = entry.value}
+                    !{val renamed = editor.zoneRenamed(z.id)}
+                    !{val moved = editor.zoneChannelsEdited(z.id)}
+                    !{val count = "${z.channelIds.size} ${if (z.channelIds.size == 1) "channel" else "channels"}"}
                     <tr>
-                        <td style="min-width: 14rem">
+                        <td style="min-width: 14rem" class="${if (renamed) "table-warning" else ""}">
                             @if(editor.owned)
-                                <input name="name" value="${z.name}" maxlength="32" aria-label="name of zone ${z.name}"
-                                       class="form-control form-control-sm" hx-post="${base}/zones/${z.id}/name?${q}" hx-include="this"
-                                       hx-trigger="change" hx-target="#editor-layout" hx-swap="outerHTML">
+                                <div class="input-group input-group-sm flex-nowrap">
+                                    <input name="name" value="${z.name}" maxlength="32" aria-label="name of zone ${z.name}"
+                                           class="form-control" hx-post="${base}/zones/${z.id}/name?${q}" hx-include="this"
+                                           hx-trigger="change" hx-target="#editor-layout" hx-swap="outerHTML">
+                                    @if(renamed)
+                                        <button type="button" class="btn btn-outline-secondary" title="Undo: back to the transforms' name"
+                                                aria-label="Undo name of zone ${z.name}" hx-post="${base}/zones/${z.id}/undo?field=name&${q}"
+                                                hx-target="#editor-layout" hx-swap="outerHTML"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                    @endif
+                                </div>
                             @else
                                 ${z.name}
+                                @if(renamed)<span class="badge text-bg-warning ms-1">edited</span>@endif
                             @endif
                         </td>
-                        <td class="text-body-secondary text-nowrap">${z.channelIds.size} ${if (z.channelIds.size == 1) "channel" else "channels"}</td>
+                        <td class="text-body-secondary text-nowrap ${if (moved) "table-warning" else ""}">
+                            ${count}
+                            @if(editor.zoneAdded(z.id))<span class="badge text-bg-warning ms-1">added</span>@endif
+                            @if(moved)
+                                @if(editor.owned)
+                                    <button type="button" class="btn btn-sm btn-outline-secondary ms-1" title="Undo: back to the transforms' channels"
+                                            aria-label="Undo channels of zone ${z.name}" hx-post="${base}/zones/${z.id}/undo?field=channels&${q}"
+                                            hx-target="#editor-layout" hx-swap="outerHTML"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                @else
+                                    <span class="badge text-bg-warning ms-1">edited</span>
+                                @endif
+                            @endif
+                        </td>
                         <td class="text-end text-nowrap">
                             @if(editor.owned)
                                 <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move zone ${z.name} up"
@@ -93,11 +119,14 @@
                 </form>
             @endif
         </div>
-    </div>
-    <div class="card">
-        <div class="card-header"><i class="bi bi-pencil-square"></i>Channels</div>
+    </details>
+    <details class="card card-section" data-section="channels" open>
+        <summary class="card-header"><i class="bi bi-pencil-square"></i>Channels
+            <span class="badge text-bg-secondary">${editor.rows.size}</span>
+            @template.generation.codeplugEditorChannelsStatus(editor = editor)
+        </summary>
         <div class="card-body">
             @template.generation.codeplugEditorGrid(editor = editor, zone = zone, budget = budget)
         </div>
-    </div>
+    </details>
 </div>

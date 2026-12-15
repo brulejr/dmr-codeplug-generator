@@ -122,6 +122,14 @@ class CodeplugEditController(
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
     ): CodeplugEditsView = codeplugEditService.undoLayout(viewer(authentication), id, layer)
 
+    /** Removes every channel field edit and hidden channel, keeping the zone layout. */
+    @DeleteMapping("/channels")
+    fun undoChannels(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+    ): CodeplugEditsView = codeplugEditService.undoChannels(viewer(authentication), id, layer)
+
     /** Removes every edit of the layer. */
     @DeleteMapping
     fun reset(

@@ -108,17 +108,19 @@ class CodeplugEditService(private val recipeService: RecipeService, private val 
 
     /**
      * Changes the layer's zone layout as the editor does: [change] gets the layout as it applies now
-     * (the transforms' zones before the first change) and returns the one to save.
+     * (the transforms' zones before the first change) and the transforms' zones, and returns the
+     * layout to save.
      *
      * @throws CodeplugEditException if [change] or the layout it makes is refused; nothing is saved then
      * @throws NoSuchElementException if the recipe is not the viewer's, or has no such layer
      * @throws GenerationRefusedException when the codeplug cannot be built
      */
-    fun changeLayout(viewer: Account, recipeId: Long, layer: String, change: (ZoneLayout) -> ZoneLayout): CodeplugEditsView {
+    fun changeLayout(viewer: Account, recipeId: Long, layer: String, change: (ZoneLayout, ZoneLayout) -> ZoneLayout): CodeplugEditsView {
         val recipe = recipeService.recipe(viewer, recipeId)
         checkLayer(layer)
         val edits = recipeService.codeplugEdits(recipe, layer)
-        val next = change(CodeplugEditor.layout(build(viewer, recipe).transformed, edits))
+        val transformed = build(viewer, recipe).transformed
+        val next = change(CodeplugEditor.layout(transformed, edits), CodeplugEditor.layout(transformed, CodeplugEdits()))
         return setLayout(viewer, recipeId, layer, next.zones, next.unzoned)
     }
 
@@ -159,6 +161,7 @@ class CodeplugEditService(private val recipeService: RecipeService, private val 
             rows = rows,
             layout = layout,
             laidOut = edits.zones != null,
+            original = CodeplugEditor.layout(transformed, CodeplugEdits()),
             scanLists = built.ir.scanLists.map { it.name }.distinct().sorted(),
             unused = edits.channelIds().filterNot { it in present }.sorted(),
         )
@@ -168,6 +171,13 @@ class CodeplugEditService(private val recipeService: RecipeService, private val 
     fun forget(viewer: Account, recipeId: Long, layer: String, channelId: String): CodeplugEditsView {
         val recipe = owned(viewer, recipeId, layer, channelId)
         return save(recipe, layer) { it.without(channelId) }
+    }
+
+    /** Removes every channel field edit and hidden channel of the layer, keeping its zone layout. */
+    fun undoChannels(viewer: Account, recipeId: Long, layer: String): CodeplugEditsView {
+        val recipe = recipeService.recipe(viewer, recipeId)
+        checkLayer(layer)
+        return save(recipe, layer) { it.withoutChannelEdits() }
     }
 
     /** Removes every edit of the layer. */

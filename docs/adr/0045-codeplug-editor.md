@@ -229,7 +229,21 @@ Building zone editing settled these details:
     - Zone changes send back the panel and the grid together, with a refusal on the panel.
       Every request carries the filter as `zone`, and a filter for a zone that is gone falls
       back to every zone.
-- **Routes.** The API gains `PUT .../zones` (the whole layout) and `DELETE .../zones`
-  (undo). The page posts to `.../zones` (add), `.../zones/{zoneId}/name`, `/move?delta=`,
+- **One way to show edits, everywhere on the page** (the owner's review of 10c):
+    - Each section (Zones, Channels, unused edits) is a card that folds. Zones and unused
+      edits start folded, Channels open; each stays as the owner left it, through swaps
+      and reloads, for the browser session.
+    - A section with edits has an "edited" tag on its title and, for the owner, its undo:
+      **Undo zone edits** drops the layout, and **Undo channel edits** drops every channel
+      field edit and hidden channel but keeps the layout. A cell save updates the
+      Channels title out of band.
+    - An edited cell is highlighted with its own undo: a channel's fields, as in 10b; a
+      zone's name (back to the transforms' name); a zone's channels (back to the
+      transforms' channels: those it gained go to their own zone, or to no zone when in no
+      other, and those it lost come back); and a channel's zone (back to the transforms'
+      zone, while that zone is still laid out). A zone added by hand is tagged "added".
+- **Routes.** The API gains `PUT .../zones` (the whole layout), `DELETE .../zones` (undo)
+  and `DELETE .../channels` (undo the channel edits). The page posts to `.../zones` (add), `.../zones/{zoneId}/name`, `/move?delta=`,
   `/remove`, `.../zones/undo`, `.../channels/{channelId}/zone?from=&to=` and
-  `.../channels/{channelId}/move?delta=`.
+  `.../channels/{channelId}/move?delta=`, with the undos `.../zones/{zoneId}/undo?field=name`
+  or `channels`, `.../channels/{channelId}/zone/undo` and `.../channels/undo`.

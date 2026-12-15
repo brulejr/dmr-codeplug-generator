@@ -208,6 +208,12 @@ class CodeplugEditIntegrationTest(
         shrunk["entries"].toList().map { it["code"].asString() } shouldNotContain "EDIT_UNUSED"
         edits(alice)["zones"][0]["channelIds"].toList().map { it.asString() } shouldContainExactly listOf(hill, ridge)
 
+        // Undoing the channel edits leaves the layout.
+        patch(valley(), """{"name": "Valley Low"}""").andExpect { status { isOk() } }
+        mockMvc.delete("/api/recipes/$recipe/codeplug/edits/channels") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
+        edits(alice)["channels"].isEmpty shouldBe true
+        zones(preview(alice)).map { it.first } shouldContainExactly listOf("Mine", "New")
+
         mockMvc.delete("/api/recipes/$recipe/codeplug/edits/zones") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
         zones(preview(alice)).map { it.first } shouldContainExactly transformed.map { it.first }
         edits(alice)["zones"].isNull shouldBe true
@@ -229,6 +235,8 @@ class CodeplugEditIntegrationTest(
         }.andExpect { status { isNotFound() } }
         mockMvc.delete("/api/recipes/$recipe/codeplug/edits/zones") { with(bob); with(csrf()) }.andExpect { status { isNotFound() } }
     }
+
+    private fun valley(): String = ids.getValue("Valley")
 
     private fun layout(body: String): ResultActionsDsl =
         mockMvc.put("/api/recipes/$recipe/codeplug/edits/zones") {

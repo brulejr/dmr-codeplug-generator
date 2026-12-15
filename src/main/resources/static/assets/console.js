@@ -177,8 +177,35 @@
 
   // ---- the page, and every piece of content htmx adds later ----
 
+  // ---- folding cards (details[data-section]): each stays open or closed as left, for the
+  // page, through the swaps that replace it ----
+
+  function sectionKey(el) { return 'section:' + location.pathname + ':' + el.getAttribute('data-section'); }
+
+  document.addEventListener('toggle', function (event) {
+    var el = event.target;
+    if (!el.matches || !el.matches('details[data-section]')) return;
+    try { sessionStorage.setItem(sectionKey(el), el.open ? 'open' : 'closed'); } catch (e) { /* private window */ }
+  }, true);
+
+  // A control in a folding card's header acts without folding the card.
+  document.addEventListener('click', function (event) {
+    if (event.target.closest && event.target.closest('details[data-section] > summary button')) event.preventDefault();
+  }, true);
+
+  function restoreSections(root) {
+    var sections = Array.prototype.slice.call(root.querySelectorAll('details[data-section]'));
+    if (root.matches && root.matches('details[data-section]')) sections.push(root);
+    sections.forEach(function (el) {
+      var state = null;
+      try { state = sessionStorage.getItem(sectionKey(el)); } catch (e) { /* private window */ }
+      if (state) el.open = state === 'open';
+    });
+  }
+
   function prepare(root) {
     formatTimes(root);
+    if (root.querySelectorAll) restoreSections(root);
     if (root.querySelectorAll) {
       root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
         bootstrap.Tooltip.getOrCreateInstance(el);

@@ -38,7 +38,7 @@ import io.kotest.matchers.maps.shouldContainKey
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
-/** Step 10c: an edited zone layout, replayed over a codeplug that changes (ADR-0045). */
+/** Step 10c: an edited zone layout, replayed over a codeplug that changes, and undone in parts (ADR-0045). */
 class CodeplugEditorLayoutTest {
     private val editor = CodeplugEditor("edit:common")
 
@@ -127,6 +127,31 @@ class CodeplugEditorLayoutTest {
 
         shouldThrow<CodeplugEditException> { l.renamed("zone-gone", "X") }.errors shouldContainKey "zone"
         shouldThrow<CodeplugEditException> { l.channelMoved("ch-3-fm", "zone-vt", null) }.errors shouldContainKey "channel"
+    }
+
+    @Test
+    fun `parts of a layout go back to the transforms' zones`() {
+        val original = CodeplugEditor.layout(ir, CodeplugEdits())
+        val edited = original.renamed("zone-nh", "Hills").channelMoved("ch-1-fm", "zone-vt", "zone-nh").channelMoved("ch-4-fm", null, "zone-nh")
+        edited.zones[1].channelIds shouldContainExactly listOf("ch-3-fm", "ch-1-fm", "ch-4-fm")
+
+        edited.nameUndone("zone-nh", original).zones[1].name shouldBe "NH Testville"
+        // Hill's channels as the transforms made them: Ridge back to VT, Simplex to no zone.
+        val undone = edited.channelsUndone("zone-nh", original)
+        undone.zones.map { it.channelIds } shouldContainExactly listOf(listOf("ch-2-fm", "ch-1-fm"), listOf("ch-3-fm"))
+        undone.unzoned shouldContainExactly listOf("ch-4-fm")
+        // A channel taken back from where it went.
+        original.channelMoved("ch-3-fm", "zone-nh", "zone-vt").channelsUndone("zone-nh", original).zones.map { it.channelIds } shouldContainExactly
+            listOf(listOf("ch-1-fm", "ch-2-fm"), listOf("ch-3-fm"))
+
+        val back = edited.zoneUndone("ch-1-fm", original).zoneUndone("ch-4-fm", original)
+        back.zones.map { it.channelIds } shouldContainExactly listOf(listOf("ch-2-fm", "ch-1-fm"), listOf("ch-3-fm"))
+        back.unzoned shouldContainExactly listOf("ch-4-fm")
+
+        shouldThrow<CodeplugEditException> { edited.withZone("Spare").nameUndone("zone-spare", original) }
+        shouldThrow<CodeplugEditException> { edited.withoutZone("zone-vt").zoneUndone("ch-2-fm", original) }.errors shouldContainKey "zone"
+        CodeplugEdits().withFields("ch-1-fm", mapOf("name" to "X")).withHidden("ch-2-fm", true).withLayout(layout.zones)
+            .withoutChannelEdits() shouldBe CodeplugEdits().withLayout(layout.zones)
     }
 
     @Test
