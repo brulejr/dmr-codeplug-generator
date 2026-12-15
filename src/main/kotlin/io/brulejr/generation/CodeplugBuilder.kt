@@ -30,15 +30,18 @@ import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.RadioSettings
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportSink
+import io.brulejr.pluginapi.target.DeviceLimits
 import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.pluginapi.transform.TransformContext
+import io.brulejr.recipe.CodeplugEdits
 import io.brulejr.recipe.Recipe
 import io.brulejr.recipe.RecipeService
 
 /**
- * The first three steps of a generation (PLAN.md §5.1): select from the viewer's pool, expand
- * (ADR-0013), and run the recipe's transform chain with [DeviceProfile] as the transforms'
- * device. A generation fits and writes what this makes; the preview shows it (ADR-0032).
+ * The first steps of a generation (PLAN.md §5.1): select from the viewer's pool, expand
+ * (ADR-0013), run the recipe's transform chain with [DeviceProfile] as the transforms' device,
+ * and replay the recipe's common codeplug edits (ADR-0045). A generation fits and writes what
+ * this makes; the preview shows it (ADR-0032).
  */
 class CodeplugBuilder(
     private val recipeService: RecipeService,
@@ -47,6 +50,7 @@ class CodeplugBuilder(
 
     /**
      * @param onStep told as each step starts: `select`, `expand` (with the repeater count) or `transform`
+     *   (which covers the common edits too)
      * @throws IllegalStateException when a transform of the chain is not loaded or has bad settings
      */
     fun build(
@@ -68,7 +72,10 @@ class CodeplugBuilder(
         val expandedEntries = entries.toList()
         onStep("transform", selection.candidates.repeaters.size)
         val transformed = transform(expansion.ir, recipe, profile, entries) { selection.candidates.candidate(it) }
-        return BuiltCodeplug(selection, transformed, entries.toList(), expansion.ir, expandedEntries)
+        val (edited, editEntries) = CodeplugEditor(CodeplugEditor.stage(CodeplugEdits.COMMON))
+            .apply(transformed, recipeService.codeplugEdits(recipe, CodeplugEdits.COMMON))
+        entries += editEntries
+        return BuiltCodeplug(selection, edited, entries.toList(), expansion.ir, expandedEntries, transformed)
     }
 
     private fun transform(
@@ -95,5 +102,13 @@ class CodeplugBuilder(
                 override fun candidate(id: String) = candidate(id)
             },
         )
+    }
+
+    companion object {
+        /** The preview's radio settings: expansion needs some, and the preview never shows or writes them. */
+        val PREVIEW_SETTINGS = RadioSettings(callsign = "PREVIEW", dmrId = 1)
+
+        /** The transforms' device in the preview: a radio without limits, so nothing is fitted (ADR-0032). */
+        val NO_RADIO = DeviceProfile(id = "none", name = "No radio", limits = DeviceLimits.NONE)
     }
 }

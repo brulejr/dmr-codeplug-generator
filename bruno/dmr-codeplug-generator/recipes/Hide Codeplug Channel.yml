@@ -1,0 +1,24 @@
+info:
+  name: Hide Codeplug Channel
+  type: http
+  seq: 23
+
+http:
+  method: PUT
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/codeplug/edits/hidden/{{channel_id}}?layer=common"
+  body:
+    type: json
+    data: |-
+      {
+        "hidden": true
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

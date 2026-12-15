@@ -1,0 +1,62 @@
+/*
+ * Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package io.brulejr.recipe
+
+/**
+ * One layer of a recipe's hand edits to its codeplug (ADR-0045), keyed by the codeplug's stable
+ * ids, stored as `recipe_codeplug_edit.edits`. Values are text, as the editor and the API take them.
+ *
+ * @property v the document's version
+ * @property channels per channel id, its edited fields; a null value clears the field
+ * @property hidden the ids of the channels this layer leaves out, in no particular order
+ */
+data class CodeplugEdits(
+    val v: Int = VERSION,
+    val channels: Map<String, Map<String, String?>> = emptyMap(),
+    val hidden: Set<String> = emptySet(),
+) {
+    fun isEmpty(): Boolean = channels.isEmpty() && hidden.isEmpty()
+
+    /** These edits with [channelId]'s [fields] set, over its earlier ones. */
+    fun withFields(channelId: String, fields: Map<String, String?>): CodeplugEdits =
+        copy(channels = channels + (channelId to channels[channelId].orEmpty() + fields))
+
+    /** These edits without [channelId]'s edit to [field]. */
+    fun withoutField(channelId: String, field: String): CodeplugEdits {
+        val left = channels[channelId].orEmpty() - field
+        return copy(channels = if (left.isEmpty()) channels - channelId else channels + (channelId to left))
+    }
+
+    fun withHidden(channelId: String, hidden: Boolean): CodeplugEdits =
+        copy(hidden = if (hidden) this.hidden + channelId else this.hidden - channelId)
+
+    /** The channel ids these edits name. */
+    fun channelIds(): Set<String> = channels.keys + hidden
+
+    companion object {
+        const val VERSION = 1
+
+        /** The layer replayed after the transform chain, for every radio of the recipe. */
+        const val COMMON = "common"
+    }
+}

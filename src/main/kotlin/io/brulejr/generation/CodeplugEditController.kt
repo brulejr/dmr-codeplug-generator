@@ -1,0 +1,115 @@
+/*
+ * Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package io.brulejr.generation
+
+import io.brulejr.account.Account
+import io.brulejr.account.AccountService
+import io.brulejr.account.LoginIdentity
+import io.brulejr.recipe.CodeplugEdits
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.Authentication
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+
+/**
+ * A recipe's hand edits to its codeplug (ADR-0045), one layer at a time: `?layer=common`, the
+ * default and, in step 10a, the only one. Reading needs a recipe the viewer owns or has been
+ * shared; every change needs one they own, and is a 404 otherwise.
+ */
+@RestController
+@RequestMapping("/api/recipes/{id}/codeplug/edits")
+class CodeplugEditController(
+    private val codeplugEditService: CodeplugEditService,
+    private val accountService: AccountService,
+) {
+
+    /** The layer's edits, with `unused` naming the edited channels the codeplug lacks now. */
+    @GetMapping
+    fun edits(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+    ): CodeplugEditsView = codeplugEditService.edits(viewer(authentication), id, layer)
+
+    /** Sets channel fields: `{"name": "Parrot Hill", "scanList": null}`; null clears the scan list. */
+    @PatchMapping("/channels/{channelId}")
+    fun setFields(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable channelId: String,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestBody fields: Map<String, String?>,
+    ): CodeplugEditsView = codeplugEditService.setFields(viewer(authentication), id, layer, channelId, fields)
+
+    /** Undoes the edit to one field of a channel. */
+    @DeleteMapping("/channels/{channelId}/{field}")
+    fun undo(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable channelId: String,
+        @PathVariable field: String,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+    ): CodeplugEditsView = codeplugEditService.undo(viewer(authentication), id, layer, channelId, field)
+
+    /** Hides a channel or shows it again: `{"hidden": true}`. */
+    @PutMapping("/hidden/{channelId}")
+    fun setHidden(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable channelId: String,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestBody body: Map<String, Boolean>,
+    ): CodeplugEditsView {
+        val hidden = body["hidden"] ?: throw CodeplugEditException(mapOf("hidden" to "is required: true or false"))
+        return codeplugEditService.setHidden(viewer(authentication), id, layer, channelId, hidden)
+    }
+
+    /** Removes every edit of the layer. */
+    @DeleteMapping
+    fun reset(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+    ): CodeplugEditsView = codeplugEditService.reset(viewer(authentication), id, layer)
+
+    @ExceptionHandler(CodeplugEditException::class)
+    fun refused(e: CodeplugEditException): ResponseEntity<Map<String, Any>> = ResponseEntity.badRequest().body(mapOf("errors" to e.errors))
+
+    @ExceptionHandler(NoSuchElementException::class)
+    fun notFound(): ResponseEntity<Void> = ResponseEntity.notFound().build()
+
+    @ExceptionHandler(GenerationRefusedException::class)
+    fun cannotBuild(e: GenerationRefusedException): ResponseEntity<Map<String, Any?>> =
+        ResponseEntity.status(HttpStatus.CONFLICT).body(mapOf("error" to e.message))
+
+    private fun viewer(authentication: Authentication): Account = accountService.currentAccount(LoginIdentity.of(authentication))
+}

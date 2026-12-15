@@ -47,6 +47,7 @@ import java.time.Instant
 /** A user's recipes: saved, checked against the loaded plugins, and previewed against the pool. */
 class RecipeService(
     private val repository: RecipeRepository,
+    private val edits: CodeplugEditRepository,
     private val files: RecipeFileStore,
     private val pluginService: PluginService,
     private val ingestService: IngestService,
@@ -146,7 +147,11 @@ class RecipeService(
         val spec = original.spec.copy(selection = selection.copy(sourceIds = kept))
         val filesLeftOut = repository.files(original.id).map { it.target }.distinct()
         val copyId = transactions.execute {
-            repository.insert(viewer.id!!, copyName(viewer, original.name), original.targets, spec, Instant.now(clock))
+            val now = Instant.now(clock)
+            repository.insert(viewer.id!!, copyName(viewer, original.name), original.targets, spec, now).also { id ->
+                // The codeplug's hand edits are part of the recipe (ADR-0045).
+                edits.copy(original.id, id, now)
+            }
         }!!
         val unseen = selection.sourceIds.size - kept.size
         return RecipeCopy(recipe(viewer, copyId), unseen, filesLeftOut, leftOutNotes(unseen, filesLeftOut))
@@ -195,12 +200,21 @@ class RecipeService(
         transactions.executeWithoutResult {
             repository.update(id, form.name.trim(), targets, spec, Instant.now(clock))
             dropped.forEach { repository.deleteFile(id, it.target, it.key) }
+            // A radio's codeplug edits go with its target (ADR-0045).
+            edits.deleteOtherLayers(id, kept + CodeplugEdits.COMMON)
         }
         dropped.forEach { files.deleteFile(id, it.target, it.key) }
         return RecipeResult(recipe(viewer, id), emptyMap())
     }
 
-    /** Deletes the recipe with its targets' files. */
+    /** [recipe]'s hand edits to its codeplug in [layer] (ADR-0045); none when it has none. */
+    fun codeplugEdits(recipe: Recipe, layer: String): CodeplugEdits = edits.edits(recipe.id, layer)
+
+    /** Keeps [recipe]'s edits in [layer]; the caller has checked the recipe is the viewer's own. */
+    fun saveCodeplugEdits(recipe: Recipe, layer: String, layerEdits: CodeplugEdits) =
+        edits.save(recipe.id, layer, layerEdits, Instant.now(clock))
+
+    /** Deletes the recipe with its targets' files; its codeplug edits go with it in the database. */
     fun delete(viewer: Account, id: Long) {
         val recipe = recipe(viewer, id)
         repository.delete(recipe.id)

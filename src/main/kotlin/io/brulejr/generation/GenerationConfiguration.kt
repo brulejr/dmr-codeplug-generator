@@ -59,6 +59,10 @@ class GenerationConfiguration {
         CodeplugBuilder(recipeService, pluginService)
 
     @Bean
+    fun codeplugEditService(recipeService: RecipeService, codeplugBuilder: CodeplugBuilder): CodeplugEditService =
+        CodeplugEditService(recipeService, codeplugBuilder)
+
+    @Bean
     fun generationService(
         generationRepository: GenerationRepository,
         recipeService: RecipeService,

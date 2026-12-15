@@ -141,3 +141,33 @@ list ids come from their names.
   for example a name cut back. After the fit, with checks against the profile, what the
   owner types is what the radio gets.
 - **Edit the generated files:** gone on the next generation, and one format per radio.
+
+## Amendment for step 10a (proposed)
+
+Building the edit model settled details the decision above left open:
+
+- **Where the code lives.** The edits are part of the recipe, so the `recipe` feature keeps
+  them: `CodeplugEdits` and `CodeplugEditRepository`. Copy and a target's removal handle
+  them there, and `RecipeService` reads and saves them. Replaying, checking and the API
+  build the codeplug, so they live in the `generation` feature: `CodeplugEditor`,
+  `CodeplugEditService` and `CodeplugEditController`. `CodeplugBuilder` replays the common
+  layer after the transforms, so previews and generations get the same codeplug.
+- **Values.**
+    - Names and scan list names have their spaces tidied and are at most 32 characters.
+      A radio's fit shortens them further.
+    - Power and bandwidth are taken in any case and stored in lower case.
+    - Only the scan list can be cleared (`null`, meaning no scan list).
+    - A field the edit cannot set is refused by name, and nothing is saved then.
+- **Scan lists.** A scan list edit takes the channel out of every list. It then puts the
+  channel in the list with that name, ignoring case, or in a new list with that name.
+- **What edits empty is left out.**
+    - A zone or scan list that held channels until the edits took them all is left out and
+      reported as `EDIT_EMPTIED`. One that was already empty is left alone.
+    - Bandwidth set on a DMR channel is ignored and reported as `EDIT_IGNORED`.
+- **Unused edits are found when read, not when saved.** Saving doesn't check that the
+  channel exists, as the pool can change at any time. `GET` builds the codeplug from the
+  viewer's pool to list `unused`, and answers 409 when it cannot be built. Every build also
+  reports unused edits as `EDIT_UNUSED`.
+- **Step 10a offers the common layer only:** any other `?layer=` is a 404 until step 10e.
+  Saving reads, changes and writes the layer. With one owner per recipe, the last save
+  wins.

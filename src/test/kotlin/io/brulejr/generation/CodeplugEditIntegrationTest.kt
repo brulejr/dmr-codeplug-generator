@@ -1,0 +1,246 @@
+/*
+ * Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package io.brulejr.generation
+
+import io.brulejr.TestcontainersConfiguration
+import io.brulejr.security.TestLogins
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
+import org.springframework.mock.web.MockMultipartFile
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.delete
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.multipart
+import org.springframework.test.web.servlet.patch
+import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import java.io.ByteArrayInputStream
+import java.util.UUID
+import java.util.zip.ZipInputStream
+
+/** Step 10a: a recipe's common codeplug edits, replayed over the pool (ADR-0045). */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration::class)
+class CodeplugEditIntegrationTest(
+    @Autowired private val mockMvc: MockMvc,
+    @Autowired private val json: JsonMapper,
+) {
+    private val tag = UUID.randomUUID().toString().take(8)
+    private val alice = login("alice-$tag")
+    private val bob = login("bob-$tag")
+    private val radio = "target-dm32uv-cps/dm32uv"
+    private val csv = "kind,name,callsign,rx_mhz,tx_mhz,mode,color_code,ctcss_tx,ctcss_rx,city,region,country,network,talkgroups\n" +
+        "repeater,Hill,N0CALL,442.1125,447.1125,DMR,1,,,Sampleton,VT,US,BrandMeister,TS1:9990\n" +
+        "repeater,Ridge,N1CALL,146.6400,146.0400,FM,,100.0,100.0,Testville,NH,US,,\n" +
+        "repeater,Valley,N2CALL,146.7000,146.1000,FM,,100.0,100.0,Testville,NH,US,,\n"
+    private val source = source()
+    private val recipe = recipe()
+
+    /** The channel ids of the recipe's codeplug by name, as the common view shows them before any edit. */
+    private val ids: Map<String, String> = preview(alice)["channels"].toList().associate { it["name"].asString() to it["id"].asString() }
+
+    @Test
+    fun `field edits and hidden channels show in the common and radio views and in the generated files`() {
+        patch(ids.getValue("Ridge"), """{"name": "Ridge Top", "power": "LOW", "scanList": "Hills"}""").andExpect { status { isOk() } }
+            .andReturn().response.contentAsString.let(json::readTree)["channels"][ids.getValue("Ridge")]["power"].asString() shouldBe "low"
+        hide(ids.getValue("Valley"), true).andExpect { status { isOk() } }
+
+        val common = preview(alice)
+        names(common) shouldContainExactlyInAnyOrder listOf("TG 9990", "Ridge Top")
+        common["scanLists"].toList().map { it["name"].asString() } shouldContain "Hills"
+        common["channels"].toList().single { it["name"].asString() == "Ridge Top" }["power"].asString() shouldBe "low"
+        val entries = common["entries"].toList().filter { it["stage"].asString() == "edit:common" }.map { it["code"].asString() }
+        // Ridge left its site's scan list for Hills and Valley is hidden, so the site's list is emptied.
+        entries shouldContainExactlyInAnyOrder listOf("EDIT_CHANNEL", "EDIT_HIDDEN", "EDIT_EMPTIED")
+        names(preview(alice, radio)) shouldContainExactlyInAnyOrder listOf("TG 9990", "Ridge Top")
+
+        val written = generate(alice, "channels.csv").lines().drop(1).filter { it.isNotBlank() }.map { it.split(',')[1].trim('"') }
+        written shouldContainExactlyInAnyOrder listOf("TG 9990", "Ridge Top")
+    }
+
+    @Test
+    fun `edits survive a re-import, and an edit whose channel is gone is reported, kept and listed as unused`() {
+        val ridge = ids.getValue("Ridge")
+        patch(ridge, """{"name": "Ridge Top"}""").andExpect { status { isOk() } }
+        upload()
+        names(preview(alice)) shouldContain "Ridge Top"
+
+        // Ridge hidden in the pool leaves the recipe's selection, and so the codeplug.
+        mockMvc.put("/api/pool/repeaters/${ridge.removePrefix("ch-").removeSuffix("-fm")}/hidden") {
+            with(alice); with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"hidden": true}"""
+        }.andExpect { status { isOk() } }
+        val unused = preview(alice)["entries"].toList().filter { it["code"].asString() == "EDIT_UNUSED" }
+        unused.map { it["subject"].asString() } shouldContainExactly listOf(ridge)
+        val edits = edits(alice)
+        edits["unused"].toList().map { it.asString() } shouldContainExactly listOf(ridge)
+        edits["channels"][ridge]["name"].asString() shouldBe "Ridge Top"
+    }
+
+    @Test
+    fun `bad values are refused naming each field, and nothing is saved`() {
+        val refused = json.readTree(
+            patch(ids.getValue("Ridge"), """{"name": " ", "power": "turbo", "rxHz": "146000000"}""")
+                .andExpect { status { isBadRequest() } }.andReturn().response.contentAsString,
+        )["errors"]
+        refused["name"].asString() shouldBe "is required"
+        refused["power"].asString() shouldBe "is one of min, low, mid, high, max"
+        refused["rxHz"].asString() shouldBe "is not a channel field an edit can set"
+        patch(ids.getValue("Ridge"), """{"name": null}""").andExpect { status { isBadRequest() } }
+        hide(ids.getValue("Ridge"), null).andExpect { status { isBadRequest() } }
+        edits(alice)["channels"].isEmpty shouldBe true
+        mockMvc.get("/api/recipes/$recipe/codeplug/edits") { with(alice); param("layer", radio) }.andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `undo removes one field's edit, and reset removes them all`() {
+        val ridge = ids.getValue("Ridge")
+        patch(ridge, """{"name": "Ridge Top", "power": "low"}""").andExpect { status { isOk() } }
+        hide(ids.getValue("Valley"), true).andExpect { status { isOk() } }
+
+        mockMvc.delete("/api/recipes/$recipe/codeplug/edits/channels/$ridge/name") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
+        val ridgeNow = preview(alice)["channels"].toList().single { it["id"].asString() == ridge }
+        (ridgeNow["name"].asString() to ridgeNow["power"].asString()) shouldBe ("Ridge" to "low")
+
+        mockMvc.delete("/api/recipes/$recipe/codeplug/edits") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
+        names(preview(alice)) shouldContainExactlyInAnyOrder listOf("TG 9990", "Ridge", "Valley")
+        edits(alice)["hidden"].toList().shouldBeEmpty()
+    }
+
+    @Test
+    fun `a viewer sees the edits but cannot change them, and a copy keeps them`() {
+        patch(ids.getValue("Ridge"), """{"name": "Ridge Top"}""").andExpect { status { isOk() } }
+        mockMvc.put("/api/recipes/$recipe/shares/user-bob-$tag") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
+        mockMvc.put("/api/sources/$source/shares/user-bob-$tag") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
+
+        names(preview(bob)) shouldContain "Ridge Top"
+        edits(bob)["channels"][ids.getValue("Ridge")]["name"].asString() shouldBe "Ridge Top"
+        mockMvc.patch("/api/recipes/$recipe/codeplug/edits/channels/${ids.getValue("Ridge")}") {
+            with(bob); with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name": "Bob's"}"""
+        }.andExpect { status { isNotFound() } }
+        mockMvc.delete("/api/recipes/$recipe/codeplug/edits") { with(bob); with(csrf()) }.andExpect { status { isNotFound() } }
+
+        val copy = json.readTree(
+            mockMvc.post("/api/recipes/$recipe/copy") { with(bob); with(csrf()) }.andExpect { status { isCreated() } }.andReturn().response.contentAsString,
+        )["recipe"]["id"].asLong()
+        val copied = json.readTree(mockMvc.get("/api/recipes/$copy/codeplug/edits") { with(bob) }.andExpect { status { isOk() } }.andReturn().response.contentAsString)
+        copied["channels"][ids.getValue("Ridge")]["name"].asString() shouldBe "Ridge Top"
+        names(json.readTree(mockMvc.get("/api/recipes/$copy/codeplug") { with(bob) }.andReturn().response.contentAsString)) shouldContain "Ridge Top"
+        names(preview(alice)) shouldNotContain "Bob's"
+    }
+
+    private fun login(name: String): OidcLoginRequestPostProcessor =
+        TestLogins.operator(name).also { login ->
+            mockMvc.post("/profile") { with(login); with(csrf()); param("callsign", "N0CALL"); param("dmrId", "1234567") }
+        }
+
+    private fun source(): Long {
+        val id = json.readTree(
+            mockMvc.post("/api/sources") {
+                with(alice); with(csrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"name": "Made up $tag", "pluginId": "source-csv-import"}"""
+            }.andExpect { status { isCreated() } }.andReturn().response.contentAsString,
+        )["id"].asLong()
+        return id.also { upload(it) }
+    }
+
+    private fun upload(id: Long = source) {
+        mockMvc.multipart("/api/sources/$id/uploads") {
+            file(MockMultipartFile("file", "made-up.csv", "text/csv", csv.toByteArray()))
+            with(alice); with(csrf())
+        }.andExpect { status { isCreated() } }
+    }
+
+    private fun recipe(): Long = json.readTree(
+        mockMvc.post("/api/recipes") {
+            with(alice); with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name": "Edits $tag", "targets": ["$radio"], "sourceIds": [$source]}"""
+        }.andExpect { status { isCreated() } }.andReturn().response.contentAsString,
+    )["id"].asLong()
+
+    private fun patch(channelId: String, body: String): ResultActionsDsl =
+        mockMvc.patch("/api/recipes/$recipe/codeplug/edits/channels/$channelId") {
+            with(alice); with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = body
+        }
+
+    private fun hide(channelId: String, hidden: Boolean?): ResultActionsDsl =
+        mockMvc.put("/api/recipes/$recipe/codeplug/edits/hidden/$channelId") {
+            with(alice); with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = if (hidden == null) "{}" else """{"hidden": $hidden}"""
+        }
+
+    private fun edits(login: OidcLoginRequestPostProcessor): JsonNode =
+        json.readTree(mockMvc.get("/api/recipes/$recipe/codeplug/edits") { with(login) }.andExpect { status { isOk() } }.andReturn().response.contentAsString)
+
+    private fun preview(login: OidcLoginRequestPostProcessor, view: String = "common"): JsonNode =
+        json.readTree(
+            mockMvc.get("/api/recipes/$recipe/codeplug") { with(login); param("view", view) }
+                .andExpect { status { isOk() } }.andReturn().response.contentAsString,
+        )
+
+    private fun names(preview: JsonNode): List<String> = preview["channels"].toList().map { it["name"].asString() }
+
+    /** A fresh generation's file [file]. */
+    private fun generate(login: OidcLoginRequestPostProcessor, file: String): String {
+        val runId = json.readTree(
+            mockMvc.post("/api/recipes/$recipe/generations") { with(login); with(csrf()) }
+                .andExpect { status { isAccepted() } }.andReturn().response.contentAsString,
+        )[0]["id"].asLong()
+        repeat(100) {
+            val run = json.readTree(mockMvc.get("/api/generations/$runId") { with(login) }.andReturn().response.contentAsString)
+            if (run["status"].asString() !in setOf("QUEUED", "RUNNING")) {
+                run["status"].asString() shouldBe "SUCCEEDED"
+                val bytes = mockMvc.get("/api/generations/$runId/artifact") { with(login) }.andReturn().response.contentAsByteArray
+                return ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                    generateSequence { zip.nextEntry }.first { it.name == file }.let { zip.readAllBytes().toString(Charsets.UTF_8) }
+                }
+            }
+            Thread.sleep(100)
+        }
+        error("generation $runId did not finish")
+    }
+}
