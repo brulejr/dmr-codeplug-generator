@@ -255,6 +255,7 @@ interface TransformPlugin : Plugin {
 
 interface TargetPlugin : Plugin {
     val deviceProfiles: List<DeviceProfile>
+    fun prepare(ir: CodeplugIR, ctx: TargetContext): CodeplugIR = ir   // names as written (ADR-0044)
     fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink,
               ctx: TargetContext): WriteReport   // ctx: params, device profile, report sink
 }
@@ -540,7 +541,7 @@ light/dark toggle and a user menu, toasts for notices and errors, a confirm dial
 | Dashboard     | recent generations, source health badges (polling `hx-trigger="every 30s"`)                                                      |
 | Sources       | list, run now, run history; upload form with progress                                                                            |
 | Pool browser  | filter by area/network/mode, live search (`hx-trigger="keyup changed delay:300ms"`), provenance per record, edit fields and undo per field, add and hide records (step 1e), map later |
-| Recipe editor | selection filters, ordered transform chain (add, reorder, remove rows), one or more targets, each with a device (ADR-0028); preview counts update as filters change; the codeplug before device fitting, reloaded when the chain changes (ADR-0032) |
+| Recipe editor | selection filters, ordered transform chain (add, reorder, remove rows), one or more targets, each with a device (ADR-0028); preview counts update as filters change; the codeplug, raw, common (before device fitting) or as one of its radios gets it, reloaded when the chain changes (ADR-0032, ADR-0044) |
 | Generate      | run with live progress (SSE via htmx 4's `hx-sse` extension, §5.7), report, download                                             |
 | Profile       | callsign, DMR ID                                                                                                                 |
 | Admin         | users, schedules and retention (step 6a); plugins on/off (6b)                                                                     |
@@ -759,6 +760,11 @@ coding.
 - TGIF talkgroups; pool map view.
 - Local Authelia (or another OIDC provider) in `docker/dev` to exercise the real login
   path off the homelab.
+- Editing a recipe's codeplug by hand after the transforms, in a CHIRP-like grid, on the
+  common or a radio's view (owner, 2026-12-15; ADR-0044 left it out). How edits are kept
+  and replayed over a pool that changes needs working out first.
+- A finished generation's codeplug shown on its page, in the Codeplug card's tables, rather
+  than only in the ZIP's files (owner, 2026-12-15).
 
 ### 12.2 Definition of done (every step)
 
@@ -841,3 +847,5 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D40 | The NEDECN scraper | `source-nedecn`: index table plus one page per repeater, jsoup; robots.txt obeyed each run, one request at a time with a pause; `*` lines are `DYNAMIC`; no trustee contact details kept; a missing index fails the run and keeps the last good data | 0040 |
 | D41 | Codeplug imports | ADR-0021's channel grouping moves into `pluginapi.codeplug` and serves every codeplug import; `source-qdmr-import`, `source-anytone-import` (a ZIP of the CPS export) and `source-chirp-import` (analog); each checked by reading back its target's output; RX group lists not read | 0041 |
 | D42 | Releases for a separate deployment | versioned images pushed by a local release script to a private GHCR package; `docker/prod` pulls a tag; `docs/DEPLOYMENT.md` is the contract for the owner's deploy repository | 0042 |
+| D43 | Repeated channel names in targets that link records by name (issue #50) | the DM-32UV and GD-168 CPS tell a repeated channel name apart by its zone's name (`Parrot NH BrkMtn`), the first keeping it plain; the DB25-D needs channel names unique only within a zone; `~2` only as a last resort | 0043 |
+| D44 | Seeing the codeplug in its other forms before generating | a view menu on the Codeplug card: raw (after expansion), common (after the transforms, the default) and each of the recipe's radios (fitted, and prepared by its target's new `prepare`); `?view=` on the card and the API | 0044 |

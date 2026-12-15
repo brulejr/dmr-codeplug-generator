@@ -29,14 +29,18 @@ import io.brulejr.pluginapi.ir.Zone
 import io.brulejr.pluginapi.report.ReportEntry
 
 /**
- * A recipe's codeplug before the fit to a device, built from the pool as it is now (ADR-0032).
- * It holds no radio settings: the preview builds with placeholders.
+ * A recipe's codeplug in one of its views, built from the pool as it is now (ADR-0032, ADR-0044):
+ * raw, common (before the fit to a device), or fitted and prepared for one of its radios. It holds
+ * no radio settings: the preview builds with placeholders.
  *
+ * @property view the [PreviewView] value it was built for
  * @property counts the selection and the codeplug, by kind, with the report's warnings and errors
- * @property entries the report entries of selection, expansion and the transforms
+ * @property entries the report entries of selection, expansion and, as the view goes on, the transforms, the fit
+ *   and the target's preparing
  * @property contacts the recipe's DMR contacts; null when its contacts section is off
  */
 data class CodeplugPreview(
+    val view: String,
     val counts: Map<String, Int>,
     val channels: List<PreviewChannel>,
     val zones: List<Zone>,

@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/codeplug"
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/codeplug?view=common"
   auth:
     type: basic
     username: "{{operator_username}}"

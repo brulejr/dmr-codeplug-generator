@@ -68,8 +68,11 @@ class AnytoneCpsTargetPlugin : TargetPlugin {
 
     override val deviceProfiles = listOf(GD168)
 
+    /** A `Local` talkgroup when there is none, and the CPS's names (ADR-0043). */
+    override fun prepare(ir: CodeplugIR, ctx: TargetContext): CodeplugIR = withCpsNames(withTalkgroup(ir, ctx), ctx)
+
     override fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport {
-        val codeplug = withCpsNames(withTalkgroup(ir, ctx), ctx)
+        val codeplug = prepare(ir, ctx)
         reportPowers(codeplug, ctx)
         val written = linkedMapOf<String, Int>()
         AnytoneCpsWriter().write(codeplug).forEach { (name, text) ->
@@ -157,8 +160,8 @@ class AnytoneCpsTargetPlugin : TargetPlugin {
     /** Every name as plain ASCII without separators, unique in its kind and within the radio's lengths. */
     private fun withCpsNames(ir: CodeplugIR, ctx: TargetContext): CodeplugIR {
         val limits = ctx.deviceProfile.limits
-        fun names(kind: String, names: List<String>, max: Int?): List<String> {
-            val fitted = NameFit.unique(names.map { AnytoneText.clean(it).ifEmpty { "-" } }, max)
+        fun names(kind: String, names: List<String>, max: Int?, tags: List<String?> = emptyList()): List<String> {
+            val fitted = NameFit.unique(names.map { AnytoneText.clean(it).ifEmpty { "-" } }, max, tags.map { tag -> tag?.let { AnytoneText.clean(it) } })
             names.zip(fitted).filter { (old, new) -> old != new }.forEach { (old, new) ->
                 ctx.report.add(
                     ReportEntry(
@@ -169,7 +172,9 @@ class AnytoneCpsTargetPlugin : TargetPlugin {
             }
             return fitted
         }
-        val channelNames = names("channel", ir.channels.map { it.name }, limits.channelNameLength)
+        // A repeated channel name, such as each site's Parrot, is told apart by its zone (ADR-0043).
+        val zoneOf = buildMap { ir.zones.forEach { zone -> zone.channelIds.forEach { putIfAbsent(it, zone.name) } } }
+        val channelNames = names("channel", ir.channels.map { it.name }, limits.channelNameLength, ir.channels.map { zoneOf[it.id] })
         val zoneNames = names("zone", ir.zones.map { it.name }, limits.zoneNameLength)
         val scanNames = names("scan list", ir.scanLists.map { it.name }, limits.scanListNameLength)
         val groupNames = names("RX group list", ir.rxGroupLists.map { it.name }, limits.rxGroupListNameLength)

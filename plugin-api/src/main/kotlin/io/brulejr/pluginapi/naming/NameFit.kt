@@ -52,21 +52,45 @@ object NameFit {
     }
 
     /**
-     * Shortens each name and keeps them unique, ignoring case: a later clash ends in `~2`,
-     * `~3`, ... within the length.
+     * Shortens each name and keeps them unique, ignoring case (ADR-0043). A name clashes
+     * only with earlier names sharing one of its [scopes] (by index; none given, or an empty
+     * one, means a single scope for all). A clash first tries the name's tag from [tags]
+     * (by index), `Parrot NH BrkMtn`, the name keeping at least its first letters and the
+     * tag fitted to the rest of the length, unless an earlier name had the same name and tag.
+     * A name still clashing, or without a tag, ends in `~2`, `~3`, ... within the length.
      */
-    fun unique(names: List<String>, max: Int?): List<String> {
-        val taken = mutableSetOf<String>()
-        return names.map { name ->
-            var candidate = shorten(name, max)
-            var n = 2
-            while (!taken.add(candidate.lowercase())) {
-                val suffix = "~$n"
-                candidate = shorten(name, max?.let { it - suffix.length }) + suffix
-                n++
-            }
+    fun unique(
+        names: List<String>,
+        max: Int?,
+        tags: List<String?> = emptyList(),
+        scopes: List<Collection<String>> = emptyList(),
+    ): List<String> {
+        val taken = mutableMapOf<String, MutableSet<String>>()
+        val nameTags = mutableSetOf<Pair<String, String>>()
+        return names.mapIndexed { i, name ->
+            val within = scopes.getOrNull(i)?.takeIf { it.isNotEmpty() } ?: listOf(EVERYWHERE)
+            fun free(candidate: String) = within.none { candidate.lowercase() in taken[it].orEmpty() }
+            val plain = shorten(name, max)
+            // A tag tells a name apart only from names with another tag: the same name twice in one zone gets a number.
+            val tag = tags.getOrNull(i)?.takeIf { nameTags.add(plain.lowercase() to it.trim().lowercase()) }
+            val withTag = tag?.let { tagged(name, it, max) }
+            val candidate = listOfNotNull(plain, withTag).firstOrNull(::free)
+                ?: generateSequence(2) { it + 1 }
+                    .map { n -> "~$n".let { suffix -> shorten(withTag ?: name, max?.let { it - suffix.length }) + suffix } }
+                    .first(::free)
+            within.forEach { taken.getOrPut(it) { mutableSetOf() }.add(candidate.lowercase()) }
             candidate
         }
+    }
+
+    /** `name tag` within [max]: the name cut to leave the tag [TAG] letters, the tag fitted to what is left. */
+    private fun tagged(name: String, tag: String, max: Int?): String? {
+        val text = tag.trim().replace(WHITESPACE, " ")
+        if (text.isEmpty()) return null
+        if (max == null) return "${shorten(name, null)} $text"
+        if (max - 1 - TAG < NAME) return null
+        val base = shorten(name, max - 1 - TAG)
+        return "$base ${shorten(text, max - 1 - base.length)}"
     }
 
     private fun withoutVowels(word: String): String =
@@ -75,4 +99,7 @@ object NameFit {
     private val WHITESPACE = Regex("\\s+")
     private const val VOWELS = "aeiouAEIOU"
     private const val WORD = 3
+    private const val TAG = 6
+    private const val NAME = 3
+    private const val EVERYWHERE = ""
 }

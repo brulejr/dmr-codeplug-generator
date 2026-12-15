@@ -83,12 +83,22 @@ class GenerationViewController(
         return "generation/runList"
     }
 
-    /** The recipe's codeplug before the fit to a device, for the Codeplug card on its page (ADR-0032). */
+    /** The recipe's codeplug in [view], for the Codeplug card on its page (ADR-0032, ADR-0044). */
     @GetMapping("/recipes/{id}/codeplug")
-    fun codeplug(authentication: Authentication, @PathVariable id: Long, model: Model): String {
+    fun codeplug(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = PreviewView.COMMON) view: String,
+        model: Model,
+    ): String {
         val viewer = viewer(authentication)
+        val views = generationService.previewViews(viewer, id)
+        if (views.none { it.value == view }) throw NoSuchElementException("the recipe has no view $view")
+        model.addAttribute("recipeId", id)
+        model.addAttribute("views", views)
+        model.addAttribute("view", views.first { it.value == view })
         try {
-            model.addAttribute("preview", generationService.preview(viewer, id))
+            model.addAttribute("preview", generationService.preview(viewer, id, view))
             model.addAttribute("error", null)
         } catch (e: GenerationRefusedException) {
             model.addAttribute("preview", null)

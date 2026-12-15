@@ -36,6 +36,7 @@ class CodeplugPreviewTest {
     private fun channel(id: String) = PreviewChannel(id = id, name = "Channel $id", mode = "FM", rxHz = 146_520_000, txHz = 146_520_000, power = "high")
 
     private fun preview(entries: List<ReportEntry> = emptyList()) = CodeplugPreview(
+        view = PreviewView.COMMON,
         counts = emptyMap(),
         channels = (1..7).map { channel("c$it") },
         zones = listOf(Zone("z1", "First", listOf("c1", "c2")), Zone("z2", "Second", listOf("c3", "c4", "c5")), Zone("z3", "Third", listOf("c6"))),

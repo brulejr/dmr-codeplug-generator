@@ -23,6 +23,7 @@
 package io.brulejr.plugins.target.dm32uvcps
 
 import io.brulejr.pluginapi.ir.CodeplugIR
+import io.brulejr.pluginapi.ir.DigitalChannel
 import io.brulejr.pluginapi.ir.PrivateContact
 import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.radio.Tone
@@ -92,6 +93,17 @@ class Dm32uvCpsTargetPluginTest {
         files.filterKeys { it.endsWith(".csv") }.values.forEach { it shouldNotContain "\"" }
         entries.filter { it.code == "CPS_NAME" }.map { it.subject } shouldContainExactlyInAnyOrder
             listOf("Odd, \"FM\" | #2", "2m calling")
+    }
+
+    @Test
+    fun `a channel name repeated in another zone takes that zone's name, and the first stays as it is`() {
+        val ir = CpsSamples.MIXED.let { sample ->
+            sample.copy(channels = sample.channels.map { if (it.id == "r1-ts1-9990" || it.id == "s3") (it as DigitalChannel).copy(name = "Parrot") else it })
+        }
+        val names = rows(write(ir).first, "channels.csv").map { it[1] }
+
+        names shouldContainAll listOf("Parrot", "Parrot Simplex", "2m calling~2")
+        names.forEach { it shouldNotContain "Parrot~" }
     }
 
     @Test

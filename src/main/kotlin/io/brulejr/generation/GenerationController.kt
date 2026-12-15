@@ -59,10 +59,16 @@ class GenerationController(
     fun start(authentication: Authentication, @PathVariable id: Long, @RequestParam(required = false) target: String?): ResponseEntity<List<GenerationRun>> =
         ResponseEntity.status(HttpStatus.ACCEPTED).body(generationService.start(viewer(authentication), id, target))
 
-    /** The recipe's codeplug before the fit to a device, every channel listed (ADR-0032). */
+    /**
+     * The recipe's codeplug in [view], every channel listed (ADR-0032, ADR-0044): `raw`, `common` (the
+     * default) or one of the recipe's targets as `plugin/profile`; 404 for a view it has not.
+     */
     @GetMapping("/recipes/{id}/codeplug")
-    fun codeplug(authentication: Authentication, @PathVariable id: Long): CodeplugPreview =
-        generationService.preview(viewer(authentication), id)
+    fun codeplug(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = PreviewView.COMMON) view: String,
+    ): CodeplugPreview = generationService.preview(viewer(authentication), id, view)
 
     @GetMapping("/generations")
     fun runs(authentication: Authentication): List<GenerationRun> = generationService.runs(viewer(authentication))

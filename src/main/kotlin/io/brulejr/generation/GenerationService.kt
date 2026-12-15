@@ -27,6 +27,7 @@ import io.brulejr.contacts.ContactsService
 import io.brulejr.pluginapi.StableIds
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.RadioSettings
+import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportSink
 import io.brulejr.pluginapi.report.ReportStage
@@ -124,23 +125,65 @@ class GenerationService(
     }
 
     /**
-     * The viewer's recipe as a codeplug before the fit to a device (ADR-0032): selected, expanded
-     * and run through its transform chain with no device limits, from the pool as it is now. A
-     * recipe shared with the viewer is built the same way, from the viewer's own pool (ADR-0039).
+     * The views of the viewer's recipe the preview offers (ADR-0044): raw, common, then one per
+     * target of the recipe, in its order.
      *
-     * @throws GenerationRefusedException when a transform of the chain is not loaded or has bad settings
      * @throws NoSuchElementException if the viewer can neither own nor read the recipe
      */
-    fun preview(viewer: Account, recipeId: Long): CodeplugPreview {
+    fun previewViews(viewer: Account, recipeId: Long): List<PreviewView> {
         val recipe = recipeService.readable(viewer, recipeId)
-        val built = try {
-            builder.build(viewer, recipe, PREVIEW_SETTINGS, NO_RADIO)
+        return listOf(
+            PreviewView(PreviewView.RAW, "Raw: as expanded, before the transforms"),
+            PreviewView(PreviewView.COMMON, "Common: after the transforms, for no radio"),
+        ) + recipeService.targetPreviews(recipe).map { PreviewView(it.value, "Radio: ${it.label}") }
+    }
+
+    /**
+     * The viewer's recipe as a codeplug, from the pool as it is now, in one of its [previewViews]
+     * (ADR-0032, ADR-0044):
+     * - `raw`: selected and expanded, before the transform chain;
+     * - `common`: run through its transform chain with no device limits;
+     * - a target of the recipe, `plugin/profile`: run through the chain with that radio's profile,
+     *   fitted to it, and prepared as its target writes it.
+     *
+     * A recipe shared with the viewer is built the same way, from the viewer's own pool (ADR-0039).
+     *
+     * @throws GenerationRefusedException when a transform of the chain, or the view's target, is not
+     *   loaded or has bad settings
+     * @throws NoSuchElementException if the viewer can neither own nor read the recipe, or it has no
+     *   such view
+     */
+    fun preview(viewer: Account, recipeId: Long, view: String = PreviewView.COMMON): CodeplugPreview {
+        val recipe = recipeService.readable(viewer, recipeId)
+        val target = when (view) {
+            PreviewView.RAW, PreviewView.COMMON -> null
+            else -> recipe.targets.firstOrNull { it.value == view } ?: throw NoSuchElementException("the recipe has no view $view")
+        }
+        val (ir, built, entries) = try {
+            if (target == null) {
+                val built = builder.build(viewer, recipe, PREVIEW_SETTINGS, NO_RADIO)
+                if (view == PreviewView.RAW) Triple(built.expanded, built, built.expandedEntries) else Triple(built.ir, built, built.entries)
+            } else {
+                val (plugin, profile) = recipeService.resolve(target)
+                val built = builder.build(viewer, recipe, PREVIEW_SETTINGS, profile)
+                val fitted = DeviceFitter(profile).fit(built.ir)
+                val entries = (built.entries + fitted.report).toMutableList()
+                val prepared = plugin.prepare(
+                    fitted.ir,
+                    object : TargetContext {
+                        override val params = ParameterValues()
+                        override val deviceProfile = profile
+                        override val report = ReportSink { entries += it }
+                    },
+                )
+                Triple(prepared, built, entries.toList())
+            }
         } catch (e: IllegalStateException) {
             throw GenerationRefusedException("The codeplug cannot be built: ${e.message}.")
         }
-        val ir = built.ir
         val channels = PreviewChannel.of(ir)
         return CodeplugPreview(
+            view = view,
             counts = linkedMapOf(
                 "repeaters" to built.selection.candidates.repeaters.size,
                 "simplex" to built.selection.candidates.simplex.size,
@@ -151,15 +194,15 @@ class GenerationService(
                 "scanLists" to ir.scanLists.size,
                 "rxGroupLists" to ir.rxGroupLists.size,
                 "talkgroups" to ir.talkgroups.size,
-                "warnings" to built.entries.count { it.severity == Severity.WARN },
-                "errors" to built.entries.count { it.severity == Severity.ERROR },
+                "warnings" to entries.count { it.severity == Severity.WARN },
+                "errors" to entries.count { it.severity == Severity.ERROR },
             ),
             channels = channels,
             zones = ir.zones,
             scanLists = ir.scanLists,
             rxGroupLists = ir.rxGroupLists,
             talkgroups = ir.talkgroups,
-            entries = built.entries,
+            entries = entries,
             contacts = previewContacts(recipe),
         )
     }

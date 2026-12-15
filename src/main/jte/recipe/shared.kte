@@ -72,7 +72,7 @@
             </div>
             <div class="card mt-4">
                 <div class="card-header"><i class="bi bi-diagram-3"></i>Codeplug</div>
-                <div id="codeplug-preview" hx-get="/recipes/${recipe.id}/codeplug" hx-trigger="load">
+                <div id="codeplug-preview" hx-get="/recipes/${recipe.id}/codeplug" hx-include="#codeplug-view" hx-trigger="load">
                     <div class="card-body text-body-secondary small">Building the codeplug...</div>
                 </div>
             </div>

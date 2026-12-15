@@ -24,6 +24,7 @@ package io.brulejr.generation
 
 import io.brulejr.TestcontainersConfiguration
 import io.brulejr.security.TestLogins
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
@@ -32,6 +33,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -116,11 +118,19 @@ class CodeplugPreviewIntegrationTest(
             content = body
         }.andExpect { status { isOk() } }
 
-    private fun preview(login: OidcLoginRequestPostProcessor, recipeId: Long): JsonNode =
-        json.readTree(mockMvc.get("/api/recipes/$recipeId/codeplug") { with(login) }.andExpect { status { isOk() } }.andReturn().response.contentAsString)
+    private fun preview(login: OidcLoginRequestPostProcessor, recipeId: Long, view: String? = null): JsonNode =
+        json.readTree(
+            mockMvc.get("/api/recipes/$recipeId/codeplug") {
+                with(login)
+                if (view != null) param("view", view)
+            }.andExpect { status { isOk() } }.andReturn().response.contentAsString,
+        )
 
     /** A fresh generation's report and qdmr YAML. */
-    private fun generate(login: OidcLoginRequestPostProcessor, recipeId: Long): Pair<JsonNode, String> {
+    private fun generate(login: OidcLoginRequestPostProcessor, recipeId: Long): Pair<JsonNode, String> = generate(login, recipeId, "codeplug.yaml")
+
+    /** A fresh generation's report and its file [file]. */
+    private fun generate(login: OidcLoginRequestPostProcessor, recipeId: Long, file: String): Pair<JsonNode, String> {
         val runId = json.readTree(
             mockMvc.post("/api/recipes/$recipeId/generations") { with(login); with(csrf()) }
                 .andExpect { status { isAccepted() } }.andReturn().response.contentAsString,
@@ -132,7 +142,7 @@ class CodeplugPreviewIntegrationTest(
                 val report = json.readTree(mockMvc.get("/api/generations/$runId/report") { with(login) }.andReturn().response.contentAsString)
                 val bytes = mockMvc.get("/api/generations/$runId/artifact") { with(login) }.andReturn().response.contentAsByteArray
                 val yaml = ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-                    generateSequence { zip.nextEntry }.first { it.name == "codeplug.yaml" }.let { zip.readAllBytes().toString(Charsets.UTF_8) }
+                    generateSequence { zip.nextEntry }.first { it.name == file }.let { zip.readAllBytes().toString(Charsets.UTF_8) }
                 }
                 return report to yaml
             }
@@ -248,5 +258,75 @@ class CodeplugPreviewIntegrationTest(
             param("param.template", "{town}")
         }.andExpect { status { isOk() } }.andReturn().response
         refused.getHeader("HX-Trigger") shouldBe null
+    }
+
+    // Two DMR sites with the same talkgroup, so the default chain names both channels alike (issue #50).
+    private val twoParrots =
+        "repeater,Hill,N0CALL,442.1125,447.1125,DMR,1,,,Sampleton,VT,US,BrandMeister,TS1:9990\n" +
+            "repeater,Ridge,N1CALL,443.1125,448.1125,DMR,1,,,Testville,NH,US,BrandMeister,TS1:9990\n"
+
+    @Test
+    fun `the raw view is the codeplug as expanded, before the transforms`() {
+        val alice = user()
+        val id = recipe(alice, twoSites)
+
+        val raw = preview(alice, id, "raw")
+        val common = preview(alice, id)
+        raw["view"].asString() shouldBe "raw"
+        common["view"].asString() shouldBe "common"
+        // Expansion names channels <repeater> <talkgroup> in one zone; the default chain renames and zones them by site.
+        raw["channels"].toList().map { it["name"].asString() } shouldContainExactlyInAnyOrder listOf("Hill TG 91", "Hill TG 3100", "Ridge")
+        raw["zones"] shouldHaveSize 1
+        common["zones"] shouldHaveSize 2
+        raw["entries"].toList().none { it["stage"].asString().startsWith("transform:") } shouldBe true
+    }
+
+    @Test
+    fun `a radio's view is what its generation writes, with repeated names told apart by zone`() {
+        val alice = user()
+        val id = recipe(alice, twoParrots, target = "target-dm32uv-cps/dm32uv")
+
+        preview(alice, id)["channels"].toList().map { it["name"].asString() } shouldContainExactly listOf("TG 9990", "TG 9990")
+        val radio = preview(alice, id, "target-dm32uv-cps/dm32uv")
+        val names = radio["channels"].toList().map { it["name"].asString() }
+        names[0] shouldBe "TG 9990"
+        names[1] shouldStartWith "TG 9990 "
+        names.forEach { it shouldNotContain "~" }
+        radio["entries"].toList().map { it["code"].asString() } shouldContain "CPS_NAME"
+
+        val (_, channels) = generate(alice, id, "channels.csv")
+        val written = channels.lines().drop(1).filter { it.isNotBlank() }.map { it.split(',')[1].trim('"') }
+        written shouldContainExactly names
+    }
+
+    @Test
+    fun `the card offers raw, common and each radio, keeps the chosen one, and refuses a view the recipe has not`() {
+        val alice = user()
+        val id = recipe(alice, twoParrots, target = "target-dm32uv-cps/dm32uv")
+
+        val card = mockMvc.get("/recipes/$id/codeplug") {
+            with(alice)
+            header("HX-Request", "true")
+            param("view", "target-dm32uv-cps/dm32uv")
+        }.andExpect { status { isOk() } }.andReturn().response.contentAsString
+        card shouldContain "id=\"codeplug-view\""
+        card shouldContain "<option value=\"raw\""
+        card shouldContain "<option value=\"common\""
+        card shouldContain "<option value=\"target-dm32uv-cps/dm32uv\" selected"
+        card shouldContain "as this radio gets it"
+
+        // Every view opens collapsed, the raw view's single zone too.
+        listOf("raw", "common", "target-dm32uv-cps/dm32uv").forEach { view ->
+            val html = mockMvc.get("/recipes/$id/codeplug") { with(alice); header("HX-Request", "true"); param("view", view) }
+                .andExpect { status { isOk() } }.andReturn().response.contentAsString
+            html shouldContain "<details"
+            Regex("<details[^>]*\\sopen").containsMatchIn(html) shouldBe false
+        }
+
+        mockMvc.get("/recipes/$id") { with(alice) }.andExpect {
+            content { string(org.hamcrest.Matchers.containsString("hx-include=\"#codeplug-view\"")) }
+        }
+        mockMvc.get("/recipes/$id/codeplug") { with(alice); param("view", "target-qdmr/dm32uv") }.andExpect { status { isNotFound() } }
+        mockMvc.get("/api/recipes/$id/codeplug") { with(alice); param("view", "target-qdmr/dm32uv") }.andExpect { status { isNotFound() } }
     }
 }

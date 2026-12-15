@@ -30,6 +30,14 @@ import io.brulejr.pluginapi.ir.PrivateContact
 interface TargetPlugin : Plugin {
     val deviceProfiles: List<DeviceProfile>
 
-    /** Writes [ir] and the streamed [contacts] (read at most once) to [out]. */
+    /**
+     * The codeplug as this target writes it, for the device view of the codeplug preview (ADR-0044): its
+     * names in the format's own form (plain text, unique where the format links records by name), and
+     * any zones or talkgroups the format needs added, each change reported to [ctx]. It must not need
+     * the target's settings or files: the preview gives it neither. The default changes nothing.
+     */
+    fun prepare(ir: CodeplugIR, ctx: TargetContext): CodeplugIR = ir
+
+    /** Writes [ir] and the streamed [contacts] (read at most once) to [out], as [prepare] makes it: [write] applies [prepare] itself. */
     fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport
 }
