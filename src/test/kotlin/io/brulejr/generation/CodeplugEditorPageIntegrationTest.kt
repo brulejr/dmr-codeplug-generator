@@ -1,0 +1,210 @@
+/*
+ * Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package io.brulejr.generation
+
+import io.brulejr.TestcontainersConfiguration
+import io.brulejr.security.TestLogins
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
+import org.springframework.mock.web.MockHttpServletResponse
+import org.springframework.mock.web.MockMultipartFile
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.multipart
+import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import java.util.UUID
+
+/** Step 10b: the codeplug editor page for the common layer (ADR-0045). */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration::class)
+class CodeplugEditorPageIntegrationTest(
+    @Autowired private val mockMvc: MockMvc,
+    @Autowired private val json: JsonMapper,
+) {
+    private val tag = UUID.randomUUID().toString().take(8)
+    private val alice = login("alice-$tag")
+    private val bob = login("bob-$tag")
+    private val csv = "kind,name,callsign,rx_mhz,tx_mhz,mode,color_code,ctcss_tx,ctcss_rx,city,region,country,network,talkgroups\n" +
+        "repeater,Hill,N0CALL,442.1125,447.1125,DMR,1,,,Sampleton,VT,US,BrandMeister,TS1:9990\n" +
+        "repeater,Ridge,N1CALL,146.6400,146.0400,FM,,100.0,100.0,Testville,NH,US,,\n"
+    private val source = source()
+    private val recipe = recipe()
+    private val ids: Map<String, String> = json.readTree(
+        mockMvc.get("/api/recipes/$recipe/codeplug") { with(alice) }.andExpect { status { isOk() } }.andReturn().response.contentAsString,
+    )["channels"].toList().associate { it["name"].asString() to it["id"].asString() }
+    private val ridge = ids.getValue("Ridge")
+
+    @Test
+    fun `the page lists every channel with editable cells, and the Codeplug card links to it`() {
+        val page = page(alice)
+        page shouldContain "id=\"row-$ridge\""
+        page shouldContain "id=\"row-${ids.getValue("TG 9990")}\""
+        page shouldContain "name=\"f.name\""
+        page shouldContain "hx-post=\"/recipes/$recipe/codeplug/edit/channels/$ridge\""
+        page shouldContain "/pool/repeaters/"
+        mockMvc.get("/recipes/$recipe/codeplug") { with(alice); header("HX-Request", "true") }
+            .andReturn().response.contentAsString shouldContain "href=\"/recipes/$recipe/codeplug/edit\""
+    }
+
+    @Test
+    fun `a cell saved by htmx changes the edit, and its row comes back marked, with undo`() {
+        val row = cell(ridge, "f.name" to "Ridge Top").contentAsString
+        row.trim() shouldContainStart "<tr id=\"row-$ridge\""
+        row shouldContain "value=\"Ridge Top\""
+        row shouldContain "table-warning"
+        row shouldContain "/codeplug/edit/channels/$ridge/undo?field=name"
+        edits()["channels"][ridge]["name"].asString() shouldBe "Ridge Top"
+
+        // A blank scan list means none.
+        cell(ridge, "f.scanList" to "")
+        edits()["channels"][ridge].has("scanList") shouldBe true
+        edits()["channels"][ridge]["scanList"].isNull shouldBe true
+    }
+
+    @Test
+    fun `a refused value comes back on its cell, and nothing is saved`() {
+        val row = cell(ridge, "f.power" to "turbo").contentAsString
+        row shouldContain "is-invalid"
+        row shouldContain "is one of min, low, mid, high, max"
+        edits()["channels"].isEmpty shouldBe true
+    }
+
+    @Test
+    fun `undo removes one field's edit, and hide and show keep the row in place`() {
+        cell(ridge, "f.name" to "Ridge Top")
+        cell(ridge, "f.power" to "low")
+        val undone = post("/recipes/$recipe/codeplug/edit/channels/$ridge/undo?field=name").contentAsString
+        undone shouldContain "value=\"Ridge\""
+        edits()["channels"][ridge].has("name") shouldBe false
+        edits()["channels"][ridge]["power"].asString() shouldBe "low"
+
+        val hidden = post("/recipes/$recipe/codeplug/edit/channels/$ridge/hidden?hidden=true").contentAsString
+        hidden shouldContain ">hidden<"
+        hidden shouldNotContain "name=\"f.name\""
+        mockMvc.get("/recipes/$recipe/codeplug/edit/grid") { with(alice); param("zone", "hidden") }
+            .andReturn().response.contentAsString.let {
+                it shouldContain "id=\"row-$ridge\""
+                it shouldNotContain "id=\"row-${ids.getValue("TG 9990")}\""
+            }
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge/hidden?hidden=false").contentAsString shouldContain "name=\"f.name\""
+        edits()["hidden"].isEmpty shouldBe true
+    }
+
+    @Test
+    fun `unused edits are listed and deleted, and reset removes every edit`() {
+        cell(ridge, "f.name" to "Ridge Top")
+        mockMvc.put("/api/recipes/$recipe/codeplug/edits/hidden/ch-0-fm") {
+            with(alice); with(csrf()); contentType = MediaType.APPLICATION_JSON; content = """{"hidden": true}"""
+        }.andExpect { status { isOk() } }
+        page(alice) shouldContain "<code>ch-0-fm</code>"
+
+        post("/recipes/$recipe/codeplug/edit/channels/ch-0-fm/forget").getHeader("HX-Redirect") shouldBe "/recipes/$recipe/codeplug/edit"
+        edits()["hidden"].isEmpty shouldBe true
+        page(alice) shouldContain "Reset edits"
+
+        post("/recipes/$recipe/codeplug/edit/reset").getHeader("HX-Redirect") shouldBe "/recipes/$recipe/codeplug/edit"
+        edits()["channels"].isEmpty shouldBe true
+    }
+
+    @Test
+    fun `a viewer of a shared recipe gets the page without inputs, and a 404 for every change`() {
+        cell(ridge, "f.name" to "Ridge Top")
+        mockMvc.put("/api/recipes/$recipe/shares/user-bob-$tag") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
+        mockMvc.put("/api/sources/$source/shares/user-bob-$tag") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
+
+        val page = page(bob)
+        page shouldContain "read-only"
+        page shouldContain "Ridge Top"
+        page shouldNotContain "name=\"f."
+        page shouldNotContain "Reset edits"
+        listOf(
+            "/recipes/$recipe/codeplug/edit/channels/$ridge?f.name=Bob",
+            "/recipes/$recipe/codeplug/edit/channels/$ridge/undo?field=name",
+            "/recipes/$recipe/codeplug/edit/channels/$ridge/hidden?hidden=true",
+            "/recipes/$recipe/codeplug/edit/channels/$ridge/forget",
+            "/recipes/$recipe/codeplug/edit/reset",
+        ).forEach { path ->
+            mockMvc.post(path) { with(bob); with(csrf()); header("HX-Request", "true") }.andExpect { status { isNotFound() } }
+        }
+        edits()["channels"][ridge]["name"].asString() shouldBe "Ridge Top"
+        mockMvc.get("/recipes/$recipe/codeplug/edit") { with(login("eve-$tag")) }.andExpect { status { isNotFound() } }
+    }
+
+    private infix fun String.shouldContainStart(prefix: String) = startsWith(prefix) shouldBe true
+
+    private fun page(login: OidcLoginRequestPostProcessor): String =
+        mockMvc.get("/recipes/$recipe/codeplug/edit") { with(login) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
+
+    private fun cell(channelId: String, vararg fields: Pair<String, String>): MockHttpServletResponse =
+        mockMvc.post("/recipes/$recipe/codeplug/edit/channels/$channelId") {
+            with(alice); with(csrf()); header("HX-Request", "true")
+            fields.forEach { (key, value) -> param(key, value) }
+        }.andExpect { status { isOk() } }.andReturn().response
+
+    private fun post(path: String): MockHttpServletResponse =
+        mockMvc.post(path) { with(alice); with(csrf()); header("HX-Request", "true") }.andExpect { status { isOk() } }.andReturn().response
+
+    private fun edits(): JsonNode =
+        json.readTree(mockMvc.get("/api/recipes/$recipe/codeplug/edits") { with(alice) }.andExpect { status { isOk() } }.andReturn().response.contentAsString)
+
+    private fun login(name: String): OidcLoginRequestPostProcessor =
+        TestLogins.operator(name).also { login ->
+            mockMvc.post("/profile") { with(login); with(csrf()); param("callsign", "N0CALL"); param("dmrId", "1234567") }
+        }
+
+    private fun source(): Long {
+        val id = json.readTree(
+            mockMvc.post("/api/sources") {
+                with(alice); with(csrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"name": "Made up $tag", "pluginId": "source-csv-import"}"""
+            }.andExpect { status { isCreated() } }.andReturn().response.contentAsString,
+        )["id"].asLong()
+        mockMvc.multipart("/api/sources/$id/uploads") {
+            file(MockMultipartFile("file", "made-up.csv", "text/csv", csv.toByteArray()))
+            with(alice); with(csrf())
+        }.andExpect { status { isCreated() } }
+        return id
+    }
+
+    private fun recipe(): Long = json.readTree(
+        mockMvc.post("/api/recipes") {
+            with(alice); with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name": "Editor $tag", "targets": ["target-dm32uv-cps/dm32uv"], "sourceIds": [$source]}"""
+        }.andExpect { status { isCreated() } }.andReturn().response.contentAsString,
+    )["id"].asLong()
+}

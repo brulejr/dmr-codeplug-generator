@@ -80,6 +80,15 @@ class CodeplugEditController(
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
     ): CodeplugEditsView = codeplugEditService.undo(viewer(authentication), id, layer, channelId, field)
 
+    /** Removes every edit of one channel, as for an edit whose channel is gone. */
+    @DeleteMapping("/channels/{channelId}")
+    fun forget(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable channelId: String,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+    ): CodeplugEditsView = codeplugEditService.forget(viewer(authentication), id, layer, channelId)
+
     /** Hides a channel or shows it again: `{"hidden": true}`. */
     @PutMapping("/hidden/{channelId}")
     fun setHidden(
