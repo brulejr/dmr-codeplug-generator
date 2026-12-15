@@ -1,0 +1,18 @@
+info:
+  name: Reset Codeplug Edits
+  type: http
+  seq: 24
+
+http:
+  method: DELETE
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/codeplug/edits?layer=common"
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

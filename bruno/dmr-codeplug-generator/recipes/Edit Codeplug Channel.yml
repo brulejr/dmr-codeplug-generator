@@ -1,0 +1,26 @@
+info:
+  name: Edit Codeplug Channel
+  type: http
+  seq: 21
+
+http:
+  method: PATCH
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/codeplug/edits/channels/{{channel_id}}?layer=common"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Ridge Top",
+        "power": "low",
+        "scanList": null
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

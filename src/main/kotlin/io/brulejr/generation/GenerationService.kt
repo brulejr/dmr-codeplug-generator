@@ -161,11 +161,11 @@ class GenerationService(
         }
         val (ir, built, entries) = try {
             if (target == null) {
-                val built = builder.build(viewer, recipe, PREVIEW_SETTINGS, NO_RADIO)
+                val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, CodeplugBuilder.NO_RADIO)
                 if (view == PreviewView.RAW) Triple(built.expanded, built, built.expandedEntries) else Triple(built.ir, built, built.entries)
             } else {
                 val (plugin, profile) = recipeService.resolve(target)
-                val built = builder.build(viewer, recipe, PREVIEW_SETTINGS, profile)
+                val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, profile)
                 val fitted = DeviceFitter(profile).fit(built.ir)
                 val entries = (built.entries + fitted.report).toMutableList()
                 val prepared = plugin.prepare(
@@ -460,11 +460,6 @@ class GenerationService(
     private companion object {
         const val STAGING = "staging"
 
-        /** The preview's radio settings: expansion needs some, and the preview never shows or writes them. */
-        val PREVIEW_SETTINGS = RadioSettings(callsign = "PREVIEW", dmrId = 1)
-
-        /** The transforms' device in the preview: a radio without limits, so nothing is fitted (ADR-0032). */
-        val NO_RADIO = DeviceProfile(id = "none", name = "No radio", limits = DeviceLimits.NONE)
         val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm").withZone(ZoneOffset.UTC)
     }
 }

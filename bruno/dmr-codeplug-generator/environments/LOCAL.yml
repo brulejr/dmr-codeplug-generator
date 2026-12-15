@@ -20,3 +20,5 @@ variables:
     value: '1'
   - name: generation_id
     value: '1'
+  - name: channel_id
+    value: ch-1-fm
