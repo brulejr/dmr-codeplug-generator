@@ -141,13 +141,19 @@ class CpeditorTargetPlugin(private val mapper: JsonMapper = JsonMapper()) : Targ
     private data class Named(val ir: CodeplugIR, val privates: List<CpeditorCodeplugWriter.Contact>)
 
     /**
-     * Every name as plain ASCII, unique in its kind and within the radio's length. Talkgroups and private contacts
-     * share the radio's contact list, so their names are unique together, and private contacts fill only the room
-     * the talkgroups leave.
+     * Every name as plain ASCII, unique in its kind (a channel's in each zone that holds it) and within the radio's
+     * length. Talkgroups and private contacts share the radio's contact list, so their names are unique together, and
+     * private contacts fill only the room the talkgroups leave.
      */
     private fun withNames(ir: CodeplugIR, contacts: Sequence<PrivateContact>, limits: DeviceLimits, ctx: TargetContext): Named {
-        fun names(kind: String, names: List<String>, max: Int?, report: Boolean = true): List<String> {
-            val fitted = NameFit.unique(names.map { CpeditorText.clean(it).ifEmpty { "-" } }, max)
+        fun names(
+            kind: String,
+            names: List<String>,
+            max: Int?,
+            report: Boolean = true,
+            scopes: List<Collection<String>> = emptyList(),
+        ): List<String> {
+            val fitted = NameFit.unique(names.map { CpeditorText.clean(it).ifEmpty { "-" } }, max, scopes = scopes)
             if (report) {
                 names.zip(fitted).filter { (old, new) -> old != new }.forEach { (old, new) ->
                     ctx.report.add(
@@ -181,7 +187,15 @@ class CpeditorTargetPlugin(private val mapper: JsonMapper = JsonMapper()) : Targ
                 ),
             )
         }
-        val channelNames = names("channel", ir.channels.map { it.name }, limits.channelNameLength)
+        // CPEditor keeps channels in zones and names them by zone and name, so a channel name need only be
+        // unique in each zone that holds it: every site's Parrot stays Parrot (ADR-0043).
+        val zonesOf = buildMap<String, MutableSet<String>> {
+            ir.zones.forEach { zone -> zone.channelIds.forEach { getOrPut(it) { mutableSetOf() }.add(zone.id) } }
+        }
+        val channelNames = names(
+            "channel", ir.channels.map { it.name }, limits.channelNameLength,
+            scopes = ir.channels.map { zonesOf[it.id].orEmpty() },
+        )
         val zoneNames = names("zone", ir.zones.map { it.name }, limits.zoneNameLength)
         val scanNames = names("scan list", ir.scanLists.map { it.name }, limits.scanListNameLength)
         val groupNames = names("RX group list", ir.rxGroupLists.map { it.name }, limits.rxGroupListNameLength)

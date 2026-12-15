@@ -24,6 +24,7 @@ package io.brulejr.plugins.target.cpeditor
 
 import io.brulejr.pluginapi.codeplug.ChannelGrouping
 import io.brulejr.pluginapi.ir.CodeplugIR
+import io.brulejr.pluginapi.ir.DigitalChannel
 import io.brulejr.pluginapi.ir.PrivateContact
 import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.radio.RepeaterMode
@@ -40,6 +41,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -119,7 +121,7 @@ class CpeditorTargetPluginTest {
             name.length shouldBeLessThanOrEqual 10
             name.all { it.code in 0x20..0x7e } shouldBe true
         }
-        channels.map { it.second.get("Name").asString() }.let { it.toSet().size shouldBe it.size }
+        channels.groupBy({ it.first }, { it.second.get("Name").asString().lowercase() }).values.forEach { it.toSet().size shouldBe it.size }
         contacts.toSet().size shouldBe contacts.size
         channels.forEach { (_, channel) ->
             channel.text("Contact Name").let { if (it != "OFF") contacts shouldContain it }
@@ -130,6 +132,23 @@ class CpeditorTargetPluginTest {
         out.get("Scan lists").items().flatMap { it.get("Selected channels").items() }.forEach { member ->
             channels.map { (zone, channel) -> zone to channel.text("Name") } shouldContain (member.text("Group") to member.text("Channel"))
         }
+    }
+
+    @Test
+    fun `a channel name repeated in other zones stays as it is, and only a repeat within a zone gets a number`() {
+        val entries = mutableListOf<ReportEntry>()
+        val ir = CpeditorSamples.MIXED.let { sample ->
+            sample.copy(
+                channels = sample.channels.map { if (it.id == "s3") (it as DigitalChannel).copy(name = "Parrot") else it }
+                    .map { if (it.id == "r1-ts1-9990") (it as DigitalChannel).copy(name = "Parrot") else it },
+            )
+        }
+        val zones = mapper.readTree(write(ir, entries = entries).first.getValue("codeplug.json")).get("Zones").items()
+        val names = zones.associate { zone -> zone.text("Name") to zone.get("Channels").items().map { it.text("Name") } }
+
+        names.getValue("Repeaters") shouldContain "Parrot"
+        names.getValue("Simplex") shouldContainExactly listOf("2m Calling", "2m cllng~2", "Parrot")
+        entries.filter { it.code == "CPE_NAME" }.map { it.subject } shouldNotContain "Parrot"
     }
 
     @Test
@@ -156,7 +175,7 @@ class CpeditorTargetPluginTest {
         val zones = mapper.readTree(write(ir, entries = entries).first.getValue("codeplug.json")).get("Zones").items()
 
         zones.map { it.text("Name") } shouldContainExactly listOf("Repeaters", "Simplex", "Other")
-        zones.last().get("Channels").items().map { it.text("Name") to it.get("ID").asInt() } shouldContainExactly listOf("Sample FM" to 1, "2m cllng~2" to 2)
+        zones.last().get("Channels").items().map { it.text("Name") to it.get("ID").asInt() } shouldContainExactly listOf("Sample FM" to 1, "2m calling" to 2)
         entries.single { it.code == "ZONE_ADDED" }.subject shouldBe "Other"
     }
 
