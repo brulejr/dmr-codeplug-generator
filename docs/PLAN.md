@@ -142,8 +142,10 @@ flowchart LR
     CS --> EXP[Expand]
     EXP --> IR[Codeplug IR]
     IR --> T[Transform chain]
-    T --> FIT[Fit to device profile]
-    FIT --> W[Target writer plugin]
+    T --> CE[Common edits]
+    CE --> FIT[Fit to device profile]
+    FIT --> RE[Radio edits + fit again]
+    RE --> W[Target writer plugin]
     C[Contact stream] --> W
     W --> Z[ZIP + report]
   end
@@ -157,7 +159,9 @@ Selection and expansion are core steps, not plugins (ADR-0011). **Select** filte
 pool by the recipe's selection (sources, country and region, radius, networks, modes)
 and produces a _candidate set_: repeaters and simplex channels with their location,
 network and talkgroup plan. **Expand** turns candidates into IR channels, talkgroups
-and RX group lists (M1 rules in ADR-0013). Transforms then work on the IR.
+and RX group lists (M1 rules in ADR-0013). Transforms then work on the IR. The owner's
+hand edits from the codeplug editor are replayed after them: the recipe's common edits
+before the fit, and each radio's own after it (ADR-0045, M10).
 
 ### 5.2 Source storage policy
 
@@ -429,6 +433,7 @@ named users goes through the share tables (M6).
 | `simplex_channel_provenance`   | as `repeater_provenance`, with `simplex_channel_id`                                                                                                                                              |
 | `recipe`                       | `id`, `owner_id`, `name`, `spec` JSONB (`selection`, `expansion`, `transforms`), `spec_version`; its targets in `recipe_target` (`recipe_id`, `position`, `target_plugin_id`, `device_profile_id`; ADR-0028, step 3f)                                                         |
 | `recipe_share`                 | `recipe_id`, `account_id`, `created_at`: a recipe shared read-only (ADR-0039)                                                                                                                   |
+| `recipe_codeplug_edit`         | `recipe_id`, `layer` (`common` or a target's `plugin/profile`), `edits` JSONB (channel fields, hidden, added channels, zone layout), `updated_at` (ADR-0045, M10) |
 | `source_share`                 | `source_id`, `account_id`, `created_at`: a private source shared read-only (ADR-0038)                                                                                                         |
 | `generation_run`               | `id`, `recipe_id`, `owner_id`, `recipe_name`, `status`, `started_at`, `finished_at`, `recipe_snapshot` JSONB, `artifact_path`, `report_counts` JSONB, `error`                                                            |
 
@@ -542,6 +547,7 @@ light/dark toggle and a user menu, toasts for notices and errors, a confirm dial
 | Sources       | list, run now, run history; upload form with progress                                                                            |
 | Pool browser  | filter by area/network/mode, live search (`hx-trigger="keyup changed delay:300ms"`), provenance per record, edit fields and undo per field, add and hide records (step 1e), map later |
 | Recipe editor | selection filters, ordered transform chain (add, reorder, remove rows), one or more targets, each with a device (ADR-0028); preview counts update as filters change; the codeplug, raw, common (before device fitting) or as one of its radios gets it, reloaded when the chain changes (ADR-0032, ADR-0044) |
+| Codeplug editor | a recipe's codeplug as a grid per layer (common, each radio): cells saved on change with undo per field, hide, add, move and reorder channels, zones edited; read-only for a shared recipe (ADR-0045, M10) |
 | Generate      | run with live progress (SSE via htmx 4's `hx-sse` extension, §5.7), report, download                                             |
 | Profile       | callsign, DMR ID                                                                                                                 |
 | Admin         | users, schedules and retention (step 6a); plugins on/off (6b)                                                                     |
@@ -595,6 +601,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 7   | Scrapers and RepeaterBook | In progress (7a done; 7b waits for RepeaterBook API access) |
 | 8   | Codeplug imports          | Done (manual checks pending) |
 | 9   | Deployment readiness      | In progress (9a done) |
+| 10  | Codeplug editor           | Planned (10a–10e) |
 
 ### M0 Walking skeleton
 
@@ -737,7 +744,25 @@ and secrets stay in the deployment repository.
 | 9a (done; [manual] check pending) | Releases: the version in `gradle.properties` (0.1.0 first, semver after); build info in the jar, so `/actuator/info` reports the version and commit; `scripts/release.sh` checks a clean, up-to-date `main`, runs `./gradlew build`, builds the image with OCI labels (version, commit, source) and tags it `ghcr.io/brulejr/dmr-codeplug-generator:<version>`, then with the owner's consent pushes it and the `v<version>` git tag (`--dry-run` stops before pushing); `docker/prod` pulls a tag instead of building | [auto] `/actuator/info` reports the build version; [auto] the release script refuses a dirty tree, a branch other than `main`, a `-SNAPSHOT` version and an existing tag (shell test); [manual] the owner logs in to GHCR, releases 0.1.0, and the package is private |
 | 9b | `docs/DEPLOYMENT.md`, the contract for the deployment repository: image and pull login; environment (required and optional); volumes and which to back up; networks and the Traefik route; the Authelia OIDC client and groups; health for Docker and Traefik; outbound hosts the feeds reach; first start (empty database, Flyway migrations, the first admin by group); upgrades (backup, pull, migrate forward), rollback by restore; backups (`pg_dump` and the uploads volume); resources. The released image is started with the `prod` profile to check what the contract says | [auto] the `prod` profile refuses to start without its required settings, naming them; [manual] the image starts with the `prod` profile against a local PostgreSQL and its health is UP once the issuer answers; [manual] the owner's deployment repository deploys 0.1.0 to `hamsrv00` and the homelab Authelia login works (closes step 0b's check) |
 
-### M2–M9
+### M10 Codeplug editor
+
+Planning (ADR-0045), from the backlog at the owner's choice (2026-12-15): a CHIRP-like
+editor for what the transforms cannot express, on a page of its own. Edits are kept per
+recipe in layers, common for every radio and one per radio, and replayed over the pool on
+every preview and generation. The owner chose channel fields, zones and order, hiding and
+adding channels; edits travel with a shared or copied recipe. Radio-only settings (a target's
+own channel and radio options) come in a later milestone, in the radio layer's reserved
+`settings`.
+
+| Step | Delivers | Exit criteria |
+| ---- | -------- | ------------- |
+| 10a | Edit model and the common layer: `recipe_codeplug_edit` (Flyway); the versioned edits document; channel field edits (name, power, scan list; bandwidth on FM) and hidden channels, applied after the transforms in previews (common and radio views) and generations, each change and each unused edit reported (`edit:common`); values checked when saved; the REST API for fields, undo and hiding, with Bruno requests; Copy takes the edits, and a shared recipe's preview shows them | [auto] a field edit and a hidden channel show in the common and radio views and in the generated files; [auto] edits survive a re-import of the pool; [auto] an edit whose channel is gone is reported `EDIT_UNUSED` and kept; [auto] bad values are refused, naming the field; [auto] a viewer cannot change edits (404), sees them in the preview, and a copy keeps them |
+| 10b | The editor page for the common layer: `/recipes/{id}/codeplug/edit` from an Edit button on the Codeplug card; the grid in the card's columns with a zone filter (every zone, one, none, hidden); editable cells saved on change, edited cells marked with undo per field; hide and show per row; unused edits listed with Delete; Reset layer with a confirm; read-only for a shared recipe | [auto] a cell saved by htmx changes the edit and the row re-renders with its mark; [auto] undo removes one field's edit; [auto] a viewer gets the page without inputs and 404 on every change; [manual] edit a few channels of the owner's recipe, generate, and see the changes in the radio's CPS |
+| 10c | Zones and order: the whole-layout zone edit (rename, add, remove, reorder zones; move channels between zones; reorder within a zone), the channel order following an edited layout; new pool channels placed by their transformed zone's id or in `New`, reported `EDIT_NEW_CHANNEL`; the editor's zone panel and row moves (up, down, to zone); `PUT`/`DELETE .../zones` | [auto] an edited layout shows in the views and the generated zones in its order; [auto] a channel new to the pool lands in its zone or in `New`, with a warning; [auto] a gone channel leaves the layout silently; [auto] undoing the layout brings back the Zones transform's zones |
+| 10d | Added channels: FM and DMR channels that exist only in the recipe (`hand-<n>`), every field checked as the pool's hand-added records are, a DMR channel's talkgroup chosen among those the viewer sees; an Add channel row in the editor; `POST .../channels`, `DELETE .../added/{id}` | [auto] an added channel is in the views, its zone and the generated files; [auto] bad values and an unseen talkgroup are refused; [auto] removing it removes it everywhere, the layout included |
+| 10e | Radio layers: each recipe target's edits applied after its fit, then the fit again; saved values checked against the radio's profile (name lengths, channels per zone, zone and channel counts); the editor's layer menu; a layer deleted with its target; the radio layer's `settings` reserved, unused | [auto] a radio edit shows in that radio's view and files only; [auto] a value past the radio's limits is refused, naming the limit; [auto] a grown pool is fitted again after the radio edits, with the fit's report; [auto] removing a target deletes its layer; [manual] give the DB25-D shorter names than the DM-32UV and check both radios |
+
+### M2–M10
 
 Each is broken into steps by the planning pass at its start, recorded here before
 coding.
@@ -750,6 +775,7 @@ coding.
 | 7   | Scrapers and RepeaterBook: steps above (ADR-0040) | see steps 7a and 7b |
 | 8   | Codeplug imports: steps above (ADR-0041) | see steps 8a to 8c |
 | 9   | Deployment readiness: steps above (ADR-0042) | see steps 9a and 9b |
+| 10  | Codeplug editor: steps above (ADR-0045) | see steps 10a to 10e |
 
 ### 12.1 Backlog (unscheduled)
 
@@ -760,9 +786,9 @@ coding.
 - TGIF talkgroups; pool map view.
 - Local Authelia (or another OIDC provider) in `docker/dev` to exercise the real login
   path off the homelab.
-- Editing a recipe's codeplug by hand after the transforms, in a CHIRP-like grid, on the
-  common or a radio's view (owner, 2026-12-15; ADR-0044 left it out). How edits are kept
-  and replayed over a pool that changes needs working out first.
+- Radio-only settings: targets declare channel and radio options the common IR lacks
+  (a CPS's own power names, scan options and the like), edited in the codeplug editor's
+  radio layer, in the `settings` ADR-0045 reserves (owner, 2026-12-15).
 - A finished generation's codeplug shown on its page, in the Codeplug card's tables, rather
   than only in the ZIP's files (owner, 2026-12-15).
 
@@ -849,3 +875,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D42 | Releases for a separate deployment | versioned images pushed by a local release script to a private GHCR package; `docker/prod` pulls a tag; `docs/DEPLOYMENT.md` is the contract for the owner's deploy repository | 0042 |
 | D43 | Repeated channel names in targets that link records by name (issue #50) | the DM-32UV and GD-168 CPS tell a repeated channel name apart by its zone's name (`Parrot NH BrkMtn`), the first keeping it plain; the DB25-D needs channel names unique only within a zone; `~2` only as a last resort | 0043 |
 | D44 | Seeing the codeplug in its other forms before generating | a view menu on the Codeplug card: raw (after expansion), common (after the transforms, the default) and each of the recipe's radios (fitted, and prepared by its target's new `prepare`); `?view=` on the card and the API | 0044 |
+| D45 | A codeplug editor | edits kept per recipe in layers, common (after the transforms) and per radio (after the fit, then fitted again), replayed over the pool; channel fields, hidden and added channels, a whole zone layout; unused edits kept and reported; a page of its own; part of a shared or copied recipe; a radio layer's `settings` reserved for radio-only options | 0045 |
