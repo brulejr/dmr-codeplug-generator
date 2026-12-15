@@ -28,16 +28,18 @@ import io.brulejr.pluginapi.ir.Channel
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
 import io.brulejr.pluginapi.ir.ScanList
+import io.brulejr.pluginapi.ir.Zone
 import io.brulejr.pluginapi.radio.Bandwidth
 import io.brulejr.pluginapi.radio.Power
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.Severity
 import io.brulejr.recipe.CodeplugEdits
+import io.brulejr.recipe.LayoutZone
 
 /**
  * Replays one layer of a recipe's hand edits over its codeplug (ADR-0045): the channels' fields,
- * then the hidden channels. Every change is reported at [stage], and so is every edit whose channel
- * the codeplug no longer has, which is kept for when it comes back.
+ * then the hidden channels, then the zone layout. Every change is reported at [stage], and so is
+ * every edit whose channel the codeplug no longer has, which is kept for when it comes back.
  */
 class CodeplugEditor(private val stage: String) {
 
@@ -53,7 +55,9 @@ class CodeplugEditor(private val stage: String) {
         edits.channels.filterKeys { it in present }.forEach { (id, fields) -> edited = withFields(edited, id, fields, report) }
         val hidden = edits.hidden.filter { it in present }.toSet()
         if (hidden.isNotEmpty()) edited = withoutChannels(edited, hidden, report)
-        return withoutEmptied(ir, edited, report) to report
+        if (edits.zones == null) return withoutEmptied(ir, edited, report, zones = true) to report
+        // Laid-out zones left empty are kept: the owner made them.
+        return withoutEmptied(ir, withLayout(ir, edited, layout(ir, edits), report), report, zones = false) to report
     }
 
     private fun withFields(ir: CodeplugIR, id: String, fields: Map<String, String?>, report: MutableList<ReportEntry>): CodeplugIR {
@@ -117,17 +121,30 @@ class CodeplugEditor(private val stage: String) {
         )
     }
 
-    /** [edited] without the zones and scan lists the edits emptied, and no channel pointing at such a list. */
-    private fun withoutEmptied(original: CodeplugIR, edited: CodeplugIR, report: MutableList<ReportEntry>): CodeplugIR {
+    /** [edited] laid out by [layout] (from [CodeplugEditor.layout]), reporting the channels it placed. */
+    private fun withLayout(original: CodeplugIR, edited: CodeplugIR, layout: ZoneLayout, report: MutableList<ReportEntry>): CodeplugIR {
+        val present = edited.channels.map { it.id }.toSet()
+        val names = original.channels.associate { it.id to it.name }
+        layout.added.filterKeys { it in present }.forEach { (id, zone) ->
+            report += ReportEntry(Severity.WARN, stage, "EDIT_NEW_CHANNEL", names[id] ?: id, "not in the edited zones; put in zone \"$zone\"")
+        }
+        report += ReportEntry(Severity.INFO, stage, "EDIT_ZONES", "${layout.zones.size} zones", "zones and their channels laid out by hand")
+        val zones = layout.zones.map { Zone(it.id, it.name, it.channelIds.filter { id -> id in present }) }
+        val order = layout.order().withIndex().associate { (i, id) -> id to i }
+        return edited.copy(zones = zones, channels = edited.channels.sortedBy { order[it.id] ?: Int.MAX_VALUE })
+    }
+
+    /** [edited] without the scan lists, and the [zones] too, the edits emptied, and no channel pointing at such a list. */
+    private fun withoutEmptied(original: CodeplugIR, edited: CodeplugIR, report: MutableList<ReportEntry>, zones: Boolean): CodeplugIR {
         val hadChannels = (original.zones.filter { it.channelIds.isNotEmpty() }.map { it.id } +
             original.scanLists.filter { it.channelIds.isNotEmpty() }.map { it.id }).toSet()
-        val zones = edited.zones.filter { it.channelIds.isEmpty() && it.id in hadChannels }
+        val emptied = if (zones) edited.zones.filter { it.channelIds.isEmpty() && it.id in hadChannels } else emptyList()
         val lists = edited.scanLists.filter { it.channelIds.isEmpty() && (it.id in hadChannels || original.scanLists.none { o -> o.id == it.id }) }
-        if (zones.isEmpty() && lists.isEmpty()) return edited
-        (zones.map { "zone" to it.name } + lists.map { "scan list" to it.name }).forEach { (kind, name) ->
+        if (emptied.isEmpty() && lists.isEmpty()) return edited
+        (emptied.map { "zone" to it.name } + lists.map { "scan list" to it.name }).forEach { (kind, name) ->
             report += ReportEntry(Severity.INFO, stage, "EDIT_EMPTIED", name, "$kind left out, as the edits took all its channels")
         }
-        val zoneIds = zones.map { it.id }.toSet()
+        val zoneIds = emptied.map { it.id }.toSet()
         val listIds = lists.map { it.id }.toSet()
         return edited.copy(
             zones = edited.zones.filterNot { it.id in zoneIds },
@@ -145,6 +162,40 @@ class CodeplugEditor(private val stage: String) {
         generateSequence(1) { it + 1 }.map { if (it == 1) id else "$id-$it" }.first { it !in taken }
 
     companion object {
+        /** The zone channels new to the pool go to when their transformed zone is not laid out. */
+        const val NEW_ZONE = "zone-new"
+        const val NEW_ZONE_NAME = "New"
+
+        /**
+         * The zones [edits] give [transformed] (the codeplug the edits apply to), every channel of it
+         * counted, hidden ones too: the edited layout without the channels it no longer has, and with
+         * those it does not place (new to the pool) added to the laid-out zone with their transformed
+         * zone's id, or else to `New`; without an edited layout, the transforms' zones.
+         */
+        fun layout(transformed: CodeplugIR, edits: CodeplugEdits): ZoneLayout {
+            val all = transformed.channels.map { it.id }
+            val layout = edits.zones
+            if (layout == null) {
+                val zones = transformed.zones.map { LayoutZone(it.id, it.name, it.channelIds) }
+                val zoned = zones.flatMap { it.channelIds }.toSet()
+                return ZoneLayout(zones, all.filterNot { it in zoned })
+            }
+            val present = all.toSet()
+            val zones = layout.map { it.copy(channelIds = it.channelIds.filter { id -> id in present }.distinct()) }.toMutableList()
+            val placed = zones.flatMap { it.channelIds }.toSet() + edits.unzoned
+            val home = mutableMapOf<String, String>()
+            transformed.zones.forEach { zone -> zone.channelIds.forEach { home.putIfAbsent(it, zone.id) } }
+            val added = linkedMapOf<String, String>()
+            all.filterNot { it in placed }.forEach { id ->
+                val index = zones.indexOfFirst { it.id == home[id] }.takeIf { it >= 0 }
+                    ?: zones.indexOfFirst { it.id == NEW_ZONE }.takeIf { it >= 0 }
+                    ?: zones.size.also { zones += LayoutZone(NEW_ZONE, NEW_ZONE_NAME, emptyList()) }
+                zones[index] = zones[index].copy(channelIds = zones[index].channelIds + id)
+                added[id] = zones[index].name
+            }
+            return ZoneLayout(zones, edits.unzoned.filter { it in present }.distinct(), added)
+        }
+
         /** The report stage of [layer]'s edits: `edit:common`, or `edit:<plugin>/<profile>`. */
         fun stage(layer: String): String = "edit:$layer"
     }

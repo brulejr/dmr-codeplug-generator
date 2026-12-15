@@ -1,0 +1,27 @@
+info:
+  name: Set Codeplug Zones
+  type: http
+  seq: 26
+
+http:
+  method: PUT
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/codeplug/edits/zones?layer=common"
+  body:
+    type: json
+    data: |-
+      {
+        "zones": [
+          { "id": "zone-favorites", "name": "Favorites", "channelIds": ["{{channel_id}}"] }
+        ],
+        "unzoned": []
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

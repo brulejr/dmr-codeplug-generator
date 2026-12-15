@@ -25,11 +25,14 @@
 @import io.brulejr.pluginapi.radio.Power
 @param editor: CodeplugEditorView
 @param row: EditorRow
+@param zone: String
 
 <%-- One channel of the codeplug editor (ADR-0045): each editable cell saves on change and this row comes back. --%>
 !{val c = row.channel}
 !{val base = "/recipes/${editor.recipe.id}/codeplug/edit/channels/${c.id}"}
 !{val editable = editor.owned && !row.hidden}
+!{val q = "zone=${zone}"}
+!{val from = if (editor.isZone(zone)) zone else if (zone == CodeplugEditorView.NONE) null else row.zoneId}
 <tr id="row-${c.id}" class="${if (row.hidden) "opacity-50" else ""}">
     @for(field in listOf("name", "power", "bandwidth", "scanList"))
         !{val edited = field in row.edited}
@@ -45,7 +48,7 @@
                             !{val current = if (field == "power") c.power else c.bandwidth}
                             <select name="f.${field}" aria-label="${field} of ${c.name}" style="min-width: 6.5rem"
                                     class="form-select ${if (error != null) "is-invalid" else ""}"
-                                    hx-post="${base}" hx-include="this" hx-trigger="change" hx-target="#row-${c.id}" hx-swap="outerHTML">
+                                    hx-post="${base}?${q}" hx-include="this" hx-trigger="change" hx-target="#row-${c.id}" hx-swap="outerHTML">
                                 @for(option in options)
                                     <option value="${option}" selected="${option == current}">${option}</option>
                                 @endfor
@@ -56,12 +59,12 @@
                                    list="${if (field == "scanList") "scan-list-names" else null}" placeholder="${if (field == "scanList") "none" else null}"
                                    style="min-width: ${if (field == "name") "11rem" else "8rem"}"
                                    class="form-control ${if (error != null) "is-invalid" else ""}"
-                                   hx-post="${base}" hx-include="this" hx-trigger="change" hx-target="#row-${c.id}" hx-swap="outerHTML">
+                                   hx-post="${base}?${q}" hx-include="this" hx-trigger="change" hx-target="#row-${c.id}" hx-swap="outerHTML">
                         @endif
                         @if(edited)
                             <button type="button" class="btn btn-outline-secondary" title="Undo: back to the transforms' value"
                                     aria-label="Undo ${field} of ${c.name}"
-                                    hx-post="${base}/undo?field=${field}" hx-target="#row-${c.id}" hx-swap="outerHTML">
+                                    hx-post="${base}/undo?field=${field}&${q}" hx-target="#row-${c.id}" hx-swap="outerHTML">
                                 <i class="bi bi-arrow-counterclockwise"></i>
                             </button>
                         @endif
@@ -83,14 +86,33 @@
     </td>
     <td class="text-nowrap">${c.mode} @if(c.mode == "DMR")CC${c.colorCode} TS${c.timeslot}@else<span title="transmit / receive tone">${c.txTone ?: "no tone"} / ${c.rxTone ?: "no tone"}</span>@endif</td>
     <td>${c.talkgroup ?: ""}@if(c.rxGroupList != null)<div class="text-body-secondary">${c.rxGroupList}</div>@endif</td>
-    <td>${row.zone ?: ""}</td>
+    <td>
+        @if(editor.owned)
+            <select name="to" aria-label="zone of ${c.name}" class="form-select form-select-sm" style="min-width: 8rem"
+                    hx-post="${base}/zone?from=${from ?: ""}&${q}" hx-include="this" hx-trigger="change"
+                    hx-target="#editor-layout" hx-swap="outerHTML">
+                @for(z in editor.zones)
+                    <option value="${z.first}" selected="${z.first == from}">${z.second}</option>
+                @endfor
+                <option value="" selected="${from == null}">no zone</option>
+            </select>
+        @else
+            ${row.zone ?: ""}
+        @endif
+    </td>
     <td class="text-end text-nowrap">
+        @if(editor.owned && editor.isZone(zone))
+            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} up"
+                    hx-post="${base}/move?delta=-1&${q}" hx-target="#editor-layout" hx-swap="outerHTML"><i class="bi bi-arrow-up"></i></button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} down"
+                    hx-post="${base}/move?delta=1&${q}" hx-target="#editor-layout" hx-swap="outerHTML"><i class="bi bi-arrow-down"></i></button>
+        @endif
         @if(row.hidden)
             <span class="badge text-bg-secondary">hidden</span>
         @endif
         @if(editor.owned)
             <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="${if (row.hidden) "Show" else "Hide"} ${c.name}"
-                    hx-post="${base}/hidden?hidden=${!row.hidden}" hx-target="#row-${c.id}" hx-swap="outerHTML">
+                    hx-post="${base}/hidden?hidden=${!row.hidden}&${q}" hx-target="#row-${c.id}" hx-swap="outerHTML">
                 @if(row.hidden)<i class="bi bi-eye"></i> Show@else<i class="bi bi-eye-slash"></i> Hide@endif
             </button>
         @endif

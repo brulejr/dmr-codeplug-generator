@@ -28,8 +28,9 @@ import io.brulejr.recipe.Recipe
  * A layer of a recipe's codeplug as the editor shows it (ADR-0045).
  *
  * @property owned whether the viewer owns the recipe and so can change its edits
- * @property rows every channel the transforms made, in their order, hidden ones included
- * @property zones the transforms' zones, by id, in order
+ * @property rows every channel the transforms made, in the layout's order, hidden ones included
+ * @property layout the zones as they apply: the edited layout, or the transforms' zones
+ * @property laidOut whether the layer has an edited layout
  * @property scanLists the scan list names the edited codeplug has, for the editor's suggestions
  * @property unused the edited channel ids the codeplug lacks now
  */
@@ -38,17 +39,37 @@ data class CodeplugEditorView(
     val layer: String,
     val owned: Boolean,
     val rows: List<EditorRow>,
-    val zones: List<Pair<String, String>>,
+    val layout: ZoneLayout,
+    val laidOut: Boolean,
     val scanLists: List<String>,
     val unused: List<String>,
 ) {
-    /** The rows [filter] picks: every row (`""`), a zone's by id, those in no zone (`none`) or the hidden ones (`hidden`). */
+    /** The zones, by id and name, in order. */
+    val zones: List<Pair<String, String>> get() = layout.zones.map { it.id to it.name }
+
+    /**
+     * The rows [filter] picks: every row (`""`), a zone's by id in its order (a channel in several
+     * zones shows in each), those in no zone (`none`) or the hidden ones (`hidden`).
+     */
     fun rows(filter: String): List<EditorRow> = when (filter) {
         "" -> rows
         NONE -> rows.filter { it.zoneId == null }
         HIDDEN -> rows.filter { it.hidden }
-        else -> rows.filter { it.zoneId == filter }
+        else -> {
+            val byId = rows.associateBy { it.channel.id }
+            layout.zones.firstOrNull { it.id == filter }?.channelIds.orEmpty().mapNotNull { byId[it] }
+        }
     }
+
+    /** [filter] when it still picks something this editor has, else every row (`""`). */
+    fun filter(filter: String): String =
+        if (filter == "" || filter == NONE || filter == HIDDEN || layout.zones.any { it.id == filter }) filter else ""
+
+    /** Whether [filter] picks one zone, whose channels can then be moved up and down. */
+    fun isZone(filter: String): Boolean = layout.zones.any { it.id == filter }
+
+    /** How many channels zone [zoneId] holds. */
+    fun count(zoneId: String): Int = layout.zones.firstOrNull { it.id == zoneId }?.channelIds?.size ?: 0
 
     companion object {
         const val NONE = "none"

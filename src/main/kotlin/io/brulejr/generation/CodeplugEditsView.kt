@@ -23,6 +23,7 @@
 package io.brulejr.generation
 
 import io.brulejr.recipe.CodeplugEdits
+import io.brulejr.recipe.LayoutZone
 
 /**
  * One layer of a recipe's codeplug edits, as the API returns it (ADR-0045).
@@ -37,9 +38,11 @@ data class CodeplugEditsView(
     val channels: Map<String, Map<String, String?>>,
     val hidden: List<String>,
     val unused: List<String>? = null,
+    val zones: List<LayoutZone>? = null,
+    val unzoned: List<String> = emptyList(),
 ) {
     companion object {
         fun of(layer: String, edits: CodeplugEdits, unused: List<String>? = null) =
-            CodeplugEditsView(layer, edits.channels.toSortedMap(), edits.hidden.sorted(), unused)
+            CodeplugEditsView(layer, edits.channels.toSortedMap(), edits.hidden.sorted(), unused, edits.zones, edits.unzoned)
     }
 }

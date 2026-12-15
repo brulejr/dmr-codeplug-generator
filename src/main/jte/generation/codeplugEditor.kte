@@ -71,11 +71,6 @@
                 </div>
             </div>
         @endif
-        <div class="card">
-            <div class="card-header"><i class="bi bi-pencil-square"></i>Channels</div>
-            <div class="card-body">
-                @template.generation.codeplugEditorGrid(editor = editor, zone = zone, budget = budget)
-            </div>
-        </div>
+        @template.generation.codeplugEditorLayout(editor = editor, zone = zone, budget = budget)
     @endif
 `)

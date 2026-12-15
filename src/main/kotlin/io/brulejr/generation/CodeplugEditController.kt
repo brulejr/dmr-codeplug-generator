@@ -42,7 +42,7 @@ import org.springframework.web.bind.annotation.RestController
 
 /**
  * A recipe's hand edits to its codeplug (ADR-0045), one layer at a time: `?layer=common`, the
- * default and, in step 10a, the only one. Reading needs a recipe the viewer owns or has been
+ * default and, until step 10e, the only one. Reading needs a recipe the viewer owns or has been
  * shared; every change needs one they own, and is a 404 otherwise.
  */
 @RestController
@@ -101,6 +101,26 @@ class CodeplugEditController(
         val hidden = body["hidden"] ?: throw CodeplugEditException(mapOf("hidden" to "is required: true or false"))
         return codeplugEditService.setHidden(viewer(authentication), id, layer, channelId, hidden)
     }
+
+    /**
+     * Sets the whole zone layout: `{"zones": [{"id": "zone-hill", "name": "Hill", "channelIds": [...]}],
+     * "unzoned": [...]}`. Channels it leaves out that the codeplug has are put back as new ones.
+     */
+    @PutMapping("/zones")
+    fun setLayout(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestBody body: ZoneLayoutRequest,
+    ): CodeplugEditsView = codeplugEditService.setLayout(viewer(authentication), id, layer, body.zones, body.unzoned)
+
+    /** Drops the zone layout, so the transforms' zones show again. */
+    @DeleteMapping("/zones")
+    fun undoLayout(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+    ): CodeplugEditsView = codeplugEditService.undoLayout(viewer(authentication), id, layer)
 
     /** Removes every edit of the layer. */
     @DeleteMapping

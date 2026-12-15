@@ -24,13 +24,14 @@ package io.brulejr.generation
 
 import io.brulejr.account.Account
 import io.brulejr.recipe.CodeplugEdits
+import io.brulejr.recipe.LayoutZone
 import io.brulejr.recipe.Recipe
 import io.brulejr.recipe.RecipeService
 
 /**
  * A recipe's hand edits to its codeplug (ADR-0045): read by whoever can read the recipe, changed
  * only by its owner. Values are checked when saved; the edits are replayed by [CodeplugBuilder].
- * Step 10a offers the common layer alone.
+ * The common layer is the only one until step 10e.
  */
 class CodeplugEditService(private val recipeService: RecipeService, private val builder: CodeplugBuilder) {
 
@@ -45,12 +46,7 @@ class CodeplugEditService(private val recipeService: RecipeService, private val 
         checkLayer(layer)
         val edits = recipeService.codeplugEdits(recipe, layer)
         if (edits.isEmpty()) return CodeplugEditsView.of(layer, edits, emptyList())
-        val built = try {
-            builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, CodeplugBuilder.NO_RADIO)
-        } catch (e: IllegalStateException) {
-            throw GenerationRefusedException("The codeplug cannot be built: ${e.message}.")
-        }
-        val present = built.transformed.channels.map { it.id }.toSet()
+        val present = build(viewer, recipe).transformed.channels.map { it.id }.toSet()
         return CodeplugEditsView.of(layer, edits, edits.channelIds().filterNot { it in present }.sorted())
     }
 
@@ -88,6 +84,45 @@ class CodeplugEditService(private val recipeService: RecipeService, private val 
     }
 
     /**
+     * Sets the layer's whole zone layout: [zones] with their channels in order, and the [unzoned]
+     * channels. Names are trimmed; channels the codeplug lacks are kept, and leave the layout silently.
+     *
+     * @throws CodeplugEditException naming what is refused; nothing is saved then
+     * @throws NoSuchElementException if the recipe is not the viewer's, or has no such layer
+     */
+    fun setLayout(viewer: Account, recipeId: Long, layer: String, zones: List<LayoutZone>, unzoned: List<String>): CodeplugEditsView {
+        val recipe = recipeService.recipe(viewer, recipeId)
+        checkLayer(layer)
+        val trimmed = zones.map { it.copy(id = it.id.trim(), name = it.name.trim().replace(Regex("\\s+"), " ")) }
+        val errors = checkLayout(trimmed, unzoned)
+        if (errors.isNotEmpty()) throw CodeplugEditException(errors)
+        return save(recipe, layer) { it.withLayout(trimmed, unzoned.distinct()) }
+    }
+
+    /** Drops the layer's zone layout, so the transforms' zones show again. */
+    fun undoLayout(viewer: Account, recipeId: Long, layer: String): CodeplugEditsView {
+        val recipe = recipeService.recipe(viewer, recipeId)
+        checkLayer(layer)
+        return save(recipe, layer) { it.withLayout(null) }
+    }
+
+    /**
+     * Changes the layer's zone layout as the editor does: [change] gets the layout as it applies now
+     * (the transforms' zones before the first change) and returns the one to save.
+     *
+     * @throws CodeplugEditException if [change] or the layout it makes is refused; nothing is saved then
+     * @throws NoSuchElementException if the recipe is not the viewer's, or has no such layer
+     * @throws GenerationRefusedException when the codeplug cannot be built
+     */
+    fun changeLayout(viewer: Account, recipeId: Long, layer: String, change: (ZoneLayout) -> ZoneLayout): CodeplugEditsView {
+        val recipe = recipeService.recipe(viewer, recipeId)
+        checkLayer(layer)
+        val edits = recipeService.codeplugEdits(recipe, layer)
+        val next = change(CodeplugEditor.layout(build(viewer, recipe).transformed, edits))
+        return setLayout(viewer, recipeId, layer, next.zones, next.unzoned)
+    }
+
+    /**
      * The layer as the editor shows it: every channel the transforms made, with the layer's edits
      * laid over it, hidden ones included (ADR-0045).
      *
@@ -98,21 +133,19 @@ class CodeplugEditService(private val recipeService: RecipeService, private val 
         val recipe = recipeService.readable(viewer, recipeId)
         checkLayer(layer)
         val edits = recipeService.codeplugEdits(recipe, layer)
-        val built = try {
-            builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, CodeplugBuilder.NO_RADIO)
-        } catch (e: IllegalStateException) {
-            throw GenerationRefusedException("The codeplug cannot be built: ${e.message}.")
-        }
+        val built = build(viewer, recipe)
         val transformed = built.transformed
+        val layout = CodeplugEditor.layout(transformed, edits)
         val edited = PreviewChannel.of(built.ir).associateBy { it.id }
-        val zoneOf = mutableMapOf<String, Pair<String, String>>()
-        transformed.zones.forEach { zone -> zone.channelIds.forEach { zoneOf.putIfAbsent(it, zone.id to zone.name) } }
+        val zoneNames = layout.zones.associate { it.id to it.name }
         val sources = transformed.channels.associate { it.id to it.provenance?.candidateId }
-        val rows = PreviewChannel.of(transformed).map { original ->
+        val order = layout.order().withIndex().associate { (i, id) -> id to i }
+        val rows = PreviewChannel.of(transformed).sortedBy { order[it.id] ?: Int.MAX_VALUE }.map { original ->
+            val zoneId = layout.zoneOf(original.id)
             EditorRow(
                 channel = edited[original.id] ?: original,
-                zoneId = zoneOf[original.id]?.first,
-                zone = zoneOf[original.id]?.second,
+                zoneId = zoneId,
+                zone = zoneId?.let { zoneNames[it] },
                 hidden = original.id in edits.hidden,
                 edited = edits.channels[original.id]?.keys.orEmpty(),
                 poolPath = poolPath(sources[original.id]),
@@ -124,7 +157,8 @@ class CodeplugEditService(private val recipeService: RecipeService, private val 
             layer = layer,
             owned = recipe.ownerId == viewer.id,
             rows = rows,
-            zones = transformed.zones.map { it.id to it.name },
+            layout = layout,
+            laidOut = edits.zones != null,
             scanLists = built.ir.scanLists.map { it.name }.distinct().sorted(),
             unused = edits.channelIds().filterNot { it in present }.sorted(),
         )
@@ -144,10 +178,16 @@ class CodeplugEditService(private val recipeService: RecipeService, private val 
         return CodeplugEditsView.of(layer, CodeplugEdits())
     }
 
+    private fun build(viewer: Account, recipe: Recipe): BuiltCodeplug = try {
+        builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, CodeplugBuilder.NO_RADIO)
+    } catch (e: IllegalStateException) {
+        throw GenerationRefusedException("The codeplug cannot be built: ${e.message}.")
+    }
+
     private fun owned(viewer: Account, recipeId: Long, layer: String, channelId: String): Recipe {
         val recipe = recipeService.recipe(viewer, recipeId)
         checkLayer(layer)
-        if (channelId.isBlank() || channelId.length > MAX_ID) throw CodeplugEditException(mapOf("channelId" to "is not a channel id"))
+        if (channelId.isBlank() || channelId.length > EDIT_MAX_ID) throw CodeplugEditException(mapOf("channelId" to "is not a channel id"))
         return recipe
     }
 
@@ -167,9 +207,5 @@ class CodeplugEditService(private val recipeService: RecipeService, private val 
 
     private fun checkLayer(layer: String) {
         if (layer != CodeplugEdits.COMMON) throw NoSuchElementException("no codeplug edit layer $layer")
-    }
-
-    private companion object {
-        const val MAX_ID = 100
     }
 }

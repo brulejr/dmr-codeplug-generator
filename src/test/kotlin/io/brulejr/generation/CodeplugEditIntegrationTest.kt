@@ -53,7 +53,7 @@ import java.io.ByteArrayInputStream
 import java.util.UUID
 import java.util.zip.ZipInputStream
 
-/** Step 10a: a recipe's common codeplug edits, replayed over the pool (ADR-0045). */
+/** Steps 10a and 10c: a recipe's common codeplug edits, replayed over the pool (ADR-0045). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration::class)
@@ -168,6 +168,79 @@ class CodeplugEditIntegrationTest(
         copied["channels"][ids.getValue("Ridge")]["name"].asString() shouldBe "Ridge Top"
         names(json.readTree(mockMvc.get("/api/recipes/$copy/codeplug") { with(bob) }.andReturn().response.contentAsString)) shouldContain "Ridge Top"
         names(preview(alice)) shouldNotContain "Bob's"
+    }
+
+    @Test
+    fun `an edited zone layout shows in the views and the generated zones, in its order`() {
+        val (hill, ridge, valley) = listOf("TG 9990", "Ridge", "Valley").map(ids::getValue)
+        layout(
+            """{"zones": [{"id": "zone-fm", "name": " FM   sites ", "channelIds": ["$valley", "$ridge"]},
+                         {"id": "zone-dmr", "name": "DMR", "channelIds": ["$hill"]}]}""",
+        ).andExpect { status { isOk() } }
+
+        val common = preview(alice)
+        zones(common) shouldContainExactly listOf("FM sites" to listOf("Valley", "Ridge"), "DMR" to listOf("TG 9990"))
+        names(common) shouldContainExactly listOf("Valley", "Ridge", "TG 9990")
+        zones(preview(alice, radio)) shouldContainExactly listOf("FM sites" to listOf("Valley", "Ridge"), "DMR" to listOf("TG 9990"))
+        generate(alice, "zones.csv").lines().drop(1).filter { it.isNotBlank() } shouldContainExactly
+            listOf("1,FM sites,Valley|Ridge", "2,DMR,TG 9990")
+    }
+
+    @Test
+    fun `channels the layout does not place go to New with a warning, gone ones leave silently, and undo restores the transforms' zones`() {
+        val transformed = zones(preview(alice))
+        val (hill, ridge) = listOf("TG 9990", "Ridge").map(ids::getValue)
+        layout("""{"zones": [{"id": "zone-mine", "name": "Mine", "channelIds": ["$hill", "$ridge"]}]}""").andExpect { status { isOk() } }
+
+        val placed = preview(alice)
+        zones(placed) shouldContainExactly listOf("Mine" to listOf("TG 9990", "Ridge"), "New" to listOf("Valley"))
+        placed["entries"].toList().filter { it["code"].asString() == "EDIT_NEW_CHANNEL" }
+            .map { it["severity"].asString() to it["subject"].asString() } shouldContainExactly listOf("WARN" to "Valley")
+
+        // Ridge hidden in the pool leaves the codeplug, and so the layout, without an unused-edit entry.
+        mockMvc.put("/api/pool/repeaters/${ridge.removePrefix("ch-").removeSuffix("-fm")}/hidden") {
+            with(alice); with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"hidden": true}"""
+        }.andExpect { status { isOk() } }
+        val shrunk = preview(alice)
+        zones(shrunk) shouldContainExactly listOf("Mine" to listOf("TG 9990"), "New" to listOf("Valley"))
+        shrunk["entries"].toList().map { it["code"].asString() } shouldNotContain "EDIT_UNUSED"
+        edits(alice)["zones"][0]["channelIds"].toList().map { it.asString() } shouldContainExactly listOf(hill, ridge)
+
+        mockMvc.delete("/api/recipes/$recipe/codeplug/edits/zones") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
+        zones(preview(alice)).map { it.first } shouldContainExactly transformed.map { it.first }
+        edits(alice)["zones"].isNull shouldBe true
+    }
+
+    @Test
+    fun `a bad layout is refused, and a viewer cannot set one`() {
+        val refused = layout("""{"zones": [{"id": "a", "name": "Hills", "channelIds": []}, {"id": "b", "name": "hills", "channelIds": []}]}""")
+            .andExpect { status { isBadRequest() } }.andReturn().response.contentAsString
+        json.readTree(refused)["errors"]["zones.name"].asString() shouldBe "must differ from zone to zone: Hills"
+        layout("""{"zones": [{"id": "a", "name": "  ", "channelIds": []}]}""").andExpect { status { isBadRequest() } }
+        edits(alice)["zones"].isNull shouldBe true
+
+        mockMvc.put("/api/recipes/$recipe/shares/user-bob-$tag") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
+        mockMvc.put("/api/recipes/$recipe/codeplug/edits/zones") {
+            with(bob); with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"zones": []}"""
+        }.andExpect { status { isNotFound() } }
+        mockMvc.delete("/api/recipes/$recipe/codeplug/edits/zones") { with(bob); with(csrf()) }.andExpect { status { isNotFound() } }
+    }
+
+    private fun layout(body: String): ResultActionsDsl =
+        mockMvc.put("/api/recipes/$recipe/codeplug/edits/zones") {
+            with(alice); with(csrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = body
+        }
+
+    /** Each zone's name with its channels' names. */
+    private fun zones(preview: JsonNode): List<Pair<String, List<String>>> {
+        val names = preview["channels"].toList().associate { it["id"].asString() to it["name"].asString() }
+        return preview["zones"].toList().map { zone -> zone["name"].asString() to zone["channelIds"].toList().map { names.getValue(it.asString()) } }
     }
 
     private fun login(name: String): OidcLoginRequestPostProcessor =
