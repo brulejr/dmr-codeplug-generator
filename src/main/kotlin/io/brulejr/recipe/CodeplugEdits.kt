@@ -50,6 +50,9 @@ data class CodeplugEdits(
     fun withHidden(channelId: String, hidden: Boolean): CodeplugEdits =
         copy(hidden = if (hidden) this.hidden + channelId else this.hidden - channelId)
 
+    /** These edits without any of [channelId]'s. */
+    fun without(channelId: String): CodeplugEdits = copy(channels = channels - channelId, hidden = hidden - channelId)
+
     /** The channel ids these edits name. */
     fun channelIds(): Set<String> = channels.keys + hidden
 

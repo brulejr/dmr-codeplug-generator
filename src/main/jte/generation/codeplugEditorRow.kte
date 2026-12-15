@@ -1,0 +1,98 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.generation.EditorRow
+@import io.brulejr.pluginapi.radio.Bandwidth
+@import io.brulejr.pluginapi.radio.Power
+@param editor: CodeplugEditorView
+@param row: EditorRow
+
+<%-- One channel of the codeplug editor (ADR-0045): each editable cell saves on change and this row comes back. --%>
+!{val c = row.channel}
+!{val base = "/recipes/${editor.recipe.id}/codeplug/edit/channels/${c.id}"}
+!{val editable = editor.owned && !row.hidden}
+<tr id="row-${c.id}" class="${if (row.hidden) "opacity-50" else ""}">
+    @for(field in listOf("name", "power", "bandwidth", "scanList"))
+        !{val edited = field in row.edited}
+        !{val error = row.errors[field]}
+        @if(field == "bandwidth" && c.mode != "FM")
+            <td class="text-body-secondary">-</td>
+        @else
+            <td class="${if (edited) "table-warning" else ""}">
+                @if(editable)
+                    <div class="input-group input-group-sm flex-nowrap">
+                        @if(field == "power" || field == "bandwidth")
+                            !{val options = if (field == "power") Power.entries.map { it.name.lowercase() } else Bandwidth.entries.map { it.name.lowercase() }}
+                            !{val current = if (field == "power") c.power else c.bandwidth}
+                            <select name="f.${field}" aria-label="${field} of ${c.name}" style="min-width: 6.5rem"
+                                    class="form-select ${if (error != null) "is-invalid" else ""}"
+                                    hx-post="${base}" hx-include="this" hx-trigger="change" hx-target="#row-${c.id}" hx-swap="outerHTML">
+                                @for(option in options)
+                                    <option value="${option}" selected="${option == current}">${option}</option>
+                                @endfor
+                            </select>
+                        @else
+                            <input name="f.${field}" value="${if (field == "name") c.name else c.scanList ?: ""}"
+                                   aria-label="${if (field == "name") "name" else "scan list"} of ${c.name}" maxlength="32"
+                                   list="${if (field == "scanList") "scan-list-names" else null}" placeholder="${if (field == "scanList") "none" else null}"
+                                   style="min-width: ${if (field == "name") "11rem" else "8rem"}"
+                                   class="form-control ${if (error != null) "is-invalid" else ""}"
+                                   hx-post="${base}" hx-include="this" hx-trigger="change" hx-target="#row-${c.id}" hx-swap="outerHTML">
+                        @endif
+                        @if(edited)
+                            <button type="button" class="btn btn-outline-secondary" title="Undo: back to the transforms' value"
+                                    aria-label="Undo ${field} of ${c.name}"
+                                    hx-post="${base}/undo?field=${field}" hx-target="#row-${c.id}" hx-swap="outerHTML">
+                                <i class="bi bi-arrow-counterclockwise"></i>
+                            </button>
+                        @endif
+                    </div>
+                    @if(error != null)
+                        <div class="invalid-feedback d-block">${error}</div>
+                    @endif
+                @else
+                    @if(field == "name")${c.name}@elseif(field == "power")${c.power}@elseif(field == "bandwidth")${c.bandwidth}@else${c.scanList ?: ""}@endif
+                    @if(edited)<span class="badge text-bg-warning ms-1">edited</span>@endif
+                @endif
+            </td>
+        @endif
+    @endfor
+    <td class="freq text-nowrap">${c.rxMhz} / ${c.txMhz}
+        @if(row.poolPath != null)
+            <a href="${row.poolPath}" class="ms-1" title="Frequencies, color code, tones and plan are edited in the pool"><i class="bi bi-box-arrow-up-right"></i></a>
+        @endif
+    </td>
+    <td class="text-nowrap">${c.mode} @if(c.mode == "DMR")CC${c.colorCode} TS${c.timeslot}@else<span title="transmit / receive tone">${c.txTone ?: "no tone"} / ${c.rxTone ?: "no tone"}</span>@endif</td>
+    <td>${c.talkgroup ?: ""}@if(c.rxGroupList != null)<div class="text-body-secondary">${c.rxGroupList}</div>@endif</td>
+    <td>${row.zone ?: ""}</td>
+    <td class="text-end text-nowrap">
+        @if(row.hidden)
+            <span class="badge text-bg-secondary">hidden</span>
+        @endif
+        @if(editor.owned)
+            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="${if (row.hidden) "Show" else "Hide"} ${c.name}"
+                    hx-post="${base}/hidden?hidden=${!row.hidden}" hx-target="#row-${c.id}" hx-swap="outerHTML">
+                @if(row.hidden)<i class="bi bi-eye"></i> Show@else<i class="bi bi-eye-slash"></i> Hide@endif
+            </button>
+        @endif
+    </td>
+</tr>

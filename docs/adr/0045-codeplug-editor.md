@@ -171,3 +171,28 @@ Building the edit model settled details the decision above left open:
 - **Step 10a offers the common layer only:** any other `?layer=` is a 404 until step 10e.
   Saving reads, changes and writes the layer. With one owner per recipe, the last save
   wins.
+
+## Amendment for step 10b (proposed)
+
+Building the editor page settled these details:
+
+- **Routes.**
+    - The page is `GET /recipes/{id}/codeplug/edit`, and its grid alone (for the zone
+      filter) is `GET .../edit/grid?zone=`.
+    - Changes are form posts, as the pool's edit forms are:
+        - `POST .../channels/{channelId}` with `f.<field>`, where an empty scan list
+          means none;
+        - `.../undo?field=`, `.../hidden?hidden=`, `.../forget`, and `.../reset`.
+    - A cell's save answers with its row, a refused value shown on its cell and nothing
+      saved. Delete and reset reload the page.
+    - The API gains `DELETE /channels/{channelId}`, which removes every edit of a channel,
+      for unused ones.
+- **Each save builds the codeplug again** to send the row back as the edits leave it, as
+  the preview does on each request (ADR-0032).
+- **Hidden channels** are listed with the transforms' values and a Show button. Their cells
+  can't be edited until shown.
+- **The grid lists the preview's row budget** of channels (2,000 by default), with a note
+  to choose a zone for the rest. Rows have the card's columns, each linking its pool record
+  for the values the editor leaves to pool edits.
+- **Stored edits are read by hand.** A cleared field is a JSON null inside a map, which a
+  typed read refused. This was found building 10b and fixed there.

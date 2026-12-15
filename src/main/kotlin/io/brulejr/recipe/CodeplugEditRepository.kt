@@ -23,6 +23,7 @@
 package io.brulejr.recipe
 
 import org.springframework.jdbc.core.simple.JdbcClient
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.sql.Timestamp
 import java.time.Instant
@@ -34,8 +35,21 @@ class CodeplugEditRepository(private val jdbc: JdbcClient, private val json: Jso
     fun edits(recipeId: Long, layer: String): CodeplugEdits =
         jdbc.sql("SELECT edits FROM recipe_codeplug_edit WHERE recipe_id = :recipe AND layer = :layer")
             .param("recipe", recipeId).param("layer", layer)
-            .query { rs, _ -> json.readValue(rs.getString(1), CodeplugEdits::class.java) }
+            .query { rs, _ -> read(rs.getString(1)) }
             .optional().orElse(CodeplugEdits())
+
+    /** Read by hand: a field cleared by an edit is a JSON null inside a map, which a typed read refuses. */
+    private fun read(text: String): CodeplugEdits {
+        val root = json.readTree(text)
+        val channels = root.path("channels").properties().associate { (id, fields) ->
+            id to fields.properties().associate { (field, value) -> field to value.takeUnless { it.isNull }?.asString() }
+        }
+        return CodeplugEdits(
+            v = root.path("v").asInt(CodeplugEdits.VERSION),
+            channels = channels,
+            hidden = root.path("hidden").toList().map { node: JsonNode -> node.asString() }.toSet(),
+        )
+    }
 
     /** Stores the layer's edits, or deletes its row when nothing is left. */
     fun save(recipeId: Long, layer: String, edits: CodeplugEdits, now: Instant) {

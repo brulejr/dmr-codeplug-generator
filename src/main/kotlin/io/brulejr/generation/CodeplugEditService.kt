@@ -87,6 +87,55 @@ class CodeplugEditService(private val recipeService: RecipeService, private val 
         return save(recipe, layer) { it.withHidden(channelId, hidden) }
     }
 
+    /**
+     * The layer as the editor shows it: every channel the transforms made, with the layer's edits
+     * laid over it, hidden ones included (ADR-0045).
+     *
+     * @throws NoSuchElementException if the viewer can neither own nor read the recipe, or it has no such layer
+     * @throws GenerationRefusedException when the codeplug cannot be built
+     */
+    fun editor(viewer: Account, recipeId: Long, layer: String): CodeplugEditorView {
+        val recipe = recipeService.readable(viewer, recipeId)
+        checkLayer(layer)
+        val edits = recipeService.codeplugEdits(recipe, layer)
+        val built = try {
+            builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, CodeplugBuilder.NO_RADIO)
+        } catch (e: IllegalStateException) {
+            throw GenerationRefusedException("The codeplug cannot be built: ${e.message}.")
+        }
+        val transformed = built.transformed
+        val edited = PreviewChannel.of(built.ir).associateBy { it.id }
+        val zoneOf = mutableMapOf<String, Pair<String, String>>()
+        transformed.zones.forEach { zone -> zone.channelIds.forEach { zoneOf.putIfAbsent(it, zone.id to zone.name) } }
+        val sources = transformed.channels.associate { it.id to it.provenance?.candidateId }
+        val rows = PreviewChannel.of(transformed).map { original ->
+            EditorRow(
+                channel = edited[original.id] ?: original,
+                zoneId = zoneOf[original.id]?.first,
+                zone = zoneOf[original.id]?.second,
+                hidden = original.id in edits.hidden,
+                edited = edits.channels[original.id]?.keys.orEmpty(),
+                poolPath = poolPath(sources[original.id]),
+            )
+        }
+        val present = transformed.channels.map { it.id }.toSet()
+        return CodeplugEditorView(
+            recipe = recipe,
+            layer = layer,
+            owned = recipe.ownerId == viewer.id,
+            rows = rows,
+            zones = transformed.zones.map { it.id to it.name },
+            scanLists = built.ir.scanLists.map { it.name }.distinct().sorted(),
+            unused = edits.channelIds().filterNot { it in present }.sorted(),
+        )
+    }
+
+    /** Removes every edit of channel [channelId] in this layer, as for an edit whose channel is gone. */
+    fun forget(viewer: Account, recipeId: Long, layer: String, channelId: String): CodeplugEditsView {
+        val recipe = owned(viewer, recipeId, layer, channelId)
+        return save(recipe, layer) { it.without(channelId) }
+    }
+
     /** Removes every edit of the layer. */
     fun reset(viewer: Account, recipeId: Long, layer: String): CodeplugEditsView {
         val recipe = recipeService.recipe(viewer, recipeId)
@@ -106,6 +155,14 @@ class CodeplugEditService(private val recipeService: RecipeService, private val 
         val edits = change(recipeService.codeplugEdits(recipe, layer))
         recipeService.saveCodeplugEdits(recipe, layer, edits)
         return CodeplugEditsView.of(layer, edits)
+    }
+
+    /** The pool page of a candidate (`repeater-12`, `simplex-3`); null for none. */
+    private fun poolPath(candidateId: String?): String? = when {
+        candidateId == null -> null
+        candidateId.startsWith("repeater-") -> "/pool/repeaters/${candidateId.removePrefix("repeater-")}"
+        candidateId.startsWith("simplex-") -> "/pool/simplex/${candidateId.removePrefix("simplex-")}"
+        else -> null
     }
 
     private fun checkLayer(layer: String) {

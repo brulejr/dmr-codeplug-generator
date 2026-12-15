@@ -132,8 +132,10 @@ class CodeplugEditIntegrationTest(
     @Test
     fun `undo removes one field's edit, and reset removes them all`() {
         val ridge = ids.getValue("Ridge")
-        patch(ridge, """{"name": "Ridge Top", "power": "low"}""").andExpect { status { isOk() } }
+        patch(ridge, """{"name": "Ridge Top", "power": "low", "scanList": null}""").andExpect { status { isOk() } }
         hide(ids.getValue("Valley"), true).andExpect { status { isOk() } }
+        // A cleared field is stored as null and read back as such.
+        edits(alice)["channels"][ridge]["scanList"].isNull shouldBe true
 
         mockMvc.delete("/api/recipes/$recipe/codeplug/edits/channels/$ridge/name") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
         val ridgeNow = preview(alice)["channels"].toList().single { it["id"].asString() == ridge }
