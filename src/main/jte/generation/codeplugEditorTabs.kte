@@ -1,0 +1,63 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.generation.CodeplugEditorView
+@param editor: CodeplugEditorView
+@param oob: Boolean = false
+
+<%-- The editor's layer tabs (ADR-0045): Common, then each radio, each marked when it holds edits, and below them
+     what the chosen layer is, with its own Reset. Sent out of band with every change, so the mark and Reset follow
+     the layer's first edit or its last undo at once. --%>
+<div id="editor-tabs" hx-swap-oob="${if (oob) "outerHTML:#editor-tabs" else null}">
+    @if(editor.layers.size > 1)
+        <ul class="nav nav-tabs mb-3" aria-label="Layer">
+            @for(layer in editor.layers)
+                <li class="nav-item">
+                    <a class="nav-link ${if (layer.value == editor.layer) "active" else ""}" href="${editor.pathOf(layer.value)}" title="${layer.title}"
+                       aria-current="${if (layer.value == editor.layer) "page" else null}">
+                        @if(layer.value == "common")<i class="bi bi-layers me-1"></i>@else<i class="bi bi-broadcast me-1"></i>@endif${layer.label}
+                        @if(layer.edited)<span class="badge text-bg-warning ms-1">edited</span>@endif
+                    </a>
+                </li>
+            @endfor
+        </ul>
+    @endif
+    <div class="d-flex align-items-start gap-3 mb-4">
+        <p class="small text-body-secondary mb-0 flex-grow-1">
+            @if(editor.radio)
+                <strong>${editor.current.label} alone:</strong> its codeplug after the common edits and its fit, with this radio's
+                edits laid over it. A value past the radio's limits is refused@if(editor.limitsText.isNotEmpty()) (${editor.limitsText})@endif.
+                The fit runs again after these edits, so a pool that grows can't break the radio.
+            @else
+                <strong>Common, for every radio:</strong> the codeplug after the transforms, with these edits laid over it. Each
+                radio's fit then shortens names and splits zones as it needs.
+            @endif
+        </p>
+        @if(editor.owned && editor.current.edited)
+            <button type="button" class="btn btn-sm btn-outline-danger text-nowrap" hx-post="/recipes/${editor.recipe.id}/codeplug/edit/reset"
+                    hx-vals="${editor.layerVals}"
+                    hx-confirm="Remove every edit of ${if (editor.radio) editor.current.label + "'s layer" else "the common layer"}, the hidden channels included? The other layers keep theirs."
+                    data-confirm-label="Reset">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Reset ${if (editor.radio) editor.current.label else "common"} edits
+            </button>
+        @endif
+    </div>
+</div>

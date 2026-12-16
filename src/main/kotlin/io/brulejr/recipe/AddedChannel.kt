@@ -26,7 +26,7 @@ package io.brulejr.recipe
  * A channel that exists only in this recipe's codeplug (ADR-0045), added by hand in the editor.
  * Its values are stored text, checked when saved, as the pool's hand-added records are.
  *
- * @property id `hand-<n>`, unique within the layer
+ * @property id `hand-<n>` in the common layer, `hand-r<n>` in a radio's
  * @property zoneId the zone it was added to; it goes to `New` when that zone is gone
  * @property fields its values: `kind` (`fm` or `dmr`), `name`, `rxMhz`, `txMhz`, `power` and
  *   `scanList`; for FM `bandwidth`, `rxTone` and `txTone`; for DMR `colorCode`, `timeslot`
@@ -40,5 +40,8 @@ data class AddedChannel(val id: String, val zoneId: String?, val fields: Map<Str
         const val FM = "fm"
         const val DMR = "dmr"
         const val PREFIX = "hand-"
+
+        /** The prefix of a radio layer's added channels, apart from the common layer's. */
+        const val RADIO_PREFIX = "hand-r"
     }
 }

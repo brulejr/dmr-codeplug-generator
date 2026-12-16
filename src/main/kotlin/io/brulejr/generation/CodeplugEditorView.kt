@@ -22,7 +22,9 @@
 
 package io.brulejr.generation
 
+import io.brulejr.recipe.CodeplugEdits
 import io.brulejr.recipe.Recipe
+import java.net.URLEncoder
 
 /**
  * A layer of a recipe's codeplug as the editor shows it (ADR-0045).
@@ -35,6 +37,7 @@ import io.brulejr.recipe.Recipe
  * @property scanLists the scan list names the edited codeplug has, for the editor's suggestions
  * @property unused the edited channel ids the codeplug lacks now
  * @property networks the networks of the talkgroups the viewer can see, for adding a DMR channel
+ * @property layers the layers the editor offers: common, then one per radio of the recipe
  */
 data class CodeplugEditorView(
     val recipe: Recipe,
@@ -47,7 +50,35 @@ data class CodeplugEditorView(
     val scanLists: List<String>,
     val unused: List<String>,
     val networks: List<String> = emptyList(),
+    val layers: List<EditorLayer> = emptyList(),
 ) {
+    /** Whether this is a radio's layer, after its fit, rather than the common one. */
+    val radio: Boolean get() = layer != CodeplugEdits.COMMON
+
+    /** The layer the editor shows, as the layer menu has it. */
+    val current: EditorLayer get() = layers.firstOrNull { it.value == layer } ?: EditorLayer(layer, layer, null)
+
+    /** The page's address for this layer: the common layer's has no `layer`. */
+    val path: String get() = pathOf(layer)
+
+    /** The page's address for layer [value]. */
+    fun pathOf(value: String): String = "/recipes/${recipe.id}/codeplug/edit" +
+        if (value == CodeplugEdits.COMMON) "" else "?layer=" + URLEncoder.encode(value, Charsets.UTF_8)
+
+    /** The `hx-vals` every request of the page carries, so it acts on this layer. */
+    val layerVals: String get() = "{\"layer\":\"$layer\"}"
+
+    /** The radio's limits in words, for a radio layer's lead text; empty for the common layer. */
+    val limitsText: String get() {
+        val limits = current.limits ?: return ""
+        return listOfNotNull(
+            limits.channelNameLength?.let { "channel names of $it characters" },
+            limits.maxChannelsPerZone?.let { "${"%,d".format(it)} channels a zone" },
+            limits.maxZones?.let { "${"%,d".format(it)} zones" },
+            limits.maxChannels?.let { "${"%,d".format(it)} channels" },
+        ).joinToString(", ")
+    }
+
     /** How many channels the layer adds by hand. */
     val added: Int get() = rows.count { it.added }
 

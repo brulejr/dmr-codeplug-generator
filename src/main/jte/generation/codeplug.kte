@@ -37,11 +37,26 @@
             hx-get="/recipes/${recipeId}/codeplug" hx-include="this" hx-trigger="change"
             hx-target="#codeplug-preview" hx-swap="innerHTML">
         @for(option in views)
-            <option value="${option.value}" selected="${option.value == view.value}">${option.label}</option>
+            <option value="${option.value}" selected="${option.value == view.value}">${option.label}@if(option.edited) (edited)@endif</option>
         @endfor
     </select>
-    <a href="/recipes/${recipeId}/codeplug/edit" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-pencil-square me-1"></i>Edit</a>
+    <%-- A radio's view edits that radio's layer; raw and common edit the common one. --%>
+    <a href="/recipes/${recipeId}/codeplug/edit${if (view.radio) "?layer=" + java.net.URLEncoder.encode(view.value, Charsets.UTF_8) else ""}"
+       class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-pencil-square me-1"></i>Edit</a>
 </div>
+<%-- Hand edits of the codeplug (ADR-0045): which layers hold some, and which of them this view shows (a radio's
+     view shows the common layer's and its own), so they aren't a surprise in the views or the files. --%>
+!{val edited = views.filter { it.edited }}
+!{val shown = edited.filter { view.value != "raw" && (it.value == "common" || it.value == view.value) }}
+@if(edited.isNotEmpty())
+    <div class="card-body pt-2 pb-0">
+        <div class="alert alert-warning py-2 mb-0 small" role="status">
+            <i class="bi bi-pencil-square me-1"></i>Hand edits in
+            ${edited.joinToString(", ") { if (it.value == "common") "the common layer" else it.label.substringAfterLast(": ") }}.
+            ${if (shown.size == edited.size) "This view shows them." else if (shown.isEmpty()) "This view shows none of them." else "This view shows those of " + shown.joinToString(" and ") { if (it.value == "common") "the common layer" else it.label.substringAfterLast(": ") } + "."}
+        </div>
+    </div>
+@endif
 @if(preview == null)
     <div class="card-body"><div class="alert alert-danger mb-0"><i class="bi bi-x-octagon me-1"></i>${error ?: "The codeplug cannot be built."}</div></div>
 @elseif(preview.channels.isEmpty())

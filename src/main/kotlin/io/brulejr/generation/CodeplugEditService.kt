@@ -26,6 +26,7 @@ import io.brulejr.account.Account
 import io.brulejr.catalog.CatalogService
 import io.brulejr.recipe.AddedChannel
 import io.brulejr.pluginapi.ir.CodeplugIR
+import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.recipe.CodeplugEdits
 import io.brulejr.recipe.LayoutZone
 import io.brulejr.recipe.Recipe
@@ -34,7 +35,9 @@ import io.brulejr.recipe.RecipeService
 /**
  * A recipe's hand edits to its codeplug (ADR-0045): read by whoever can read the recipe, changed
  * only by its owner. Values are checked when saved; the edits are replayed by [CodeplugBuilder].
- * The common layer is the only one until step 10e.
+ * The layers are `common`, replayed after the transforms, and one per target of the recipe, by its
+ * `plugin/profile` value, replayed after that radio's fit; a radio's edits are also checked against
+ * its device profile ([RadioLimitCheck]).
  */
 class CodeplugEditService(
     private val recipeService: RecipeService,
@@ -50,10 +53,10 @@ class CodeplugEditService(
      */
     fun edits(viewer: Account, recipeId: Long, layer: String): CodeplugEditsView {
         val recipe = recipeService.readable(viewer, recipeId)
-        checkLayer(layer)
+        checkLayer(recipe, layer)
         val edits = recipeService.codeplugEdits(recipe, layer)
         if (edits.isEmpty()) return CodeplugEditsView.of(layer, edits, emptyList())
-        val present = base(layer, build(viewer, recipe).transformed, edits).channels.map { it.id }.toSet()
+        val present = base(layer, layered(viewer, recipe, layer, edits).input, edits).channels.map { it.id }.toSet()
         return CodeplugEditsView.of(layer, edits, edits.channelIds().filterNot { it in present }.sorted())
     }
 
@@ -71,12 +74,12 @@ class CodeplugEditService(
             val cleared = fields.filter { (field, value) -> value == null && field in CHANNEL_EDITABLE && field !in CHANNEL_CLEARABLE }
             if (cleared.isNotEmpty()) throw CodeplugEditException(cleared.mapValues { "cannot be cleared" })
             val checked = checkAdded(viewer, added.fields - "talkgroupName" + fields)
-            return save(recipe, layer) { it.withAdded(added.copy(fields = checked)) }
+            return save(viewer, recipe, layer) { it.withAdded(added.copy(fields = checked)) }
         }
         val checked = fields.mapValues { (field, value) -> checkChannelField(field, value) }
         val errors = checked.filterValues { it.isFailure }.mapValues { it.value.exceptionOrNull()!!.message!! }
         if (errors.isNotEmpty()) throw CodeplugEditException(errors)
-        return save(recipe, layer) { it.withFields(channelId, checked.mapValues { (_, value) -> value.getOrNull() }) }
+        return save(viewer, recipe, layer) { it.withFields(channelId, checked.mapValues { (_, value) -> value.getOrNull() }) }
     }
 
     /**
@@ -91,13 +94,13 @@ class CodeplugEditService(
         if (recipeService.codeplugEdits(recipe, layer).added(channelId) != null) {
             throw CodeplugEditException(mapOf(field to "is an added channel's own value, with nothing to go back to"))
         }
-        return save(recipe, layer) { it.withoutField(channelId, field) }
+        return save(viewer, recipe, layer) { it.withoutField(channelId, field) }
     }
 
     /** Hides channel [channelId] in this layer, or shows it again. */
     fun setHidden(viewer: Account, recipeId: Long, layer: String, channelId: String, hidden: Boolean): CodeplugEditsView {
         val recipe = owned(viewer, recipeId, layer, channelId)
-        return save(recipe, layer) { it.withHidden(channelId, hidden) }
+        return save(viewer, recipe, layer) { it.withHidden(channelId, hidden) }
     }
 
     /**
@@ -109,18 +112,18 @@ class CodeplugEditService(
      */
     fun setLayout(viewer: Account, recipeId: Long, layer: String, zones: List<LayoutZone>, unzoned: List<String>): CodeplugEditsView {
         val recipe = recipeService.recipe(viewer, recipeId)
-        checkLayer(layer)
+        checkLayer(recipe, layer)
         val trimmed = zones.map { it.copy(id = it.id.trim(), name = it.name.trim().replace(Regex("\\s+"), " ")) }
         val errors = checkLayout(trimmed, unzoned)
         if (errors.isNotEmpty()) throw CodeplugEditException(errors)
-        return save(recipe, layer) { it.withLayout(trimmed, unzoned.distinct()) }
+        return save(viewer, recipe, layer) { it.withLayout(trimmed, unzoned.distinct()) }
     }
 
     /** Drops the layer's zone layout, so the transforms' zones show again. */
     fun undoLayout(viewer: Account, recipeId: Long, layer: String): CodeplugEditsView {
         val recipe = recipeService.recipe(viewer, recipeId)
-        checkLayer(layer)
-        return save(recipe, layer) { it.withLayout(null) }
+        checkLayer(recipe, layer)
+        return save(viewer, recipe, layer) { it.withLayout(null) }
     }
 
     /**
@@ -134,10 +137,10 @@ class CodeplugEditService(
      */
     fun changeLayout(viewer: Account, recipeId: Long, layer: String, change: (ZoneLayout, ZoneLayout) -> ZoneLayout): CodeplugEditsView {
         val recipe = recipeService.recipe(viewer, recipeId)
-        checkLayer(layer)
+        checkLayer(recipe, layer)
         val edits = recipeService.codeplugEdits(recipe, layer)
-        val transformed = build(viewer, recipe).transformed
-        val next = change(CodeplugEditor.layout(base(layer, transformed, edits), edits), start(layer, transformed, edits))
+        val input = layered(viewer, recipe, layer, edits).input
+        val next = change(CodeplugEditor.layout(base(layer, input, edits), edits), start(layer, input, edits))
         return setLayout(viewer, recipeId, layer, next.zones, next.unzoned)
     }
 
@@ -154,18 +157,20 @@ class CodeplugEditService(
      */
     fun add(viewer: Account, recipeId: Long, layer: String, input: Map<String, String?>, zoneId: String?): Pair<CodeplugEditsView, String> {
         val recipe = recipeService.recipe(viewer, recipeId)
-        checkLayer(layer)
+        checkLayer(recipe, layer)
         val edits = recipeService.codeplugEdits(recipe, layer)
         if (edits.added.size >= EDIT_MAX_ADDED) throw CodeplugEditException(mapOf("channels" to "are at most $EDIT_MAX_ADDED added by hand"))
         val checked = checkAdded(viewer, input)
-        val layout = CodeplugEditor.layout(base(layer, build(viewer, recipe).transformed, edits), edits)
+        val layered = layered(viewer, recipe, layer, edits)
+        val layout = CodeplugEditor.layout(base(layer, layered.input, edits), edits)
         if (zoneId != null && layout.zones.none { it.id == zoneId }) throw CodeplugEditException(mapOf("zone" to "is not one of the zones"))
-        val channel = AddedChannel(edits.nextAddedId(), zoneId, checked)
+        val channel = AddedChannel(edits.nextAddedId(layer), zoneId, checked)
         var next = edits.withAdded(channel)
         if (edits.zones != null) {
             next = if (zoneId == null) next.withLayout(edits.zones, edits.unzoned + channel.id)
             else next.withLayout(edits.zones!!.map { if (it.id == zoneId) it.copy(channelIds = it.channelIds + channel.id) else it }, edits.unzoned)
         }
+        checkRadio(layered, layer, edits, next)
         recipeService.saveCodeplugEdits(recipe, layer, next)
         return CodeplugEditsView.of(layer, next) to channel.id
     }
@@ -178,7 +183,7 @@ class CodeplugEditService(
     fun removeAdded(viewer: Account, recipeId: Long, layer: String, channelId: String): CodeplugEditsView {
         val recipe = owned(viewer, recipeId, layer, channelId)
         if (recipeService.codeplugEdits(recipe, layer).added(channelId) == null) throw NoSuchElementException("no added channel $channelId")
-        return save(recipe, layer) { it.withoutAdded(channelId) }
+        return save(viewer, recipe, layer) { it.withoutAdded(channelId) }
     }
 
     /** [input] checked as an added channel's fields, with its talkgroup's name for a DMR one. */
@@ -207,12 +212,12 @@ class CodeplugEditService(
      */
     fun editor(viewer: Account, recipeId: Long, layer: String): CodeplugEditorView {
         val recipe = recipeService.readable(viewer, recipeId)
-        checkLayer(layer)
+        checkLayer(recipe, layer)
         val edits = recipeService.codeplugEdits(recipe, layer)
-        val built = build(viewer, recipe)
-        val transformed = base(layer, built.transformed, edits)
+        val layered = layered(viewer, recipe, layer, edits)
+        val transformed = base(layer, layered.input, edits)
         val layout = CodeplugEditor.layout(transformed, edits)
-        val edited = PreviewChannel.of(built.ir).associateBy { it.id }
+        val edited = PreviewChannel.of(layered.output).associateBy { it.id }
         val zoneNames = layout.zones.associate { it.id to it.name }
         val sources = transformed.channels.associate { it.id to it.provenance?.candidateId }
         val order = layout.order().withIndex().associate { (i, id) -> id to i }
@@ -236,49 +241,102 @@ class CodeplugEditService(
             rows = rows,
             layout = layout,
             laidOut = edits.zones != null,
-            original = start(layer, built.transformed, edits),
-            scanLists = built.ir.scanLists.map { it.name }.distinct().sorted(),
+            original = start(layer, layered.input, edits),
+            scanLists = layered.output.scanLists.map { it.name }.distinct().sorted(),
             unused = edits.channelIds().filterNot { it in present }.sorted(),
             networks = if (recipe.ownerId == viewer.id) catalogService.talkgroupNetworks(viewer.id!!) else emptyList(),
+            layers = layers(recipe),
         )
     }
 
     /** Removes every edit of channel [channelId] in this layer, as for an edit whose channel is gone. */
     fun forget(viewer: Account, recipeId: Long, layer: String, channelId: String): CodeplugEditsView {
         val recipe = owned(viewer, recipeId, layer, channelId)
-        return save(recipe, layer) { it.without(channelId) }
+        return save(viewer, recipe, layer) { it.without(channelId) }
     }
 
     /** Removes every channel field edit and hidden channel of the layer, keeping its zone layout. */
     fun undoChannels(viewer: Account, recipeId: Long, layer: String): CodeplugEditsView {
         val recipe = recipeService.recipe(viewer, recipeId)
-        checkLayer(layer)
-        return save(recipe, layer) { it.withoutChannelEdits() }
+        checkLayer(recipe, layer)
+        return save(viewer, recipe, layer) { it.withoutChannelEdits() }
     }
 
     /** Removes every edit of the layer. */
     fun reset(viewer: Account, recipeId: Long, layer: String): CodeplugEditsView {
         val recipe = recipeService.recipe(viewer, recipeId)
-        checkLayer(layer)
+        checkLayer(recipe, layer)
         recipeService.saveCodeplugEdits(recipe, layer, CodeplugEdits())
         return CodeplugEditsView.of(layer, CodeplugEdits())
     }
 
-    private fun build(viewer: Account, recipe: Recipe): BuiltCodeplug = try {
-        builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, CodeplugBuilder.NO_RADIO)
+    /**
+     * The layer's codeplug with [edits] as its own: what they apply to and what they make. The common
+     * layer's input is the transforms' codeplug; a radio's is the common layer's result fitted to it.
+     */
+    private fun layered(viewer: Account, recipe: Recipe, layer: String, edits: CodeplugEdits): Layered = try {
+        if (layer == CodeplugEdits.COMMON) {
+            val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, CodeplugBuilder.NO_RADIO)
+            Layered(built.transformed, built.ir, null)
+        } else {
+            val profile = recipeService.resolve(recipe.targets.first { it.value == layer }).second
+            val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, profile)
+            val fitted = CodeplugBuilder.fit(built.ir, profile, layer, edits)
+            Layered(fitted.input, fitted.ir, profile)
+        }
     } catch (e: IllegalStateException) {
         throw GenerationRefusedException("The codeplug cannot be built: ${e.message}.")
     }
 
+    /**
+     * The editor's layers: common, then each target of the recipe, named by its radio alone (the
+     * plugin's name too where two targets share a radio).
+     */
+    private fun layers(recipe: Recipe): List<EditorLayer> {
+        val targets = recipeService.targetPreviews(recipe)
+        val radios = targets.map { it.label.substringAfter(": ") }
+        val edited = recipeService.editedCodeplugLayers(recipe)
+        return listOf(EditorLayer(CodeplugEdits.COMMON, "Common", null, "Every radio of the recipe", CodeplugEdits.COMMON in edited)) +
+            targets.mapIndexed { i, target ->
+                val short = radios[i].takeIf { radios.count { it == radios[i] } == 1 } ?: target.label
+                EditorLayer(target.value, short, layerProfile(recipe, target.value)?.limits, target.label, target.value in edited)
+            }
+    }
+
+    /** The device profile of radio layer [layer], or null for the common layer or a target not loaded. */
+    private fun layerProfile(recipe: Recipe, layer: String): DeviceProfile? =
+        recipe.targets.firstOrNull { it.value == layer }?.let { runCatching { recipeService.resolve(it).second }.getOrNull() }
+
+    /**
+     * Refuses a radio layer's change from [before] to [after] when it takes the radio past its
+     * profile, naming the limit; a breach that was there before isn't this change's.
+     */
+    private fun checkRadio(layered: Layered, layer: String, before: CodeplugEdits, after: CodeplugEdits) {
+        val profile = layered.profile ?: return
+        val editor = CodeplugEditor(CodeplugEditor.stage(layer))
+        val errors = RadioLimitCheck(profile).added(editor.apply(layered.input, before).first, editor.apply(layered.input, after).first)
+        if (errors.isNotEmpty()) throw CodeplugEditException(errors)
+    }
+
+    /**
+     * @property input what the layer's edits apply to
+     * @property output what they make, fitted again for a radio layer
+     * @property profile the radio's device profile; null for the common layer
+     */
+    private data class Layered(val input: CodeplugIR, val output: CodeplugIR, val profile: DeviceProfile?)
+
     private fun owned(viewer: Account, recipeId: Long, layer: String, channelId: String): Recipe {
         val recipe = recipeService.recipe(viewer, recipeId)
-        checkLayer(layer)
+        checkLayer(recipe, layer)
         if (channelId.isBlank() || channelId.length > EDIT_MAX_ID) throw CodeplugEditException(mapOf("channelId" to "is not a channel id"))
         return recipe
     }
 
-    private fun save(recipe: Recipe, layer: String, change: (CodeplugEdits) -> CodeplugEdits): CodeplugEditsView {
-        val edits = change(recipeService.codeplugEdits(recipe, layer))
+    /** Saves [change] of the layer's edits; a radio layer's is checked against its profile first. */
+    private fun save(viewer: Account, recipe: Recipe, layer: String, change: (CodeplugEdits) -> CodeplugEdits): CodeplugEditsView {
+        val before = recipeService.codeplugEdits(recipe, layer)
+        val edits = change(before)
+        if (layer != CodeplugEdits.COMMON) checkRadio(layered(viewer, recipe, layer, before), layer, before, edits)
         recipeService.saveCodeplugEdits(recipe, layer, edits)
         return CodeplugEditsView.of(layer, edits)
     }
@@ -291,7 +349,8 @@ class CodeplugEditService(
         else -> null
     }
 
-    private fun checkLayer(layer: String) {
-        if (layer != CodeplugEdits.COMMON) throw NoSuchElementException("no codeplug edit layer $layer")
+    /** The layers are `common` and one per target of the recipe. */
+    private fun checkLayer(recipe: Recipe, layer: String) {
+        if (layer != CodeplugEdits.COMMON && recipe.targets.none { it.value == layer }) throw NoSuchElementException("no codeplug edit layer $layer")
     }
 }

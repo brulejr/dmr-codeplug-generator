@@ -24,3 +24,5 @@ variables:
     value: ch-1-fm
   - name: added_channel_id
     value: hand-1
+  - name: radio_layer
+    value: target-dm32uv-cps/dm32uv
