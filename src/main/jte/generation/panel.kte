@@ -55,9 +55,20 @@
             @endif
         </div>
     </div>
+    @if(run.status == GenerationStatus.SUCCEEDED)
+        <%-- What the run wrote (ADR-0046): loaded the first time the card opens, as a large codeplug is a lot of rows. --%>
+        <details class="card card-section" data-section="run-codeplug">
+            <summary class="card-header"><i class="bi bi-diagram-3"></i>Codeplug</summary>
+            <div id="run-codeplug" hx-get="/generations/${run.id}/codeplug" hx-trigger="intersect once" hx-swap="innerHTML">
+                <div class="card-body small text-body-secondary">Loading the codeplug...</div>
+            </div>
+        </details>
+    @endif
     @if(report != null)
-        <div class="card">
-            <div class="card-header"><i class="bi bi-list-check"></i>Report <span class="text-body-secondary small ms-1">${report.files.joinToString(", ")}</span></div>
+        <%-- The run's report, folded at first: the Codeplug card above it is what most visits are for. --%>
+        <details class="card card-section" data-section="run-report">
+            <summary class="card-header"><i class="bi bi-list-check"></i>Report <span class="text-body-secondary small ms-1">${report.files.joinToString(", ")}</span>
+                <span class="section-actions"><span class="badge text-bg-secondary">${report.entries.size}</span></span></summary>
             @if(report.entries.isEmpty())
                 <div class="card-body text-body-secondary">Nothing to report: every selected record became channels.</div>
             @else
@@ -87,15 +98,6 @@
                         ${hidden.entries.joinToString(", ") { "${it.key} has ${it.value} more" }}. The ZIP's <code>report.json</code> holds them all.</div>
                 @endif
             @endif
-        </div>
-    @endif
-    @if(run.status == GenerationStatus.SUCCEEDED)
-        <%-- What the run wrote (ADR-0046): loaded the first time the card opens, as a large codeplug is a lot of rows. --%>
-        <details class="card card-section" data-section="run-codeplug">
-            <summary class="card-header"><i class="bi bi-diagram-3"></i>Codeplug</summary>
-            <div id="run-codeplug" hx-get="/generations/${run.id}/codeplug" hx-trigger="intersect once" hx-swap="innerHTML">
-                <div class="card-body small text-body-secondary">Loading the codeplug...</div>
-            </div>
         </details>
     @endif
 </div>

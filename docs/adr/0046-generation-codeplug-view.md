@@ -85,4 +85,7 @@ As built:
   report. The run's page has its report already, so its card leaves it out. A zone past the
   budget names the run's own API path for the rest.
 - **A run that kept none** (from before 11a) gets a note in the card to generate again.
+- **The report folds below it** (the owner's review of 11b): the run's Report card is a
+  folding card too (`run-report`), shut at first, under the Codeplug card, with its entry
+  count in its header.
 

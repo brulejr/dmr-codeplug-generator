@@ -132,6 +132,10 @@ class RunCodeplugIntegrationTest(
         val page = mockMvc.get("/generations/$runId") { with(alice) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
         page shouldContain "data-section=\"run-codeplug\""
         page shouldContain "hx-get=\"/generations/$runId/codeplug\""
+        // The report folds, shut at first, below the Codeplug card.
+        page shouldContain "data-section=\"run-report\""
+        (page.indexOf("data-section=\"run-codeplug\"") < page.indexOf("data-section=\"run-report\"")) shouldBe true
+        Regex("<details[^>]*data-section=\"run-report\"[^>]*>").find(page)!!.value.contains(" open") shouldBe false
 
         val card = fragment(runId)
         card shouldContain "What this run wrote"
