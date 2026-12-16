@@ -44,6 +44,9 @@ data class PageContext(
     /** The letter in the user menu's avatar. */
     val initial: String get() = username.take(1).uppercase()
 
+    /** The application's version, shown muted in the sidebar's brand. */
+    val version: String? get() = AppVersion.current
+
     companion object {
         fun of(authentication: Authentication, csrf: CsrfToken): PageContext {
             val principal = authentication.principal as? OidcUser

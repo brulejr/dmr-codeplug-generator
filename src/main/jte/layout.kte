@@ -74,6 +74,9 @@
                 <span>
                     <span class="d-block fw-semibold text-white lh-sm">DMR Codeplugs</span>
                     <span class="d-block small console-brand-sub">Codeplug generator</span>
+                    @if(page.version != null)
+                        <span class="d-block console-version" title="Application version">v${page.version}</span>
+                    @endif
                 </span>
             </a>
             <button type="button" class="btn-close btn-close-white d-lg-none ms-auto" data-bs-dismiss="offcanvas"
