@@ -121,7 +121,10 @@ As built:
   stay. Reset clears them all.
 - **Views.** A radio's preview and a run's `codeplug.json` give each channel `settings`, its
   effective values by label as people read them ("RX only": "on"); the common and raw
-  views give null. The Codeplug tables add a Settings column when a channel has them.
+  views give null. The Codeplug tables add a Settings column when a channel has them,
+  and, first, a **Radio settings** line (on a run's page and in the recipe card's radio
+  views) listing the report's `SETTING` entries ("RX only: on for 4 channels"), its
+  header saying how many are set, or "defaults" with the values every channel has.
 - **The common tab** has no settings section or column, and its settings requests are 404s.
 - **A fifth DM-32UV setting, at the owner's request (2026-12-16):** `talkaround`, Talk around,
   yes/no, default on; off writes the channel's Forbid Talkaround 1. The owner also asked for

@@ -33,6 +33,26 @@
 <%-- A radio's view and a run's list each channel's radio-only settings (ADR-0047). --%>
 !{val settings = preview.channels.any { it.settings != null }}
     <div class="list-group list-group-flush">
+        @if(settings)
+            <%-- What the radio-only settings did, from the report's SETTING entries: one line per setting, level and value. --%>
+            !{val set = preview.entries.filter { it.code == "SETTING" }}
+            <details class="list-group-item">
+                <summary class="fw-semibold">Radio settings
+                    @if(set.isEmpty())<span class="text-body-secondary fw-normal">defaults</span>@else<span class="badge text-bg-warning fw-normal">${set.size} set</span>@endif
+                </summary>
+                @if(set.isEmpty())
+                    <p class="small text-body-secondary mt-1 mb-0">None set: every channel has the radio's defaults
+                        (${preview.channels.firstOrNull()?.settings.orEmpty().entries.joinToString(", ") { "${it.key}: ${it.value}" }}).</p>
+                @else
+                    <ul class="small mt-1 mb-1">
+                        @for(entry in set)
+                            <li>${entry.detail ?: entry.subject}</li>
+                        @endfor
+                    </ul>
+                    <p class="small text-body-secondary mb-0">The rest have the radio's defaults. Each channel's settings are in its zone's table.</p>
+                @endif
+            </details>
+        @endif
         <details class="list-group-item">
             <summary class="fw-semibold">Zones <span class="text-body-secondary fw-normal">${preview.zones.size}</span></summary>
             @for(zone in zones)
