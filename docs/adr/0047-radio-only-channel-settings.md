@@ -123,4 +123,9 @@ As built:
   effective values by label as people read them ("RX only": "on"); the common and raw
   views give null. The Codeplug tables add a Settings column when a channel has them.
 - **The common tab** has no settings section or column, and its settings requests are 404s.
+- **A fifth DM-32UV setting, at the owner's request (2026-12-16):** `talkaround`, Talk around,
+  yes/no, default on; off writes the channel's Forbid Talkaround 1. The owner also asked for
+  analog and digital mic gain and the TX timer; the CPS's CSV import has no column for them
+  (they are radio-wide general settings), so they wait for the qdmr target (12c), whose
+  YAML carries the radio's mic level and timeout.
 

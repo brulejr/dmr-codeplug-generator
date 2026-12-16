@@ -82,7 +82,7 @@ class ChannelSettingsIntegrationTest(
             mockMvc.get("/api/recipes/$recipe/codeplug/edits/settings/spec") { with(alice); param("layer", dm32uv) }
                 .andExpect { status { isOk() } }.andReturn().response.contentAsString,
         ).toList()
-        spec.map { it["key"].asString() } shouldContainExactly listOf("power", "rxOnly", "txAdmit", "squelch")
+        spec.map { it["key"].asString() } shouldContainExactly listOf("power", "rxOnly", "txAdmit", "squelch", "talkaround")
         spec.first { it["key"].asString() == "power" }["options"].toList().map { it["value"].asString() } shouldContainExactly listOf("low", "middle", "high")
         spec.first { it["key"].asString() == "squelch" }["default"].asString() shouldBe "3"
 
