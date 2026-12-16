@@ -24,10 +24,15 @@
 @param zone: String
 @param pageRows: Int
 @param errors: Map<String, String> = mapOf()
+@param settingErrors: Map<String, String> = mapOf()
+@param openSettings: String? = null
 
 <%-- The answer to a zone change (ADR-0045): the Zones body, with the grid's first page and both section headers out of band. --%>
-@template.generation.codeplugEditorZones(editor = editor, errors = errors)
+@template.generation.codeplugEditorZones(editor = editor, errors = errors, settingErrors = settingErrors, openSettings = openSettings)
 @template.generation.codeplugEditorGrid(editor = editor, zone = zone, pageRows = pageRows, oob = true)
 @template.generation.codeplugEditorZonesStatus(editor = editor, oob = true)
 @template.generation.codeplugEditorChannelsStatus(editor = editor, oob = true)
 @template.generation.codeplugEditorAddedStatus(editor = editor, oob = true)
+@if(editor.hasSettings)
+    @template.generation.codeplugEditorRadioSettings(editor = editor, errors = if (openSettings == null) settingErrors else mapOf(), oob = true)
+@endif

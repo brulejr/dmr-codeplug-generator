@@ -117,6 +117,11 @@ class ChannelSettingsIntegrationTest(
         settingEntries.map { it["stage"].asString() }.toSet() shouldBe setOf("edit:$dm32uv")
         settingEntries.map { it["detail"].asString() } shouldContain "RX only: on for ${if (peakZoned) 2 else 1} ${if (peakZoned) "channels" else "channel"} of zone ${zoneName(ridgeZone)}"
 
+        // The run's codeplug keeps each channel's effective settings (step 12b).
+        val kept = run.codeplug["channels"].toList().single { it["id"].asString() == ridge }["settings"]
+        listOf(kept["Power"].asString(), kept["TX admit"].asString(), kept["Squelch level"].asString(), kept["RX only"].asString()) shouldBe
+            listOf("Middle", "Channel free", "2", "on")
+
         // Another radio's files don't change.
         generateRuns().getValue(gd168).files.values.joinToString().let { it shouldContain "Ridge" }
     }
@@ -214,7 +219,7 @@ class ChannelSettingsIntegrationTest(
     private fun generate(): Map<String, String> = generateRuns().mapValues { (_, run) -> run.files.entries.joinToString("\n") { it.value } }
 
     /** A run's files by name, without the report, and its report entries. */
-    private data class Run(val files: Map<String, String>, val entries: List<JsonNode>)
+    private data class Run(val files: Map<String, String>, val entries: List<JsonNode>, val codeplug: JsonNode)
 
     /** A fresh generation of every target, by target. */
     private fun generateRuns(): Map<String, Run> {
@@ -237,7 +242,8 @@ class ChannelSettingsIntegrationTest(
                     .associate { it.name.substringAfterLast('/') to zip.readAllBytes().toString(Charsets.UTF_8) }
             }
             val report = json.readTree(mockMvc.get("/api/generations/$runId/report") { with(alice) }.andReturn().response.contentAsString)
-            "${run["targetPluginId"].asString()}/${run["deviceProfileId"].asString()}" to Run(files, report["entries"].toList())
+            val codeplug = json.readTree(mockMvc.get("/api/generations/$runId/codeplug") { with(alice) }.andReturn().response.contentAsString)
+            "${run["targetPluginId"].asString()}/${run["deviceProfileId"].asString()}" to Run(files, report["entries"].toList(), codeplug)
         }
     }
 }

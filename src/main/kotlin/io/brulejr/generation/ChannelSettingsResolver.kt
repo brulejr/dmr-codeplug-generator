@@ -26,7 +26,6 @@ import io.brulejr.plugin.ParameterParser
 import io.brulejr.plugin.ParameterResult
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.parameter.ParameterSpec
-import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.Severity
@@ -91,7 +90,7 @@ class ChannelSettingsResolver(private val specs: List<ParameterSpec>, private va
             val (key, level, value) = setting
             entries += ReportEntry(Severity.INFO, stage, "SETTING", key, "${shown(key, value)} for ${plural(count)}$level")
         }
-        return ResolvedSettings(values, parsed(defaults), entries)
+        return ResolvedSettings(values, parsed(defaults), entries, specs)
     }
 
     private fun parsed(raw: Map<String, String>): ParameterValues = when (val result = ParameterParser.parse(specs, raw)) {
@@ -116,12 +115,7 @@ class ChannelSettingsResolver(private val specs: List<ParameterSpec>, private va
 
     private fun shown(key: String, value: String): String {
         val spec = specs.first { it.key == key }
-        val text = when (val type = spec.type) {
-            ParameterType.Bool -> if (value == "true") "on" else "off"
-            is ParameterType.Choice -> type.options.firstOrNull { it.value == value }?.label ?: value
-            else -> value
-        }
-        return "${spec.label}: $text"
+        return "${spec.label}: ${settingText(spec, value)}"
     }
 
     private fun plural(count: Int) = if (count == 1) "1 channel" else "$count channels"

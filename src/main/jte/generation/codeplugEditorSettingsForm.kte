@@ -1,0 +1,82 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.pluginapi.parameter.ParameterType
+@param editor: CodeplugEditorView
+@param own: Map<String, String>
+@param inherited: Map<String, String?>
+@param action: String
+@param target: String
+@param subject: String
+@param editable: Boolean
+@param include: String = "this"
+@param errors: Map<String, String> = mapOf()
+
+<%-- A radio layer's radio-only settings at one level (ADR-0047): the radio, a zone or a channel. Each saves on change;
+     blank inherits, as its first option or placeholder says. An own value is marked and has its undo. --%>
+<div class="d-flex flex-wrap gap-2">
+    @for(spec in editor.settingSpecs)
+        !{val value = own[spec.key]}
+        !{val error = errors["setting." + spec.key]}
+        !{val from = if (inherited[spec.key] == null) "Not set" else "Inherit (" + editor.settingText(spec.key, inherited[spec.key]) + ")"}
+        <div class="rounded px-1 ${if (value != null) "bg-warning-subtle" else ""}">
+            <div class="small text-body-secondary" title="${spec.help}">${spec.label}</div>
+            @if(editable)
+                <div class="input-group input-group-sm flex-nowrap">
+                    @if(spec.type is ParameterType.Integer)
+                        !{val range = spec.type as ParameterType.Integer}
+                        <input type="number" name="s.${spec.key}" value="${value}" min="${range.min}" max="${range.max}" placeholder="${from}"
+                               aria-label="${spec.label} of ${subject}" style="min-width: 8rem"
+                               class="form-control ${if (error != null) "is-invalid" else ""}"
+                               hx-post="${action}" hx-include="${include}" hx-trigger="change" hx-target="${target}" hx-swap="outerHTML">
+                    @else
+                        <select name="s.${spec.key}" aria-label="${spec.label} of ${subject}" style="min-width: 8rem"
+                                class="form-select ${if (error != null) "is-invalid" else ""}"
+                                hx-post="${action}" hx-include="${include}" hx-trigger="change" hx-target="${target}" hx-swap="outerHTML">
+                            <option value="" selected="${value == null}">${from}</option>
+                            @if(spec.type == ParameterType.Bool)
+                                <option value="true" selected="${value == "true"}">on</option>
+                                <option value="false" selected="${value == "false"}">off</option>
+                            @elseif(spec.type is ParameterType.Choice)
+                                @for(option in (spec.type as ParameterType.Choice).options)
+                                    <option value="${option.value}" selected="${value == option.value}">${option.label}</option>
+                                @endfor
+                            @endif
+                        </select>
+                    @endif
+                    @if(value != null)
+                        <button type="button" class="btn btn-outline-secondary" title="Undo: inherit again" aria-label="Undo ${spec.label} of ${subject}"
+                                hx-post="${action}" hx-vals="${editor.layerValsWith(mapOf("s." + spec.key to ""))}"
+                                hx-include="${if (include == "this") null else include.removePrefix("this, ")}"
+                                hx-target="${target}" hx-swap="outerHTML"><i class="bi bi-arrow-counterclockwise"></i></button>
+                    @endif
+                </div>
+                @if(error != null)
+                    <div class="invalid-feedback d-block">${error}</div>
+                @endif
+            @else
+                <div class="small">${editor.settingText(spec.key, value ?: inherited[spec.key])}
+                    @if(value != null)<span class="badge text-bg-warning ms-1">edited</span>@endif</div>
+            @endif
+        </div>
+    @endfor
+</div>

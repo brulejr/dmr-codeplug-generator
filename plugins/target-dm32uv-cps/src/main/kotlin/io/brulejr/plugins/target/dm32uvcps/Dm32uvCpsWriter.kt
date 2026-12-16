@@ -190,7 +190,8 @@ class Dm32uvCpsWriter {
                         ParameterOption("colorCodeFree", "Color code free"),
                     ),
                 ),
-                help = "When the radio lets you transmit. Unset, always. Color code free is for DMR channels; FM channels take channel free.",
+                default = "always",
+                help = "When the radio lets you transmit. Color code free is for DMR channels; FM channels take channel free.",
             ),
             ParameterSpec(SQUELCH, "Squelch level", ParameterType.Integer(0, 9), default = DEFAULT_SQUELCH.toString()),
         )

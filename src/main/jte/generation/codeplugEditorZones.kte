@@ -22,6 +22,8 @@
 @import io.brulejr.generation.CodeplugEditorView
 @param editor: CodeplugEditorView
 @param errors: Map<String, String> = mapOf()
+@param settingErrors: Map<String, String> = mapOf()
+@param openSettings: String? = null
 @param oob: Boolean = false
 
 <%-- The Zones section's body (ADR-0045), loaded when the section first opens and sent back by every zone change.
@@ -89,6 +91,25 @@
                     @endif
                 </td>
             </tr>
+            @if(editor.hasSettings)
+                <%-- The zone's radio-only settings (ADR-0047), over the radio's; kept open after a change to them. --%>
+                !{val ownSettings = editor.zoneSettings[z.id].orEmpty()}
+                <tr>
+                    <td colspan="3" class="pt-0">
+                        <details class="ms-2" open="${openSettings == z.id}">
+                            <summary class="small text-body-secondary">Settings:
+                                @if(ownSettings.isEmpty())the radio's@else<span class="badge text-bg-warning fw-normal">${editor.zoneSettingsText(z.id)}</span>@endif
+                            </summary>
+                            <div class="mt-1">
+                                @template.generation.codeplugEditorSettingsForm(editor = editor, own = ownSettings,
+                                    inherited = editor.settingSpecs.associate { it.key to editor.zoneInherited(it.key) },
+                                    action = "${base}/settings/zones/${z.id}", target = "#editor-zones", subject = "zone ${z.name}",
+                                    editable = editor.owned, include = "this, #editor-zone", errors = if (openSettings == z.id) settingErrors else mapOf())
+                            </div>
+                        </details>
+                    </td>
+                </tr>
+            @endif
         @endfor
         @if(unzoned > 0)
             <tr><td class="text-body-secondary">In no zone</td><td class="text-body-secondary">${unzoned} ${if (unzoned == 1) "channel" else "channels"}</td><td></td></tr>

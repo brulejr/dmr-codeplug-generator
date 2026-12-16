@@ -128,7 +128,7 @@ class Dm32uvCpsTargetPluginTest {
 
     @Test
     fun `channel settings reach their columns, and their defaults are the fixed values`() {
-        val defaults = ParameterValues(mapOf("rxOnly" to false, "squelch" to 3L))
+        val defaults = ParameterValues(mapOf("rxOnly" to false, "txAdmit" to "always", "squelch" to 3L))
         write(CpsSamples.MIXED, settings = { defaults }).first shouldBe write(CpsSamples.MIXED).first
 
         val entries = mutableListOf<ReportEntry>()

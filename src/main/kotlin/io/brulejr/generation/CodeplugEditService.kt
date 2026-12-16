@@ -232,6 +232,8 @@ class CodeplugEditService(
                 edited = edits.channels[original.id]?.keys.orEmpty(),
                 poolPath = poolPath(sources[original.id]),
                 added = edits.added(original.id) != null,
+                settings = edits.settings[original.id].orEmpty().filterValues { it != null }.mapValues { it.value!! },
+                effective = layered.settings.raw(original.id),
             )
         }
         val present = transformed.channels.map { it.id }.toSet()
@@ -247,6 +249,9 @@ class CodeplugEditService(
             unused = edits.channelIds().filterNot { it in present }.sorted(),
             networks = if (recipe.ownerId == viewer.id) catalogService.talkgroupNetworks(viewer.id!!) else emptyList(),
             layers = layers(recipe),
+            settingSpecs = runCatching { specs(recipe, layer) }.getOrDefault(emptyList()),
+            radioSettings = edits.radioSettings.filterValues { it != null }.mapValues { it.value!! },
+            zoneSettings = edits.zoneSettings.mapValues { (_, values) -> values.filterValues { it != null }.mapValues { it.value!! } },
         )
     }
 
@@ -336,13 +341,13 @@ class CodeplugEditService(
     private fun layered(viewer: Account, recipe: Recipe, layer: String, edits: CodeplugEdits): Layered = try {
         if (layer == CodeplugEdits.COMMON) {
             val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, CodeplugBuilder.NO_RADIO)
-            Layered(built.transformed, built.ir, null)
+            Layered(built.transformed, built.ir, null, ResolvedSettings.NONE)
         } else {
             val profile = recipeService.resolve(recipe.targets.first { it.value == layer }).second
             val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, profile)
             val target = recipe.targets.first { it.value == layer }
             val fitted = CodeplugBuilder.fit(built.ir, profile, layer, edits, builder.settingSpecs(target, profile))
-            Layered(fitted.input, fitted.ir, profile)
+            Layered(fitted.input, fitted.ir, profile, fitted.settings)
         }
     } catch (e: IllegalStateException) {
         throw GenerationRefusedException("The codeplug cannot be built: ${e.message}.")
@@ -382,8 +387,9 @@ class CodeplugEditService(
      * @property input what the layer's edits apply to
      * @property output what they make, fitted again for a radio layer
      * @property profile the radio's device profile; null for the common layer
+     * @property settings a radio layer's radio-only settings resolved over [output]
      */
-    private data class Layered(val input: CodeplugIR, val output: CodeplugIR, val profile: DeviceProfile?)
+    private data class Layered(val input: CodeplugIR, val output: CodeplugIR, val profile: DeviceProfile?, val settings: ResolvedSettings)
 
     private fun owned(viewer: Account, recipeId: Long, layer: String, channelId: String): Recipe {
         val recipe = recipeService.recipe(viewer, recipeId)

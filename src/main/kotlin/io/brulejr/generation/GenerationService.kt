@@ -160,6 +160,7 @@ class GenerationService(
             PreviewView.RAW, PreviewView.COMMON -> null
             else -> recipe.targets.firstOrNull { it.value == view } ?: throw NoSuchElementException("the recipe has no view $view")
         }
+        var settings = ResolvedSettings.NONE
         val (ir, built, entries) = try {
             if (target == null) {
                 val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, CodeplugBuilder.NO_RADIO)
@@ -168,6 +169,7 @@ class GenerationService(
                 val (plugin, profile) = recipeService.resolve(target)
                 val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, profile)
                 val fitted = builder.fit(built, recipe, target, profile)
+                settings = fitted.settings
                 val entries = (built.entries + fitted.entries).toMutableList()
                 val prepared = plugin.prepare(
                     fitted.ir,
@@ -182,7 +184,7 @@ class GenerationService(
         } catch (e: IllegalStateException) {
             throw GenerationRefusedException("The codeplug cannot be built: ${e.message}.")
         }
-        val channels = PreviewChannel.of(ir)
+        val channels = PreviewChannel.of(ir, settings)
         return CodeplugPreview(
             view = view,
             counts = linkedMapOf(
@@ -444,7 +446,7 @@ class GenerationService(
                 override fun file(key: String) = input.files[key]
             },
         )
-        packager.writeCodeplug(runDir, RunCodeplug.of(prepared))
+        packager.writeCodeplug(runDir, RunCodeplug.of(prepared, fitted.settings))
         deleteTree(staging)
         repository.succeed(runId, zip.toString(), counts, finishedAt)
         return zip

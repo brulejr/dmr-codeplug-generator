@@ -29,7 +29,7 @@
         <span class="badge text-bg-warning">edited</span>
         @if(editor.owned)
             <button type="button" class="btn btn-sm btn-outline-secondary fw-normal" hx-post="/recipes/${editor.recipe.id}/codeplug/edit/channels/undo"
-                    hx-confirm="Undo every channel edit, the hidden channels included? Your zones stay." data-confirm-label="Undo channel edits">
+                    hx-confirm="Undo every channel edit, the hidden channels and channels' own settings included? Your zones and the zones' and radio's settings stay." data-confirm-label="Undo channel edits">
                 <i class="bi bi-arrow-counterclockwise me-1"></i>Undo channel edits
             </button>
         @endif

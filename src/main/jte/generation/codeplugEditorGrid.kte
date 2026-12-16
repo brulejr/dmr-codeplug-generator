@@ -61,7 +61,7 @@
     @else
         <div class="table-responsive">
             <table class="table table-sm table-striped align-middle small mb-0">
-                <thead><tr><th>Name</th><th>Power</th><th>Bandwidth</th><th>Scan list</th><th>RX / TX MHz</th><th>Mode</th><th>Talkgroup, RX list</th><th>Zone</th><th></th></tr></thead>
+                <thead><tr><th>Name</th><th>Power</th><th>Bandwidth</th><th>Scan list</th><th>RX / TX MHz</th><th>Mode</th><th>Talkgroup, RX list</th><th>Zone</th>@if(editor.hasSettings)<th>Settings</th>@endif<th></th></tr></thead>
                 <tbody>
                 @template.generation.codeplugEditorRows(editor = editor, zone = zone, offset = 0, pageRows = pageRows)
                 </tbody>

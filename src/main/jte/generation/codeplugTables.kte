@@ -30,6 +30,8 @@
 <%-- A codeplug's tables, folded (ADR-0032, ADR-0046): zones with their channels up to [budget] rows, talkgroups,
      RX group lists, scan lists and, with [report], its report. The recipe's Codeplug card and a run's share them. --%>
 !{val zones = preview.zonesWithin(budget)}
+<%-- A radio's view and a run's list each channel's radio-only settings (ADR-0047). --%>
+!{val settings = preview.channels.any { it.settings != null }}
     <div class="list-group list-group-flush">
         <details class="list-group-item">
             <summary class="fw-semibold">Zones <span class="text-body-secondary fw-normal">${preview.zones.size}</span></summary>
@@ -43,7 +45,7 @@
                     @else
                         <div class="table-responsive mt-1">
                             <table class="table table-sm table-striped mb-0 small">
-                                <thead><tr><th>Name</th><th>RX / TX MHz</th><th>Mode, power</th><th>Talkgroup, RX list</th><th>Scan list</th></tr></thead>
+                                <thead><tr><th>Name</th><th>RX / TX MHz</th><th>Mode, power</th><th>Talkgroup, RX list</th><th>Scan list</th>@if(settings)<th>Settings</th>@endif</tr></thead>
                                 <tbody>
                                 @for(c in zone.channels!!)
                                     <tr>
@@ -52,6 +54,9 @@
                                         <td class="text-nowrap">${c.mode} @if(c.mode == "DMR")CC${c.colorCode} TS${c.timeslot}@else<span title="transmit / receive tone">${c.txTone ?: "no tone"} / ${c.rxTone ?: "no tone"}</span> ${c.bandwidth}@endif, ${c.power}</td>
                                         <td>${c.talkgroup ?: ""}@if(c.rxGroupList != null)<div class="text-body-secondary">${c.rxGroupList}</div>@endif</td>
                                         <td>${c.scanList ?: ""}</td>
+                                        @if(settings)
+                                            <td class="text-body-secondary">@for(e in c.settings.orEmpty().entries)<span class="text-nowrap me-2">${e.key}: ${e.value}</span>@endfor</td>
+                                        @endif
                                     </tr>
                                 @endfor
                                 </tbody>
