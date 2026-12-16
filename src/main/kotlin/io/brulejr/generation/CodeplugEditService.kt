@@ -295,10 +295,12 @@ class CodeplugEditService(
     private fun layers(recipe: Recipe): List<EditorLayer> {
         val targets = recipeService.targetPreviews(recipe)
         val radios = targets.map { it.label.substringAfter(": ") }
-        return listOf(EditorLayer(CodeplugEdits.COMMON, "Common", null, "Every radio of the recipe")) + targets.mapIndexed { i, target ->
-            val short = radios[i].takeIf { radios.count { it == radios[i] } == 1 } ?: target.label
-            EditorLayer(target.value, short, layerProfile(recipe, target.value)?.limits, target.label)
-        }
+        val edited = recipeService.editedCodeplugLayers(recipe)
+        return listOf(EditorLayer(CodeplugEdits.COMMON, "Common", null, "Every radio of the recipe", CodeplugEdits.COMMON in edited)) +
+            targets.mapIndexed { i, target ->
+                val short = radios[i].takeIf { radios.count { it == radios[i] } == 1 } ?: target.label
+                EditorLayer(target.value, short, layerProfile(recipe, target.value)?.limits, target.label, target.value in edited)
+            }
     }
 
     /** The device profile of radio layer [layer], or null for the common layer or a target not loaded. */

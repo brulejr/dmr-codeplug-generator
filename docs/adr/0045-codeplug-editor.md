@@ -348,7 +348,13 @@ Radio layers, as built:
   read and written back as stored, and dropped with its channel's edits. Nothing sets it yet.
 - **Editor.** Tabs above the sections: Common, then each radio of the recipe, as links to
   `/recipes/{id}/codeplug/edit?layer=`. A tab names the radio alone, with the target's
-  plugin in its tooltip; two targets for the same radio show the plugin too. A radio's page says what its edits apply to and
+  plugin in its tooltip; two targets for the same radio show the plugin too.
+- **Edits are marked where they show** (the owner's review of 10e). A layer's tab carries
+  "edited" while the layer holds any edit; every change sends the tabs back out of band, so
+  the mark follows a first edit or a last undo at once. The recipe's Codeplug card names the
+  layers with edits, says which of them its view shows (a radio's view shows the common
+  layer's and its own; raw shows none), and marks those views "(edited)" in its menu. A layer
+  holds edits exactly while it has a row, as an emptied one is deleted. A radio's page says what its edits apply to and
   lists the radio's limits. Every request of the page carries the layer through one
   `hx-vals:inherited` on the sections, so no route or template builds it in. A refusal no
   cell shows (a zone or the whole codeplug past a limit) is listed on its row or on the Add

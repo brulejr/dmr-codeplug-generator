@@ -210,6 +210,9 @@ class RecipeService(
     /** [recipe]'s hand edits to its codeplug in [layer] (ADR-0045); none when it has none. */
     fun codeplugEdits(recipe: Recipe, layer: String): CodeplugEdits = edits.edits(recipe.id, layer)
 
+    /** The layers of [recipe]'s codeplug that hold hand edits: `common` and targets' `plugin/profile` values. */
+    fun editedCodeplugLayers(recipe: Recipe): Set<String> = edits.layers(recipe.id)
+
     /** Keeps [recipe]'s edits in [layer]; the caller has checked the recipe is the viewer's own. */
     fun saveCodeplugEdits(recipe: Recipe, layer: String, layerEdits: CodeplugEdits) =
         edits.save(recipe.id, layer, layerEdits, Instant.now(clock))

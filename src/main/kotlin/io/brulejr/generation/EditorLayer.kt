@@ -31,5 +31,6 @@ import io.brulejr.pluginapi.target.DeviceLimits
  * @property label what the layer's tab shows: the radio's name
  * @property limits the radio's limits; null for the common layer or a radio whose plugin is not loaded
  * @property title the layer in full, with the target's plugin, for the tab's tooltip
+ * @property edited whether the layer holds any hand edit
  */
-data class EditorLayer(val value: String, val label: String, val limits: DeviceLimits?, val title: String = label)
+data class EditorLayer(val value: String, val label: String, val limits: DeviceLimits?, val title: String = label, val edited: Boolean = false)

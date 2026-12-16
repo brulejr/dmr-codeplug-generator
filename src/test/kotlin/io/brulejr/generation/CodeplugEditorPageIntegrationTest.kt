@@ -328,11 +328,19 @@ class CodeplugEditorPageIntegrationTest(
         val page = mockMvc.get("/recipes/$recipe/codeplug/edit") { with(alice); param("layer", radio) }
             .andExpect { status { isOk() } }.andReturn().response.contentAsString
         page shouldContain "aria-current=\"page\""
+        page shouldNotContain "badge text-bg-warning ms-1\">edited"
+        mockMvc.get("/recipes/$recipe/codeplug") { with(alice); header("HX-Request", "true") }
+            .andReturn().response.contentAsString shouldNotContain "Hand edits in"
         page shouldContain "after the common edits and its fit"
         page shouldContain "channel names of 16 characters"
         Regex("hx-vals:inherited=\"([^\"]*)\"").find(page)!!.groupValues[1] shouldContain radio
 
-        post("/recipes/$recipe/codeplug/edit/channels/$ridge", "layer" to radio, "f.name" to "Ridge DM")
+        // The save marks the radio's tab, out of band, and leaves Common's unmarked.
+        val saved = post("/recipes/$recipe/codeplug/edit/channels/$ridge", "layer" to radio, "f.name" to "Ridge DM").contentAsString
+        val tabs = saved.substring(saved.indexOf("id=\"editor-tabs\""))
+        tabs shouldContain "hx-swap-oob=\"outerHTML:#editor-tabs\""
+        Regex("Baofeng DM-32UV\\s*<span class=\"badge text-bg-warning ms-1\">edited").containsMatchIn(tabs) shouldBe true
+        Regex("Common\\s*<span class=\"badge").containsMatchIn(tabs) shouldBe false
         edits()["channels"].isEmpty shouldBe true
         json.readTree(
             mockMvc.get("/api/recipes/$recipe/codeplug/edits") { with(alice); param("layer", radio) }.andReturn().response.contentAsString,
@@ -343,9 +351,15 @@ class CodeplugEditorPageIntegrationTest(
         row shouldContain "is-invalid"
         row shouldContain "16 characters"
 
-        // The Codeplug card's radio view edits that radio's layer.
-        mockMvc.get("/recipes/$recipe/codeplug") { with(alice); header("HX-Request", "true"); param("view", radio) }
-            .andReturn().response.contentAsString shouldContain "href=\"$radioPath\""
+        // The Codeplug card's radio view edits that radio's layer, and the card tells of the edits.
+        val card = mockMvc.get("/recipes/$recipe/codeplug") { with(alice); header("HX-Request", "true"); param("view", radio) }
+            .andReturn().response.contentAsString
+        card shouldContain "href=\"$radioPath\""
+        card shouldContain "Hand edits in"
+        card shouldContain "This view shows them."
+        card shouldContain "Baofeng DM-32UV (edited)"
+        mockMvc.get("/recipes/$recipe/codeplug") { with(alice); header("HX-Request", "true") }
+            .andReturn().response.contentAsString shouldContain "This view shows none of them."
     }
 
     private infix fun String.shouldContainStart(prefix: String) = startsWith(prefix) shouldBe true

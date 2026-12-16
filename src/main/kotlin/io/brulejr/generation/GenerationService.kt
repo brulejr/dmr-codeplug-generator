@@ -132,10 +132,11 @@ class GenerationService(
      */
     fun previewViews(viewer: Account, recipeId: Long): List<PreviewView> {
         val recipe = recipeService.readable(viewer, recipeId)
+        val edited = recipeService.editedCodeplugLayers(recipe)
         return listOf(
             PreviewView(PreviewView.RAW, "Raw: as expanded, before the transforms"),
-            PreviewView(PreviewView.COMMON, "Common: after the transforms, for no radio"),
-        ) + recipeService.targetPreviews(recipe).map { PreviewView(it.value, "Radio: ${it.label}") }
+            PreviewView(PreviewView.COMMON, "Common: after the transforms, for no radio", PreviewView.COMMON in edited),
+        ) + recipeService.targetPreviews(recipe).map { PreviewView(it.value, "Radio: ${it.label}", it.value in edited) }
     }
 
     /**

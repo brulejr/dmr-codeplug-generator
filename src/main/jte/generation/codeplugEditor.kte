@@ -57,16 +57,8 @@
             </div>
         @endif
     </div>
-    @if(editor != null && editor.layers.size > 1)
-        <ul class="nav nav-tabs mb-4" aria-label="Layer">
-            @for(layer in editor.layers)
-                <li class="nav-item">
-                    <a class="nav-link ${if (layer.value == editor.layer) "active" else ""}" href="${editor.pathOf(layer.value)}" title="${layer.title}"
-                       aria-current="${if (layer.value == editor.layer) "page" else null}">
-                        @if(layer.value == "common")<i class="bi bi-layers me-1"></i>@else<i class="bi bi-broadcast me-1"></i>@endif${layer.label}</a>
-                </li>
-            @endfor
-        </ul>
+    @if(editor != null)
+        @template.generation.codeplugEditorTabs(editor = editor)
     @endif
     @if(editor == null)
         <div class="alert alert-danger"><i class="bi bi-x-octagon me-1"></i>${error ?: "The codeplug cannot be built."}</div>

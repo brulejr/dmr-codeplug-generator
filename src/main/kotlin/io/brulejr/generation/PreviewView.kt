@@ -28,8 +28,10 @@ package io.brulejr.generation
  *
  * @property value what `?view=` takes
  * @property label what the Codeplug card's menu shows
+ * @property edited whether the view shows hand edits of its own layer (ADR-0045): the common
+ *   layer's for the common view, the radio's for a radio's
  */
-data class PreviewView(val value: String, val label: String) {
+data class PreviewView(val value: String, val label: String, val edited: Boolean = false) {
     /** Whether this is a radio's view, fitted and prepared for one of the recipe's targets. */
     val radio: Boolean get() = value != RAW && value != COMMON
 

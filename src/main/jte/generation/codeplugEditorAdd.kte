@@ -109,4 +109,5 @@
     @template.generation.codeplugEditorZones(editor = editor, oob = true)
     @template.generation.codeplugEditorZonesStatus(editor = editor, oob = true)
     @template.generation.codeplugEditorAddedStatus(editor = editor, oob = true)
+    @template.generation.codeplugEditorTabs(editor = editor, oob = true)
 @endif

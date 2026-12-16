@@ -35,3 +35,6 @@
         @endif
     @endif
 </span>
+@if(oob)
+    @template.generation.codeplugEditorTabs(editor = editor, oob = true)
+@endif

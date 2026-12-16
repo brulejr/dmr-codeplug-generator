@@ -86,6 +86,11 @@ class CodeplugEditRepository(private val jdbc: JdbcClient, private val json: Jso
             .param("now", Timestamp.from(now)).update()
     }
 
+    /** The layers of [recipeId] that hold edits: a layer left with none has no row. */
+    fun layers(recipeId: Long): Set<String> =
+        jdbc.sql("SELECT layer FROM recipe_codeplug_edit WHERE recipe_id = :recipe")
+            .param("recipe", recipeId).query(String::class.java).list().filterNotNull().toSet()
+
     fun delete(recipeId: Long, layer: String) {
         jdbc.sql("DELETE FROM recipe_codeplug_edit WHERE recipe_id = :recipe AND layer = :layer")
             .param("recipe", recipeId).param("layer", layer).update()
