@@ -1,0 +1,24 @@
+info:
+  name: Edit Radio Codeplug Channel
+  type: http
+  seq: 32
+
+http:
+  method: PATCH
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/codeplug/edits/channels/{{channel_id}}?layer={{radio_layer}}"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Ridge DM"
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

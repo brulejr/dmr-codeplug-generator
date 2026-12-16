@@ -36,12 +36,14 @@ import io.brulejr.pluginapi.transform.TransformContext
 import io.brulejr.recipe.CodeplugEdits
 import io.brulejr.recipe.Recipe
 import io.brulejr.recipe.RecipeService
+import io.brulejr.recipe.RecipeTarget
 
 /**
  * The first steps of a generation (PLAN.md §5.1): select from the viewer's pool, expand
  * (ADR-0013), run the recipe's transform chain with [DeviceProfile] as the transforms' device,
- * and replay the recipe's common codeplug edits (ADR-0045). A generation fits and writes what
- * this makes; the preview shows it (ADR-0032).
+ * and replay the recipe's common codeplug edits (ADR-0045). [fit] then fits it to one of the
+ * recipe's radios with that radio's edits. A generation writes what this makes; the preview shows it
+ * (ADR-0032).
  */
 class CodeplugBuilder(
     private val recipeService: RecipeService,
@@ -78,6 +80,13 @@ class CodeplugBuilder(
         return BuiltCodeplug(selection, edited, entries.toList(), expansion.ir, expandedEntries, transformed)
     }
 
+    /**
+     * [built] fitted to the recipe's [target], whose device profile is [profile]: fit, the target's
+     * radio layer of edits, then the fit again (ADR-0045).
+     */
+    fun fit(built: BuiltCodeplug, recipe: Recipe, target: RecipeTarget, profile: DeviceProfile): FittedCodeplug =
+        fit(built.ir, profile, target.value, recipeService.codeplugEdits(recipe, target.value))
+
     private fun transform(
         input: CodeplugIR,
         recipe: Recipe,
@@ -105,6 +114,18 @@ class CodeplugBuilder(
     }
 
     companion object {
+        /**
+         * [ir] fitted to [profile] with the radio layer [layer]'s [edits] between two fits. Without
+         * edits the second fit is left out: it would change nothing.
+         */
+        fun fit(ir: CodeplugIR, profile: DeviceProfile, layer: String, edits: CodeplugEdits): FittedCodeplug {
+            val fitted = DeviceFitter(profile).fit(ir)
+            if (edits.isEmpty()) return FittedCodeplug(fitted.ir, fitted.ir, fitted.ir, fitted.report)
+            val (edited, editEntries) = CodeplugEditor(CodeplugEditor.stage(layer)).apply(fitted.ir, edits)
+            val again = DeviceFitter(profile).fit(edited)
+            return FittedCodeplug(fitted.ir, edited, again.ir, fitted.report + editEntries + again.report)
+        }
+
         /** The preview's radio settings: expansion needs some, and the preview never shows or writes them. */
         val PREVIEW_SETTINGS = RadioSettings(callsign = "PREVIEW", dmrId = 1)
 

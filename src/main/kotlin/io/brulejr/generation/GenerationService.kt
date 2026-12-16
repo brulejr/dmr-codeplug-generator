@@ -144,7 +144,7 @@ class GenerationService(
      * - `raw`: selected and expanded, before the transform chain;
      * - `common`: run through its transform chain with no device limits;
      * - a target of the recipe, `plugin/profile`: run through the chain with that radio's profile,
-     *   fitted to it, and prepared as its target writes it.
+     *   fitted to it with its radio layer of edits (ADR-0045), and prepared as its target writes it.
      *
      * A recipe shared with the viewer is built the same way, from the viewer's own pool (ADR-0039).
      *
@@ -166,8 +166,8 @@ class GenerationService(
             } else {
                 val (plugin, profile) = recipeService.resolve(target)
                 val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, profile)
-                val fitted = DeviceFitter(profile).fit(built.ir)
-                val entries = (built.entries + fitted.report).toMutableList()
+                val fitted = builder.fit(built, recipe, target, profile)
+                val entries = (built.entries + fitted.entries).toMutableList()
                 val prepared = plugin.prepare(
                     fitted.ir,
                     object : TargetContext {
@@ -342,12 +342,11 @@ class GenerationService(
             }
         }
         val selection = built.selection
-        val transformed = built.ir
         entries += built.entries
 
         progress.publish(runId, ProgressEvent("fit", "Fitting to ${profile.name}", 60))
-        val fitted = DeviceFitter(profile).fit(transformed)
-        entries += fitted.report
+        val fitted = builder.fit(built, recipe, recipeTarget, profile)
+        entries += fitted.entries
         val ir = fitted.ir
 
         progress.publish(runId, ProgressEvent("write", "Writing the codeplug for ${target.descriptor.name}", 70))

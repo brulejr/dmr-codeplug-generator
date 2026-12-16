@@ -28,7 +28,8 @@
 @param zone: String
 @param pageRows: Int
 
-<%-- The codeplug editor (ADR-0045): the recipe's codeplug after the transforms, its common edits laid over it. --%>
+<%-- The codeplug editor (ADR-0045): one layer of the recipe's edits at a time, chosen in its tabs: the common
+     layer, after the transforms, or a radio's, after that radio's fit. Every request of the page carries the layer. --%>
 @template.layout(title = "Edit codeplug", active = "recipes", page = page, content = @`
     <div class="page-header">
         <div>
@@ -36,22 +37,41 @@
             <h1>Edit codeplug
                 @if(editor != null && !editor.owned)<span class="badge text-bg-info align-middle fs-6">read-only</span>@endif
             </h1>
-            <p class="lead-text">The codeplug after the transforms, with your edits laid over it for every radio of the recipe.
-                Each radio's fit then shortens names and splits zones as it needs. Edits are kept by channel and replayed
-                as the pool changes.</p>
+            @if(editor != null && editor.radio)
+                <p class="lead-text">${editor.current.label} alone: its codeplug after the common edits and its fit, with this
+                    radio's edits laid over it. A value past the radio's limits is refused@if(editor.limitsText.isNotEmpty())
+                    (${editor.limitsText})@endif. The fit runs again after these edits, so a pool that grows can't break the radio.</p>
+            @else
+                <p class="lead-text">The codeplug after the transforms, with your edits laid over it for every radio of the recipe.
+                    Each radio's fit then shortens names and splits zones as it needs. Edits are kept by channel and replayed
+                    as the pool changes.</p>
+            @endif
         </div>
         @if(editor != null && editor.owned)
             <div class="actions">
-                <button type="button" class="btn btn-outline-danger" hx-post="/recipes/${recipeId}/codeplug/edit/reset"
-                        hx-confirm="Remove every edit of this codeplug, the hidden channels included?" data-confirm-label="Reset">
+                <button type="button" class="btn btn-outline-danger" hx-post="/recipes/${recipeId}/codeplug/edit/reset" hx-vals="${editor.layerVals}"
+                        hx-confirm="Remove every edit of ${if (editor.radio) "the " + editor.current.label + " layer" else "the common layer"}, the hidden channels included?"
+                        data-confirm-label="Reset">
                     <i class="bi bi-arrow-counterclockwise me-1"></i>Reset edits
                 </button>
             </div>
         @endif
     </div>
+    @if(editor != null && editor.layers.size > 1)
+        <ul class="nav nav-tabs mb-4" aria-label="Layer">
+            @for(layer in editor.layers)
+                <li class="nav-item">
+                    <a class="nav-link ${if (layer.value == editor.layer) "active" else ""}" href="${editor.pathOf(layer.value)}" title="${layer.title}"
+                       aria-current="${if (layer.value == editor.layer) "page" else null}">
+                        @if(layer.value == "common")<i class="bi bi-layers me-1"></i>@else<i class="bi bi-broadcast me-1"></i>@endif${layer.label}</a>
+                </li>
+            @endfor
+        </ul>
+    @endif
     @if(editor == null)
         <div class="alert alert-danger"><i class="bi bi-x-octagon me-1"></i>${error ?: "The codeplug cannot be built."}</div>
     @else
+      <div hx-vals:inherited="${editor.layerVals}">
         @if(editor.unused.isNotEmpty())
             <details class="card card-section mb-4" data-section="unused">
                 <summary class="card-header"><i class="bi bi-question-circle"></i>Edits of channels the codeplug no longer has
@@ -101,5 +121,6 @@
                 @template.generation.codeplugEditorGrid(editor = editor, zone = zone, pageRows = pageRows)
             </div>
         </details>
+      </div>
     @endif
 `)

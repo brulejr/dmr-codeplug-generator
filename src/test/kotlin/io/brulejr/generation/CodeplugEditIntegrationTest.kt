@@ -126,7 +126,7 @@ class CodeplugEditIntegrationTest(
         patch(ids.getValue("Ridge"), """{"name": null}""").andExpect { status { isBadRequest() } }
         hide(ids.getValue("Ridge"), null).andExpect { status { isBadRequest() } }
         edits(alice)["channels"].isEmpty shouldBe true
-        mockMvc.get("/api/recipes/$recipe/codeplug/edits") { with(alice); param("layer", radio) }.andExpect { status { isNotFound() } }
+        mockMvc.get("/api/recipes/$recipe/codeplug/edits") { with(alice); param("layer", "target-qdmr/d168uv") }.andExpect { status { isNotFound() } }
     }
 
     @Test

@@ -319,6 +319,35 @@ class CodeplugEditorPageIntegrationTest(
         mockMvc.get("/recipes/$recipe/codeplug/edit") { with(login("eve-$tag")) }.andExpect { status { isNotFound() } }
     }
 
+    @Test
+    fun `the layer tabs open a radio's layer, whose requests carry it and save to it alone`() {
+        val radio = "target-dm32uv-cps/dm32uv"
+        val radioPath = "/recipes/$recipe/codeplug/edit?layer=target-dm32uv-cps%2Fdm32uv"
+        page(alice) shouldContain "href=\"$radioPath\""
+
+        val page = mockMvc.get("/recipes/$recipe/codeplug/edit") { with(alice); param("layer", radio) }
+            .andExpect { status { isOk() } }.andReturn().response.contentAsString
+        page shouldContain "aria-current=\"page\""
+        page shouldContain "after the common edits and its fit"
+        page shouldContain "channel names of 16 characters"
+        Regex("hx-vals:inherited=\"([^\"]*)\"").find(page)!!.groupValues[1] shouldContain radio
+
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge", "layer" to radio, "f.name" to "Ridge DM")
+        edits()["channels"].isEmpty shouldBe true
+        json.readTree(
+            mockMvc.get("/api/recipes/$recipe/codeplug/edits") { with(alice); param("layer", radio) }.andReturn().response.contentAsString,
+        )["channels"][ridge]["name"].asString() shouldBe "Ridge DM"
+
+        // Past the radio's 16 characters: refused on its cell, naming the limit.
+        val row = post("/recipes/$recipe/codeplug/edit/channels/$ridge", "layer" to radio, "f.name" to "Ridge Top Of The Hill").contentAsString
+        row shouldContain "is-invalid"
+        row shouldContain "16 characters"
+
+        // The Codeplug card's radio view edits that radio's layer.
+        mockMvc.get("/recipes/$recipe/codeplug") { with(alice); header("HX-Request", "true"); param("view", radio) }
+            .andReturn().response.contentAsString shouldContain "href=\"$radioPath\""
+    }
+
     private infix fun String.shouldContainStart(prefix: String) = startsWith(prefix) shouldBe true
 
     private fun page(login: OidcLoginRequestPostProcessor): String =

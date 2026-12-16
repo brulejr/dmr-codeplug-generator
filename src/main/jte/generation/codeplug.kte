@@ -40,7 +40,9 @@
             <option value="${option.value}" selected="${option.value == view.value}">${option.label}</option>
         @endfor
     </select>
-    <a href="/recipes/${recipeId}/codeplug/edit" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-pencil-square me-1"></i>Edit</a>
+    <%-- A radio's view edits that radio's layer; raw and common edit the common one. --%>
+    <a href="/recipes/${recipeId}/codeplug/edit${if (view.radio) "?layer=" + java.net.URLEncoder.encode(view.value, Charsets.UTF_8) else ""}"
+       class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-pencil-square me-1"></i>Edit</a>
 </div>
 @if(preview == null)
     <div class="card-body"><div class="alert alert-danger mb-0"><i class="bi bi-x-octagon me-1"></i>${error ?: "The codeplug cannot be built."}</div></div>

@@ -63,7 +63,7 @@
                                    hx-post="${base}?${q}" hx-include="this" hx-trigger="change" hx-target="#row-${c.id}" hx-swap="outerHTML">
                         @endif
                         @if(edited)
-                            <button type="button" class="btn btn-outline-secondary" title="Undo: back to the transforms' value"
+                            <button type="button" class="btn btn-outline-secondary" title="${if (editor.radio) "Undo: back to the fitted value" else "Undo: back to the transforms' value"}"
                                     aria-label="Undo ${field} of ${c.name}"
                                     hx-post="${base}/undo?field=${field}&${q}" hx-target="#row-${c.id}" hx-swap="outerHTML">
                                 <i class="bi bi-arrow-counterclockwise"></i>
@@ -149,6 +149,12 @@
                         hx-confirm="Remove the added channel ${c.name}?" data-confirm-label="Remove"><i class="bi bi-trash"></i></button>
             @endif
         @endif
+        <%-- A refusal no cell shows: a radio's limit on the whole codeplug or a zone. --%>
+        @for(e in row.errors.entries)
+            @if(e.key !in listOf("name", "power", "bandwidth", "scanList", "rxMhz", "txMhz"))
+                <div class="invalid-feedback d-block">${e.key} ${e.value}</div>
+            @endif
+        @endfor
     </td>
 </tr>
 @if(oob)

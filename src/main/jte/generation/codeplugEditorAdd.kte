@@ -40,7 +40,12 @@
         <div class="alert alert-success py-2" role="status"><i class="bi bi-check-circle me-1"></i>Added ${added}.</div>
     @endif
     @if(errors.isNotEmpty())
-        <div class="alert alert-danger py-2" role="alert"><i class="bi bi-x-octagon me-1"></i>The channel was not added: see the fields marked below.</div>
+        <div class="alert alert-danger py-2" role="alert"><i class="bi bi-x-octagon me-1"></i>The channel was not added: see the fields marked below.
+            <%-- What no field shows: the mode and timeslot menus, and a radio's limits on the whole codeplug. --%>
+            @for(e in errors.entries)
+                @if(e.key in listOf("kind", "timeslot", "channels", "zones", "talkgroups"))<div>${e.key} ${e.value}</div>@endif
+            @endfor
+        </div>
     @endif
     <p class="small text-body-secondary">A channel that exists only in this recipe, for one no source lists. Its values are
         checked as the pool checks a repeater you add by hand.</p>

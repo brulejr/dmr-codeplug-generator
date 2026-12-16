@@ -319,3 +319,38 @@ Added channels, as built:
 - **Editor:** an "Add a channel" section, folded, owner only, with its count in the header.
   Choosing FM or DMR redraws the form, keeping what was typed. After adding, the mode, zone
   and network stay for the next one. Added rows carry an "added" badge and a Remove button.
+
+## Amendment for step 10e (proposed)
+
+Radio layers, as built:
+
+- **One pipeline for all three uses.** `CodeplugBuilder.fit` fits the common result to a
+  radio, applies that radio's layer at stage `edit:<plugin>/<profile>`, and fits again. The
+  preview's radio views, generation and the editor all call it, so what the editor shows is
+  what the radio gets. Without radio edits the second fit is left out, as it would change
+  nothing; with them, anything it changes (a pool grown past the radio, say) is in the report
+  at stage `fit`.
+- **The layer's starting point** is the common layer's result fitted to the radio: its
+  zones and ids are the fit's, so a split zone's parts are `zone-x-1`, `zone-x-2`. Undo in a
+  radio layer goes back to the fitted value, not the transforms'.
+- **Checked against the radio when saved** (`RadioLimitCheck`): every change of a radio
+  layer is replayed over the fitted codeplug before and after, and a breach the change brings
+  is refused, naming the limit; one that was there already isn't the change's. The checks:
+  the radio's modes and timeslots, channel, talkgroup, zone and scan list counts, channels a
+  zone and a scan list, and channel, zone and scan list name lengths. The common layer keeps
+  its 32-character names; each radio's fit shortens them.
+- **Everything the common layer has**, in each radio's layer: fields, hidden channels, zones
+  and added channels. A radio's added channels are `hand-r<n>`, so they never share an id
+  with the common layer's `hand-<n>`.
+- **Layers are the recipe's targets.** Any other `?layer=` is a 404. Removing a target
+  deletes its layer (as built in 10a), so adding it back starts with none.
+- **`settings` is reserved:** the document's `settings` (channel id to setting to value) is
+  read and written back as stored, and dropped with its channel's edits. Nothing sets it yet.
+- **Editor.** Tabs above the sections: Common, then each radio of the recipe, as links to
+  `/recipes/{id}/codeplug/edit?layer=`. A tab names the radio alone, with the target's
+  plugin in its tooltip; two targets for the same radio show the plugin too. A radio's page says what its edits apply to and
+  lists the radio's limits. Every request of the page carries the layer through one
+  `hx-vals:inherited` on the sections, so no route or template builds it in. A refusal no
+  cell shows (a zone or the whole codeplug past a limit) is listed on its row or on the Add
+  form. The Codeplug card's Edit button opens the layer of the radio view it shows.
+

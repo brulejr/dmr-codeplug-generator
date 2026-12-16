@@ -54,6 +54,9 @@ class CodeplugEditRepository(private val jdbc: JdbcClient, private val json: Jso
                 fields = channel.path("fields").properties().associate { (field, value) -> field to value.takeUnless { it.isNull }?.asString() },
             )
         }
+        val settings = root.path("settings").properties().associate { (id, values) ->
+            id to values.properties().associate { (key, value) -> key to value.takeUnless { it.isNull }?.asString() }
+        }
         return CodeplugEdits(
             v = root.path("v").asInt(CodeplugEdits.VERSION),
             channels = channels,
@@ -61,6 +64,7 @@ class CodeplugEditRepository(private val jdbc: JdbcClient, private val json: Jso
             zones = zones,
             unzoned = strings(root.path("unzoned")),
             added = added,
+            settings = settings,
         )
     }
 
