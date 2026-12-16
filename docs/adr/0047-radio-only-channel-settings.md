@@ -1,6 +1,6 @@
 # ADR-0047: Radio-only channel settings
 
-- Status: proposed
+- Status: accepted (2026-12-15)
 - Date: 2026-12-15
 
 ## Context
@@ -48,7 +48,7 @@ The owner's choices (2026-12-15):
       radio's;
     - in the grid, a **Settings** column with the channel's own values marked and the
       inherited ones plain, and an editor that unfolds under the row.
-   Each saves on change and is marked and undone like any other edit (ADR-0045, 10c).
+      Each saves on change and is marked and undone like any other edit (ADR-0045, 10c).
 6. **API.** Under `/api/recipes/{id}/codeplug/edits?layer=<plugin>/<profile>`:
    `GET .../settings/spec` lists the target's settings; `PUT .../settings/radio`,
    `PUT .../settings/zones/{zoneId}` and `PUT .../settings/channels/{channelId}` set values
