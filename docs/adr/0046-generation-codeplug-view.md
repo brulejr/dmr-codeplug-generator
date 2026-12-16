@@ -1,6 +1,6 @@
 # ADR-0046: A finished generation's codeplug on its page
 
-- Status: proposed
+- Status: accepted (2026-12-15)
 - Date: 2026-12-15
 
 ## Context
