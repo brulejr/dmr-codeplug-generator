@@ -27,6 +27,7 @@
 @param row: EditorRow
 @param zone: String
 @param oob: Boolean = false
+@param settingsOpen: Boolean = false
 
 <%-- One channel of the codeplug editor (ADR-0045): each editable cell saves on change and this row comes back. --%>
 !{val c = row.channel}
@@ -125,6 +126,31 @@
             @if(zoneEdited)<span class="badge text-bg-warning ms-1">edited</span>@endif
         @endif
     </td>
+    @if(editor.hasSettings)
+        <%-- The channel's radio-only settings (ADR-0047): its own marked, the inherited plain; the editor unfolds below. --%>
+        <td style="min-width: 12rem">
+            <details open="${settingsOpen}">
+                <summary class="small">
+                    @for(spec in editor.settingSpecs)
+                        !{val v = row.effective[spec.key]}
+                        @if(v != null)
+                            @if(spec.key in row.settings)
+                                <span class="badge text-bg-warning fw-normal me-1">${spec.label}: ${editor.settingText(spec.key, v)}</span>
+                            @else
+                                <span class="text-body-secondary text-nowrap me-1">${spec.label}: ${editor.settingText(spec.key, v)}</span>
+                            @endif
+                        @endif
+                    @endfor
+                </summary>
+                <div class="mt-1">
+                    @template.generation.codeplugEditorSettingsForm(editor = editor, own = row.settings,
+                        inherited = editor.settingSpecs.associate { it.key to editor.channelInherited(row, it.key) },
+                        action = "${base}/settings?${q}", target = "#row-${c.id}", subject = c.name,
+                        editable = editable, errors = row.errors)
+                </div>
+            </details>
+        </td>
+    @endif
     <td class="text-end text-nowrap">
         @if(editor.owned && editor.isZone(zone))
             <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} up"
@@ -151,7 +177,7 @@
         @endif
         <%-- A refusal no cell shows: a radio's limit on the whole codeplug or a zone. --%>
         @for(e in row.errors.entries)
-            @if(e.key !in listOf("name", "power", "bandwidth", "scanList", "rxMhz", "txMhz"))
+            @if(e.key !in listOf("name", "power", "bandwidth", "scanList", "rxMhz", "txMhz") && !e.key.startsWith("setting."))
                 <div class="invalid-feedback d-block">${e.key} ${e.value}</div>
             @endif
         @endfor

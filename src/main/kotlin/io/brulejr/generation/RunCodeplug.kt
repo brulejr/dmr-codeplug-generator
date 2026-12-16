@@ -30,8 +30,9 @@ import io.brulejr.pluginapi.ir.Zone
 
 /**
  * What a generation wrote, kept as `codeplug.json` beside its report (ADR-0046): the codeplug
- * fitted and prepared as its target writes it, in the preview's tables. It holds no radio settings
- * and no contacts, which are streamed and counted in the report.
+ * fitted and prepared as its target writes it, in the preview's tables, each channel with its
+ * radio-only settings (ADR-0047). It holds no radio settings and no contacts, which are streamed
+ * and counted in the report.
  *
  * @property v the document's version
  */
@@ -46,8 +47,8 @@ data class RunCodeplug(
     companion object {
         const val VERSION = 1
 
-        /** The tables of [ir], as the target prepared it. */
-        fun of(ir: CodeplugIR): RunCodeplug =
-            RunCodeplug(VERSION, PreviewChannel.of(ir), ir.zones, ir.scanLists, ir.rxGroupLists, ir.talkgroups)
+        /** The tables of [ir], as the target prepared it, with the channels' resolved [settings]. */
+        fun of(ir: CodeplugIR, settings: ResolvedSettings = ResolvedSettings.NONE): RunCodeplug =
+            RunCodeplug(VERSION, PreviewChannel.of(ir, settings), ir.zones, ir.scanLists, ir.rxGroupLists, ir.talkgroups)
     }
 }

@@ -128,13 +128,13 @@ class Dm32uvCpsTargetPluginTest {
 
     @Test
     fun `channel settings reach their columns, and their defaults are the fixed values`() {
-        val defaults = ParameterValues(mapOf("rxOnly" to false, "squelch" to 3L))
+        val defaults = ParameterValues(mapOf("rxOnly" to false, "txAdmit" to "always", "squelch" to 3L, "talkaround" to true))
         write(CpsSamples.MIXED, settings = { defaults }).first shouldBe write(CpsSamples.MIXED).first
 
         val entries = mutableListOf<ReportEntry>()
         val set = mapOf(
             "Sample Local" to ParameterValues(mapOf("power" to "middle", "rxOnly" to true, "txAdmit" to "colorCodeFree", "squelch" to 5L)),
-            "Sample FM" to ParameterValues(mapOf("txAdmit" to "colorCodeFree")),
+            "Sample FM" to ParameterValues(mapOf("txAdmit" to "colorCodeFree", "talkaround" to false)),
             "2m Calling" to ParameterValues(mapOf("txAdmit" to "channelFree", "power" to "high")),
         )
         val names = CpsSamples.MIXED.channels.associate { it.id to it.name }
@@ -143,11 +143,13 @@ class Dm32uvCpsTargetPluginTest {
 
         // Power, TX Admit, Squelch Level, Forbid TX.
         channels.getValue("Sample Local").let { listOf(it[5], it[8], it[10], it[12]) } shouldContainExactly listOf("Middle", "Color Code Free", "5", "1")
-        channels.getValue("Sample FM").let { listOf(it[8], it[10], it[12]) } shouldContainExactly listOf("Channel Free", "3", "0")
+        // Talk around off writes Forbid Talkaround; on, or unset, leaves it 0.
+        channels.getValue("Sample FM").let { listOf(it[8], it[10], it[12], it[14]) } shouldContainExactly listOf("Channel Free", "3", "0", "1")
+        channels.getValue("Sample Local")[14] shouldBe "0"
         channels.getValue("2m Calling").let { listOf(it[5], it[8]) } shouldContainExactly listOf("High", "Channel Free")
         // 2m Calling is at minimum power: set to high, it isn't reported as mapped.
         entries.filter { it.code == "POWER_MAPPED" }.map { it.subject } shouldContainExactly listOf("max power")
-        plugin.channelSettings(Dm32uvCpsTargetPlugin.DM32UV).map { it.key } shouldContainExactly listOf("power", "rxOnly", "txAdmit", "squelch")
+        plugin.channelSettings(Dm32uvCpsTargetPlugin.DM32UV).map { it.key } shouldContainExactly listOf("power", "rxOnly", "txAdmit", "squelch", "talkaround")
     }
 
     @Test

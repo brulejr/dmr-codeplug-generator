@@ -22,6 +22,7 @@
 
 package io.brulejr.generation
 
+import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.recipe.CodeplugEdits
 import io.brulejr.recipe.Recipe
 import java.net.URLEncoder
@@ -38,6 +39,9 @@ import java.net.URLEncoder
  * @property unused the edited channel ids the codeplug lacks now
  * @property networks the networks of the talkgroups the viewer can see, for adding a DMR channel
  * @property layers the layers the editor offers: common, then one per radio of the recipe
+ * @property settingSpecs a radio layer's radio-only settings its target offers (ADR-0047); none for the common layer
+ * @property radioSettings the radio layer's own values for the whole radio, by key
+ * @property zoneSettings the radio layer's own values per zone id, by key
  */
 data class CodeplugEditorView(
     val recipe: Recipe,
@@ -51,7 +55,34 @@ data class CodeplugEditorView(
     val unused: List<String>,
     val networks: List<String> = emptyList(),
     val layers: List<EditorLayer> = emptyList(),
+    val settingSpecs: List<ParameterSpec> = emptyList(),
+    val radioSettings: Map<String, String> = emptyMap(),
+    val zoneSettings: Map<String, Map<String, String>> = emptyMap(),
 ) {
+    /** Whether the layer has radio-only settings to show: a radio's, whose target offers some. */
+    val hasSettings: Boolean get() = settingSpecs.isNotEmpty()
+
+    /** What [key] is without the radio's own value: its default. */
+    fun radioInherited(key: String): String? = settingSpecs.firstOrNull { it.key == key }?.default
+
+    /** What [key] is for zone [zoneId] without its own value: the radio's, else the default. */
+    fun zoneInherited(key: String): String? = radioSettings[key] ?: radioInherited(key)
+
+    /** What [key] is for [row] without its own value: its first zone's, else the radio's, else the default. */
+    fun channelInherited(row: EditorRow, key: String): String? = row.zoneId?.let { zoneSettings[it]?.get(key) } ?: zoneInherited(key)
+
+    /** [value] of setting [key] as people read it. */
+    fun settingText(key: String, value: String?): String =
+        settingSpecs.firstOrNull { it.key == key }?.let { settingText(it, value) } ?: (value ?: "-")
+
+    /** Zone [zoneId]'s own settings as people read them, `Label: value`, for its folded summary. */
+    fun zoneSettingsText(zoneId: String): String =
+        settingSpecs.filter { it.key in zoneSettings[zoneId].orEmpty() }.joinToString(", ") { "${it.label}: ${settingText(it, zoneSettings.getValue(zoneId)[it.key])}" }
+
+    /** [layerVals] with [extra] added, for a button that sends its own values. */
+    fun layerValsWith(extra: Map<String, String>): String =
+        (mapOf("layer" to layer) + extra).entries.joinToString(",", "{", "}") { (k, v) -> "\"$k\":\"$v\"" }
+
     /** Whether this is a radio's layer, after its fit, rather than the common one. */
     val radio: Boolean get() = layer != CodeplugEdits.COMMON
 
@@ -110,7 +141,7 @@ data class CodeplugEditorView(
     fun isZone(filter: String): Boolean = layout.zones.any { it.id == filter }
 
     /** Whether the layer edits a channel's fields or hides one, of the codeplug or gone from it. */
-    val channelsEdited: Boolean get() = unused.isNotEmpty() || rows.any { it.hidden || it.edited.isNotEmpty() }
+    val channelsEdited: Boolean get() = unused.isNotEmpty() || rows.any { it.hidden || it.edited.isNotEmpty() || it.settings.isNotEmpty() }
 
     /** Whether zone [zoneId] was added by hand. */
     fun zoneAdded(zoneId: String): Boolean = original.zones.none { it.id == zoneId }

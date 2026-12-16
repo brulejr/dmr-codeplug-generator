@@ -97,5 +97,38 @@ As built:
   Channel free and Color code free, unset meaning Always: written "Always" (DMR) or "Allow
   TX" (FM) as before, "Channel Free", and "Color Code Free" for DMR (an FM channel takes
   "Channel Free"). Only "Always" and "Allow TX" are seen in the CPS's export; the other two
-  spellings are unconfirmed until the CPS import check.
+  spellings are unconfirmed until the CPS import check. (Step 12b gave `txAdmit` the default
+  Always, which writes what unset did, so the editor can say what a blank inherits.)
+
+## Amendment for step 12b (proposed)
+
+As built:
+
+- **One form for every level.** The radio's section, each zone's settings and a channel's
+  each show the target's settings as one control apiece: a menu for yes/no and choices
+  (its first option "Inherit (value)", or "Not set" where nothing would be written, as for
+  Power), a number field for integers (the inherited value as its placeholder). An own
+  value is highlighted with an undo that clears it; a refusal shows on its control. A
+  viewer of a shared recipe sees the values, own ones marked, without controls.
+- **What a change sends back.** A radio or zone change sends back the Zones body with the
+  grid's first page, the radio's section and the section headers out of band, as every
+  inherited value may follow; the changed zone's settings stay open. A channel change
+  sends back its row, its settings open.
+- **The grid's Settings column** sums up each channel's values as they apply (resolved over
+  the radio's fitted codeplug), its own as marked badges and inherited ones plain; the
+  editor unfolds under that summary.
+- **"Undo channel edits"** clears the channels' own settings too; the zones' and the radio's
+  stay. Reset clears them all.
+- **Views.** A radio's preview and a run's `codeplug.json` give each channel `settings`, its
+  effective values by label as people read them ("RX only": "on"); the common and raw
+  views give null. The Codeplug tables add a Settings column when a channel has them,
+  and, first, a **Radio settings** line (on a run's page and in the recipe card's radio
+  views) listing the report's `SETTING` entries ("RX only: on for 4 channels"), its
+  header saying how many are set, or "defaults" with the values every channel has.
+- **The common tab** has no settings section or column, and its settings requests are 404s.
+- **A fifth DM-32UV setting, at the owner's request (2026-12-16):** `talkaround`, Talk around,
+  yes/no, default on; off writes the channel's Forbid Talkaround 1. The owner also asked for
+  analog and digital mic gain and the TX timer; the CPS's CSV import has no column for them
+  (they are radio-wide general settings), so they wait for the qdmr target (12c), whose
+  YAML carries the radio's mic level and timeout.
 

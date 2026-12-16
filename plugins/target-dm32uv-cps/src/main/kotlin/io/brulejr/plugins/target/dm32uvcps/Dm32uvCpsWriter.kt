@@ -121,7 +121,9 @@ class Dm32uvCpsWriter {
             (settings.integer(SQUELCH) ?: DEFAULT_SQUELCH).toString(),
             "Off", // APRS Report Type
             if (settings.bool(RX_ONLY)) "1" else "0", // Forbid TX
-            "0", "0", "0", "0", "0", "0", "0", "0", // APRS Receive ... Digital APRS PTT Mode
+            "0", // APRS Receive
+            if (settings.has(TALKAROUND) && !settings.bool(TALKAROUND)) "1" else "0", // Forbid Talkaround
+            "0", "0", "0", "0", "0", "0", // Auto Scan ... Digital APRS PTT Mode
             digital?.txTalkgroupId?.let(talkgroups::getValue) ?: NONE,
             digital?.rxGroupListId?.let(groupLists::getValue) ?: NONE,
             (digital?.colorCode ?: 1).toString(),
@@ -171,6 +173,7 @@ class Dm32uvCpsWriter {
         const val RX_ONLY = "rxOnly"
         const val TX_ADMIT = "txAdmit"
         const val SQUELCH = "squelch"
+        const val TALKAROUND = "talkaround"
         const val DEFAULT_SQUELCH = 3L
 
         /** The radio-only channel settings the CPS takes (ADR-0047); each default is what is written without one. */
@@ -190,9 +193,14 @@ class Dm32uvCpsWriter {
                         ParameterOption("colorCodeFree", "Color code free"),
                     ),
                 ),
-                help = "When the radio lets you transmit. Unset, always. Color code free is for DMR channels; FM channels take channel free.",
+                default = "always",
+                help = "When the radio lets you transmit. Color code free is for DMR channels; FM channels take channel free.",
             ),
             ParameterSpec(SQUELCH, "Squelch level", ParameterType.Integer(0, 9), default = DEFAULT_SQUELCH.toString()),
+            ParameterSpec(
+                TALKAROUND, "Talk around", ParameterType.Bool, default = "true",
+                help = "Whether the radio's talk around works on the channel: off writes Forbid Talkaround.",
+            ),
         )
 
         /** A `power` setting's value as the CPS spells it. */

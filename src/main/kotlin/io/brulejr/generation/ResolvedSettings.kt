@@ -22,6 +22,7 @@
 
 package io.brulejr.generation
 
+import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.report.ReportEntry
 
@@ -31,14 +32,29 @@ import io.brulejr.pluginapi.report.ReportEntry
  * @property values per channel id, its values with the levels resolved
  * @property defaults the values of a channel the codeplug lacks: the settings' defaults
  * @property entries the `SETTING` and `EDIT_UNUSED` report entries
+ * @property specs the target's settings they were resolved against, in its order
  */
 data class ResolvedSettings(
     val values: Map<String, ParameterValues>,
     val defaults: ParameterValues,
     val entries: List<ReportEntry>,
+    val specs: List<ParameterSpec> = emptyList(),
 ) {
     /** Channel [channelId]'s values. */
     fun of(channelId: String): ParameterValues = values[channelId] ?: defaults
+
+    /** Channel [channelId]'s values in canonical text form, by key, in the target's order; a setting without one is left out. */
+    fun raw(channelId: String): Map<String, String> {
+        val values = of(channelId).values
+        return specs.mapNotNull { spec -> values[spec.key]?.let { spec.key to it.toString() } }.toMap()
+    }
+
+    /** Channel [channelId]'s values as people read them, by label; null when the target offers no settings. */
+    fun texts(channelId: String): Map<String, String>? {
+        if (specs.isEmpty()) return null
+        val raw = raw(channelId)
+        return specs.filter { it.key in raw }.associate { it.label to settingText(it, raw[it.key]) }
+    }
 
     companion object {
         /** For a target that offers no settings and a layer that sets none. */

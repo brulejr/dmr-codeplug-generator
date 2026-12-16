@@ -370,6 +370,57 @@ class CodeplugEditorPageIntegrationTest(
             .andReturn().response.contentAsString shouldContain "This view shows those of the common layer."
     }
 
+    @Test
+    fun `radio settings save by htmx at each level, come back marked with undo, and show in the radio views`() {
+        val radio = "target-dm32uv-cps/dm32uv"
+        page(alice) shouldNotContain "Radio settings"
+        mockMvc.get("/recipes/$recipe/codeplug/edit") { with(alice); param("layer", radio) }
+            .andExpect { status { isOk() } }.andReturn().response.contentAsString shouldContain "Radio settings"
+
+        // The radio's own value: the zones and grid come back, the radio's section and its status out of band.
+        val radioSaved = post("/recipes/$recipe/codeplug/edit/settings/radio", "layer" to radio, "s.squelch" to "5").contentAsString
+        radioSaved shouldContain "outerHTML:#editor-radio-settings"
+        val status = radioSaved.substring(radioSaved.indexOf("id=\"radio-settings-status\""))
+        status.substringBefore("</span>\n") shouldContain "edited"
+        radioSaved shouldContain "aria-label=\"Undo Squelch level of the radio\""
+
+        // A zone's, kept open after its change, over the radio's.
+        val preview = json.readTree(mockMvc.get("/api/recipes/$recipe/codeplug") { with(alice); param("view", radio) }.andReturn().response.contentAsString)
+        val zoneId = preview["zones"].toList().first { z -> z["channelIds"].toList().any { it.asString() == ridge } }["id"].asString()
+        val zoneSaved = post("/recipes/$recipe/codeplug/edit/settings/zones/$zoneId", "layer" to radio, "s.rxOnly" to "true").contentAsString
+        zoneSaved shouldContain "<details class=\"ms-2\" open"
+        zoneSaved shouldContain "badge text-bg-warning fw-normal\">RX only: on"
+
+        // A channel's own value is marked apart from the inherited ones, with its undo.
+        val row = post("/recipes/$recipe/codeplug/edit/channels/$ridge/settings", "layer" to radio, "s.power" to "middle").contentAsString
+        row shouldContain "badge text-bg-warning fw-normal me-1\">Power: Middle"
+        row shouldContain "text-body-secondary text-nowrap me-1\">RX only: on"
+        row shouldContain "text-body-secondary text-nowrap me-1\">Squelch level: 5"
+        row shouldContain "aria-label=\"Undo Power of Ridge\""
+        row shouldContain "<details open"
+        val refused = post("/recipes/$recipe/codeplug/edit/channels/$ridge/settings", "layer" to radio, "s.squelch" to "12").contentAsString
+        refused shouldContain "is-invalid"
+        refused shouldContain "at most 9"
+
+        // The radio view shows the effective settings; the common view has none.
+        val ridgeView = json.readTree(mockMvc.get("/api/recipes/$recipe/codeplug") { with(alice); param("view", radio) }.andReturn().response.contentAsString)["channels"]
+            .toList().single { it["id"].asString() == ridge }["settings"]
+        listOf(ridgeView["Power"].asString(), ridgeView["RX only"].asString(), ridgeView["Squelch level"].asString()) shouldBe listOf("Middle", "on", "5")
+        json.readTree(get("/api/recipes/$recipe/codeplug"))["channels"].toList().all { it["settings"].isNull } shouldBe true
+        mockMvc.get("/recipes/$recipe/codeplug") { with(alice); header("HX-Request", "true"); param("view", radio) }
+            .andReturn().response.contentAsString shouldContain "<th>Settings</th>"
+        mockMvc.get("/recipes/$recipe/codeplug") { with(alice); header("HX-Request", "true") }
+            .andReturn().response.contentAsString shouldNotContain "<th>Settings</th>"
+
+        // Blank inherits again; the common layer's tab has no settings and refuses them.
+        post("/recipes/$recipe/codeplug/edit/channels/$ridge/settings", "layer" to radio, "s.power" to "")
+        json.readTree(mockMvc.get("/api/recipes/$recipe/codeplug/edits") { with(alice); param("layer", radio) }.andReturn().response.contentAsString)["settings"]
+            .isEmpty shouldBe true
+        mockMvc.post("/recipes/$recipe/codeplug/edit/settings/radio") {
+            with(alice); with(csrf()); header("HX-Request", "true"); param("s.squelch", "5")
+        }.andExpect { status { isNotFound() } }
+    }
+
     private infix fun String.shouldContainStart(prefix: String) = startsWith(prefix) shouldBe true
 
     private fun page(login: OidcLoginRequestPostProcessor): String =

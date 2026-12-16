@@ -31,7 +31,9 @@ package io.brulejr.generation
  * @property poolPath the pool page of the repeater or simplex channel it was made from, where its
  *   frequencies, color code, tones and plan are edited; null for none
  * @property added whether it exists only in this recipe, added by hand
- * @property errors per field, why the last value sent was refused
+ * @property errors per field, why the last value sent was refused; a radio-only setting's as `setting.<key>`
+ * @property settings a radio layer's: the channel's own radio-only settings (ADR-0047), canonical text by key
+ * @property effective a radio layer's: the channel's settings as they apply, its own or inherited, by key
  */
 data class EditorRow(
     val channel: PreviewChannel,
@@ -42,4 +44,6 @@ data class EditorRow(
     val poolPath: String?,
     val added: Boolean = false,
     val errors: Map<String, String> = emptyMap(),
+    val settings: Map<String, String> = emptyMap(),
+    val effective: Map<String, String> = emptyMap(),
 )

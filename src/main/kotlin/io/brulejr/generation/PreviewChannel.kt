@@ -38,6 +38,8 @@ import io.brulejr.pluginapi.ir.DigitalChannel
  * @property rxGroupList the DMR channel's RX group list, by name
  * @property rxTone the FM channel's receive tone, `100.0` for CTCSS or `D023N` for DCS
  * @property scanList the channel's scan list, by name
+ * @property settings a radio's view only: the channel's radio-only settings (ADR-0047) by label, as
+ *   people read them; null where the view has none
  */
 data class PreviewChannel(
     val id: String,
@@ -54,6 +56,7 @@ data class PreviewChannel(
     val rxTone: String? = null,
     val txTone: String? = null,
     val scanList: String? = null,
+    val settings: Map<String, String>? = null,
 ) {
     val rxMhz: String get() = formatMhz(rxHz)
     val txMhz: String get() = formatMhz(txHz)
@@ -66,6 +69,10 @@ data class PreviewChannel(
             val scanLists = ir.scanLists.associate { it.id to it.name }
             return ir.channels.map { channel -> of(channel, talkgroups, groupLists, scanLists) }
         }
+
+        /** Every channel of [ir], as [of] makes it, with its resolved radio-only [settings]. */
+        fun of(ir: CodeplugIR, settings: ResolvedSettings): List<PreviewChannel> =
+            of(ir).map { it.copy(settings = settings.texts(it.id)) }
 
         private fun of(
             channel: Channel,

@@ -351,6 +351,46 @@ class CodeplugEditViewController(
         return changed(viewer, id, layer, zone.orEmpty(), model)
     }
 
+    /**
+     * Sets the radio's own radio-only settings (ADR-0047) sent as `s.<key>`, blank clearing one, then
+     * sends back the zones and grid, whose inherited values follow, with the radio's section out of band.
+     */
+    @PostMapping("/recipes/{id}/codeplug/edit/settings/radio")
+    fun setRadioSettings(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestParam params: Map<String, String>,
+        model: Model,
+    ): String = changeSettings(authentication, id, layer, SettingsLevel.RADIO, null, params, model)
+
+    /** Sets zone [zoneId]'s own radio-only settings, as [setRadioSettings] does; its settings stay open. */
+    @PostMapping("/recipes/{id}/codeplug/edit/settings/zones/{zoneId}")
+    fun setZoneSettings(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @PathVariable zoneId: String,
+        @RequestParam params: Map<String, String>,
+        model: Model,
+    ): String = changeSettings(authentication, id, layer, SettingsLevel.ZONE, zoneId, params, model)
+
+    /** Sets a channel's own radio-only settings sent as `s.<key>`; the row comes back with its settings open. */
+    @PostMapping("/recipes/{id}/codeplug/edit/channels/{channelId}/settings")
+    fun setChannelSettings(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @PathVariable channelId: String,
+        @RequestParam params: Map<String, String>,
+        model: Model,
+    ): String {
+        val viewer = viewer(authentication)
+        val errors = setSettings(viewer, id, layer, SettingsLevel.CHANNEL, channelId, params)
+        model.addAttribute("settingsOpen", true)
+        return row(viewer, id, layer, channelId, params["zone"].orEmpty(), model, errors)
+    }
+
     @PostMapping("/recipes/{id}/codeplug/edit/reset")
     fun reset(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, response: HttpServletResponse): String {
         codeplugEditService.reset(viewer(authentication), id, layer)
@@ -374,6 +414,35 @@ class CodeplugEditViewController(
         // The Channels section's "edited" and its undo follow the row, out of band.
         model.addAttribute("oob", true)
         return "generation/codeplugEditorRow"
+    }
+
+    private fun changeSettings(
+        authentication: Authentication,
+        id: Long,
+        layer: String,
+        level: SettingsLevel,
+        zoneId: String?,
+        params: Map<String, String>,
+        model: Model,
+    ): String {
+        val viewer = viewer(authentication)
+        val errors = setSettings(viewer, id, layer, level, zoneId, params)
+        model.addAttribute("settingErrors", errors)
+        model.addAttribute("openSettings", zoneId)
+        return changed(viewer, id, layer, params["zone"].orEmpty(), model)
+    }
+
+    /** Saves the settings sent as `s.<key>`, blank clearing one; the refusals by `setting.<key>`, none when saved. */
+    private fun setSettings(viewer: Account, id: Long, layer: String, level: SettingsLevel, levelId: String?, params: Map<String, String>): Map<String, String> {
+        // Only a hand-made request sends settings for the common layer, which has none.
+        if (layer == CodeplugEdits.COMMON) throw NoSuchElementException("the common layer has no radio-only settings")
+        val values = params.filterKeys { it.startsWith(SETTING) }.map { (key, value) -> key.removePrefix(SETTING) to value.trim().ifEmpty { null } }.toMap()
+        return try {
+            codeplugEditService.setSettings(viewer, id, layer, level, levelId, values)
+            emptyMap()
+        } catch (e: CodeplugEditException) {
+            e.errors.mapKeys { (key, _) -> "setting.$key" }
+        }
     }
 
     /** Applies [change] to the zone layout and sends back the zones and grid, with its refusal if any. */
@@ -407,5 +476,6 @@ class CodeplugEditViewController(
 
     private companion object {
         const val FIELD = "f."
+        const val SETTING = "s."
     }
 }

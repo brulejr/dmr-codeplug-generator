@@ -82,7 +82,7 @@ class ChannelSettingsIntegrationTest(
             mockMvc.get("/api/recipes/$recipe/codeplug/edits/settings/spec") { with(alice); param("layer", dm32uv) }
                 .andExpect { status { isOk() } }.andReturn().response.contentAsString,
         ).toList()
-        spec.map { it["key"].asString() } shouldContainExactly listOf("power", "rxOnly", "txAdmit", "squelch")
+        spec.map { it["key"].asString() } shouldContainExactly listOf("power", "rxOnly", "txAdmit", "squelch", "talkaround")
         spec.first { it["key"].asString() == "power" }["options"].toList().map { it["value"].asString() } shouldContainExactly listOf("low", "middle", "high")
         spec.first { it["key"].asString() == "squelch" }["default"].asString() shouldBe "3"
 
@@ -91,6 +91,11 @@ class ChannelSettingsIntegrationTest(
         put("radio", """{"squelch": null}""").andExpect { status { isOk() } }
         edits(dm32uv)["radioSettings"].isEmpty shouldBe true
         generate().getValue(dm32uv) shouldBe before
+        // The run page says every channel has the defaults.
+        val card = generateRuns().getValue(dm32uv).card
+        card shouldContain "None set: every channel has the radio"
+        card shouldContain "RX only: off, TX admit: Always, Squelch level: 3, Talk around: on"
+
     }
 
     @Test
@@ -116,6 +121,16 @@ class ChannelSettingsIntegrationTest(
         val settingEntries = run.entries.filter { it["code"].asString() == "SETTING" }
         settingEntries.map { it["stage"].asString() }.toSet() shouldBe setOf("edit:$dm32uv")
         settingEntries.map { it["detail"].asString() } shouldContain "RX only: on for ${if (peakZoned) 2 else 1} ${if (peakZoned) "channels" else "channel"} of zone ${zoneName(ridgeZone)}"
+
+        // The run's codeplug keeps each channel's effective settings (step 12b).
+        val kept = run.codeplug["channels"].toList().single { it["id"].asString() == ridge }["settings"]
+        listOf(kept["Power"].asString(), kept["TX admit"].asString(), kept["Squelch level"].asString(), kept["RX only"].asString()) shouldBe
+            listOf("Middle", "Channel free", "2", "on")
+
+        // The run page's Codeplug card tells what the settings did, at its top.
+        run.card shouldContain "Radio settings"
+        run.card shouldContain " set</span>"
+        run.card shouldContain "RX only: on for"
 
         // Another radio's files don't change.
         generateRuns().getValue(gd168).files.values.joinToString().let { it shouldContain "Ridge" }
@@ -214,7 +229,7 @@ class ChannelSettingsIntegrationTest(
     private fun generate(): Map<String, String> = generateRuns().mapValues { (_, run) -> run.files.entries.joinToString("\n") { it.value } }
 
     /** A run's files by name, without the report, and its report entries. */
-    private data class Run(val files: Map<String, String>, val entries: List<JsonNode>)
+    private data class Run(val files: Map<String, String>, val entries: List<JsonNode>, val codeplug: JsonNode, val card: String)
 
     /** A fresh generation of every target, by target. */
     private fun generateRuns(): Map<String, Run> {
@@ -237,7 +252,9 @@ class ChannelSettingsIntegrationTest(
                     .associate { it.name.substringAfterLast('/') to zip.readAllBytes().toString(Charsets.UTF_8) }
             }
             val report = json.readTree(mockMvc.get("/api/generations/$runId/report") { with(alice) }.andReturn().response.contentAsString)
-            "${run["targetPluginId"].asString()}/${run["deviceProfileId"].asString()}" to Run(files, report["entries"].toList())
+            val codeplug = json.readTree(mockMvc.get("/api/generations/$runId/codeplug") { with(alice) }.andReturn().response.contentAsString)
+            val card = mockMvc.get("/generations/$runId/codeplug") { with(alice); header("HX-Request", "true") }.andReturn().response.contentAsString
+            "${run["targetPluginId"].asString()}/${run["deviceProfileId"].asString()}" to Run(files, report["entries"].toList(), codeplug, card)
         }
     }
 }
