@@ -268,6 +268,13 @@ class CatalogService(
 
     fun counts(): Map<String, Long> = repository.counts()
 
+    /** The talkgroup the viewer can see on [network] with [number], as a candidate; null for none. */
+    fun visibleTalkgroup(viewerId: Long, network: String, number: Int): CandidateTalkgroup? =
+        repository.visibleTalkgroup(viewerId, network, number)
+
+    /** The networks of the talkgroups the viewer can see, for choosing one. */
+    fun talkgroupNetworks(viewerId: Long): List<String> = repository.talkgroupNetworks(viewerId)
+
     /** What one user's pool holds, for the dashboard. */
     fun counts(viewerId: Long): PoolCounts = repository.counts(viewerId)
 

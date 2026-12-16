@@ -1,0 +1,18 @@
+info:
+  name: Remove Added Codeplug Channel
+  type: http
+  seq: 30
+
+http:
+  method: DELETE
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/codeplug/edits/added/{{added_channel_id}}?layer=common"
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

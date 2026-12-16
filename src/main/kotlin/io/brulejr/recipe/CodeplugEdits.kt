@@ -33,6 +33,7 @@ package io.brulejr.recipe
  *   keeps the transforms' zones
  * @property unzoned with [zones], the channels the layout puts in no zone, in order, so they are
  *   not taken for channels new to the pool
+ * @property added the channels that exist only in this recipe, in the order they were added
  */
 data class CodeplugEdits(
     val v: Int = VERSION,
@@ -40,8 +41,9 @@ data class CodeplugEdits(
     val hidden: Set<String> = emptySet(),
     val zones: List<LayoutZone>? = null,
     val unzoned: List<String> = emptyList(),
+    val added: List<AddedChannel> = emptyList(),
 ) {
-    fun isEmpty(): Boolean = channels.isEmpty() && hidden.isEmpty() && zones == null
+    fun isEmpty(): Boolean = channels.isEmpty() && hidden.isEmpty() && zones == null && added.isEmpty()
 
     /** These edits with [zones] and [unzoned] as the whole layout, or none for null. */
     fun withLayout(zones: List<LayoutZone>?, unzoned: List<String> = emptyList()): CodeplugEdits =
@@ -66,8 +68,28 @@ data class CodeplugEdits(
     /** These edits without any of [channelId]'s. */
     fun without(channelId: String): CodeplugEdits = copy(channels = channels - channelId, hidden = hidden - channelId)
 
-    /** The channel ids these edits name. */
-    fun channelIds(): Set<String> = channels.keys + hidden
+    /** The added channel [id], or null. */
+    fun added(id: String): AddedChannel? = added.firstOrNull { it.id == id }
+
+    /** The id the next added channel gets: `hand-<n>`, one past the highest in use. */
+    fun nextAddedId(): String =
+        AddedChannel.PREFIX + ((added.mapNotNull { it.id.removePrefix(AddedChannel.PREFIX).toIntOrNull() }.maxOrNull() ?: 0) + 1)
+
+    /** These edits with [channel] added, or replacing the added channel with its id. */
+    fun withAdded(channel: AddedChannel): CodeplugEdits =
+        copy(added = if (added(channel.id) == null) added + channel else added.map { if (it.id == channel.id) channel else it })
+
+    /** These edits without the added channel [id], in the layout and the hidden channels too. */
+    fun withoutAdded(id: String): CodeplugEdits = copy(
+        added = added.filterNot { it.id == id },
+        channels = channels - id,
+        hidden = hidden - id,
+        zones = zones?.map { it.copy(channelIds = it.channelIds - id) },
+        unzoned = unzoned - id,
+    )
+
+    /** The channel ids these edits name; the added channels are not among them. */
+    fun channelIds(): Set<String> = channels.keys + hidden - added.map { it.id }.toSet()
 
     companion object {
         const val VERSION = 1

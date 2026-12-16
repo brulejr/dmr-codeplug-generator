@@ -22,3 +22,5 @@ variables:
     value: '1'
   - name: channel_id
     value: ch-1-fm
+  - name: added_channel_id
+    value: hand-1

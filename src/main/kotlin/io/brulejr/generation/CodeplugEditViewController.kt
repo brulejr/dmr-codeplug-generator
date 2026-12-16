@@ -275,6 +275,69 @@ class CodeplugEditViewController(
         return "ui/nothing"
     }
 
+    /** The Add a channel form for the kind chosen, keeping what was typed. */
+    @GetMapping("/recipes/{id}/codeplug/edit/added/form")
+    fun addForm(authentication: Authentication, @PathVariable id: Long, @RequestParam params: Map<String, String>, model: Model): String {
+        val editor = codeplugEditService.editor(viewer(authentication), id, CodeplugEdits.COMMON)
+        if (!editor.owned) throw NoSuchElementException("not the viewer's recipe")
+        model.addAttribute("editor", editor)
+        model.addAttribute("zone", editor.filter(params["zone"].orEmpty()))
+        model.addAttribute("values", params - "zone")
+        return "generation/codeplugEditorAdd"
+    }
+
+    /**
+     * Adds a channel from the Add a channel form: its fields, and `addTo`, the name of the zone it
+     * goes to (empty for none). Added, it comes back as an empty form with the grid and zones out of
+     * band; refused, as the form as typed with each refusal on its field.
+     */
+    @PostMapping("/recipes/{id}/codeplug/edit/added")
+    fun add(authentication: Authentication, @PathVariable id: Long, @RequestParam params: Map<String, String>, model: Model): String {
+        val viewer = viewer(authentication)
+        val zone = params["zone"].orEmpty()
+        val before = codeplugEditService.editor(viewer, id, CodeplugEdits.COMMON)
+        if (!before.owned) throw NoSuchElementException("not the viewer's recipe")
+        val zoneName = params["addTo"].orEmpty().trim()
+        val errors = try {
+            val zoneId = if (zoneName.isEmpty()) null else before.layout.zones.firstOrNull { it.name.equals(zoneName, ignoreCase = true) }?.id
+                ?: throw CodeplugEditException(mapOf("addTo" to "\"$zoneName\" is not one of the zones: add it first"))
+            codeplugEditService.add(viewer, id, CodeplugEdits.COMMON, params.filterKeys { it in ADDED_FIELDS }, zoneId)
+            emptyMap()
+        } catch (e: CodeplugEditException) {
+            e.errors.mapKeys { (key, _) -> if (key == "zone") "addTo" else key }
+        }
+        if (errors.isNotEmpty()) {
+            model.addAttribute("editor", before)
+            model.addAttribute("zone", before.filter(zone))
+            model.addAttribute("values", params - "zone")
+            model.addAttribute("errors", errors)
+            return "generation/codeplugEditorAdd"
+        }
+        val editor = codeplugEditService.editor(viewer, id, CodeplugEdits.COMMON)
+        model.addAttribute("editor", editor)
+        model.addAttribute("zone", editor.filter(zone))
+        // The next channel likely shares the kind, zone and network; the rest starts empty.
+        model.addAttribute("values", params.filterKeys { it in setOf("kind", "addTo", "network") })
+        model.addAttribute("added", params["name"]?.trim())
+        model.addAttribute("pageRows", pageRows())
+        model.addAttribute("refresh", true)
+        return "generation/codeplugEditorAdd"
+    }
+
+    /** Removes a channel added by hand, then sends back the zones and grid. */
+    @PostMapping("/recipes/{id}/codeplug/edit/added/{channelId}/remove")
+    fun removeAdded(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable channelId: String,
+        @RequestParam zone: String?,
+        model: Model,
+    ): String {
+        val viewer = viewer(authentication)
+        codeplugEditService.removeAdded(viewer, id, CodeplugEdits.COMMON, channelId)
+        return changed(viewer, id, zone.orEmpty(), model)
+    }
+
     @PostMapping("/recipes/{id}/codeplug/edit/reset")
     fun reset(authentication: Authentication, @PathVariable id: Long, response: HttpServletResponse): String {
         codeplugEditService.reset(viewer(authentication), id, CodeplugEdits.COMMON)

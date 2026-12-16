@@ -30,6 +30,7 @@ package io.brulejr.generation
  * @property edited the fields the layer edits
  * @property poolPath the pool page of the repeater or simplex channel it was made from, where its
  *   frequencies, color code, tones and plan are edited; null for none
+ * @property added whether it exists only in this recipe, added by hand
  * @property errors per field, why the last value sent was refused
  */
 data class EditorRow(
@@ -39,5 +40,6 @@ data class EditorRow(
     val hidden: Boolean,
     val edited: Set<String>,
     val poolPath: String?,
+    val added: Boolean = false,
     val errors: Map<String, String> = emptyMap(),
 )

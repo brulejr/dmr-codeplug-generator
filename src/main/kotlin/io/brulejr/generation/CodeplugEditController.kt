@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -113,6 +114,31 @@ class CodeplugEditController(
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @RequestBody body: ZoneLayoutRequest,
     ): CodeplugEditsView = codeplugEditService.setLayout(viewer(authentication), id, layer, body.zones, body.unzoned)
+
+    /**
+     * Adds a channel that exists only in this recipe: `{"kind": "fm", "name": "Calling", "rxMhz": "146.52",
+     * "zone": "zone-hill"}`, or for DMR with `colorCode`, `timeslot`, `network` and `talkgroup`.
+     * `zone` is a zone id of the layer's zones; leave it out for no zone.
+     */
+    @PostMapping("/channels")
+    fun add(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestBody body: Map<String, String?>,
+    ): ResponseEntity<AddedChannelResult> {
+        val (edits, channelId) = codeplugEditService.add(viewer(authentication), id, layer, body - "zone", body["zone"]?.ifBlank { null })
+        return ResponseEntity.status(HttpStatus.CREATED).body(AddedChannelResult(channelId, edits))
+    }
+
+    /** Removes a channel added by hand, from its zone too. */
+    @DeleteMapping("/added/{channelId}")
+    fun removeAdded(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable channelId: String,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+    ): CodeplugEditsView = codeplugEditService.removeAdded(viewer(authentication), id, layer, channelId)
 
     /** Drops the zone layout, so the transforms' zones show again. */
     @DeleteMapping("/zones")

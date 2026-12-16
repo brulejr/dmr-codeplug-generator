@@ -22,6 +22,7 @@
 
 package io.brulejr.catalog
 
+import io.brulejr.pluginapi.candidate.CandidateTalkgroup
 import io.brulejr.pluginapi.radio.GeoPoint
 import org.springframework.jdbc.core.simple.JdbcClient
 import tools.jackson.databind.json.JsonMapper
@@ -230,6 +231,23 @@ class CatalogRepository(private val jdbc: JdbcClient, private val json: JsonMapp
     )
 
     // --- talkgroups ----------------------------------------------------------------------
+
+    /** The talkgroup [viewerId] can see on [network] (ignoring case) with [number], their own first; null for none. */
+    fun visibleTalkgroup(viewerId: Long, network: String, number: Int): CandidateTalkgroup? =
+        jdbc.sql(
+            """
+            SELECT network, number, name FROM talkgroup WHERE lower(network) = lower(:network) AND number = :number
+              AND (owner_id IS NULL OR owner_id = :viewer)
+            ORDER BY owner_id NULLS LAST LIMIT 1
+            """,
+        ).param("network", network).param("number", number).param("viewer", viewerId)
+            .query { rs, _ -> CandidateTalkgroup(rs.getString("network"), rs.getInt("number"), rs.getString("name")) }
+            .optional().orElse(null)
+
+    /** The networks of the talkgroups [viewerId] can see, sorted. */
+    fun talkgroupNetworks(viewerId: Long): List<String> =
+        jdbc.sql("SELECT DISTINCT network FROM talkgroup WHERE owner_id IS NULL OR owner_id = :viewer ORDER BY network")
+            .param("viewer", viewerId).query(String::class.java).list().filterNotNull()
 
     /** The talkgroup's id in the owner scope, created if new; a name or category given replaces the stored one. */
     fun upsertTalkgroup(ownerId: Long?, network: String, number: Int, name: String?, category: String?): Long {

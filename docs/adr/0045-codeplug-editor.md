@@ -288,3 +288,34 @@ What changed:
   about 55 ms it isn't worth the risk of showing stale data after a pool or recipe change.
 - **Found on the way:** the 250-zone guard of 10c refused any zone edit of a pool whose
   transforms made more zones than that. It is now 5,000.
+
+## Amendment for step 10d (proposed)
+
+Added channels, as built:
+
+- **Stored whole in the layer** (`added`, in the order added): each with its id
+  `hand-<n>` (one past the highest in use), the id of the zone it was added to, and its
+  checked values as text. A DMR one keeps its talkgroup's network, number and name as the
+  pool had them when it was saved, so building the codeplug needs no lookup, and a viewer of
+  a shared recipe sees the channel even without that talkgroup in their own pool.
+- **Checked as the pool checks a hand-added record**, with the pool's own readers for MHz,
+  tones and color code. Fields of the other mode are refused, not dropped. The transmit
+  frequency defaults to the receive one, power to high and FM bandwidth to wide. A DMR
+  talkgroup must be one the viewer can see (their own or a shared one); a timeslot is 1 or 2.
+  A guard of 1,000 added channels per layer.
+- **Part of the starting point.** Added channels go into the codeplug before every other
+  edit. Without a zone layout, each goes last in the zone it was added to, in `New` (with a
+  warning) when that zone is gone, or in no zone. With a layout, the layout places it, and
+  adding one puts it in the layout's zone. Zone undo and the editor's marks count added
+  channels as part of the transforms' zones, so adding one doesn't mark a zone edited.
+- **Changing one** changes its stored record and checks it again: name, power, bandwidth
+  and scan list in the grid as for any channel, and its frequencies too. There is no undo,
+  as there is no transformed value to return to; its mode can't change. Remove takes it out
+  of the layer, the layout and the hidden channels. Reset removes added channels; "Undo
+  channel edits" keeps them.
+- **API:** `POST .../edits/channels` (`201` with the new id and the edits; `zone` is a zone
+  id), `DELETE .../edits/added/{id}`. The editor's form takes the zone by name, as the row's
+  zone field does.
+- **Editor:** an "Add a channel" section, folded, owner only, with its count in the header.
+  Choosing FM or DMR redraws the form, keeping what was typed. After adding, the mode, zone
+  and network stay for the next one. Added rows carry an "added" badge and a Remove button.

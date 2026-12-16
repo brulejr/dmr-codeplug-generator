@@ -83,6 +83,16 @@
                 </div>
             </div>
         </details>
+        @if(editor.owned)
+            <details class="card card-section mb-4" data-section="add">
+                <summary class="card-header"><i class="bi bi-plus-square"></i>Add a channel
+                    @template.generation.codeplugEditorAddedStatus(editor = editor)
+                </summary>
+                <div class="card-body">
+                    @template.generation.codeplugEditorAdd(editor = editor, zone = zone)
+                </div>
+            </details>
+        @endif
         <details class="card card-section" data-section="channels" open>
             <summary class="card-header"><i class="bi bi-pencil-square"></i>Channels
                 @template.generation.codeplugEditorChannelsStatus(editor = editor)
