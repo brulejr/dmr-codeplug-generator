@@ -26,6 +26,7 @@ import io.brulejr.account.Account
 import io.brulejr.catalog.CatalogService
 import io.brulejr.recipe.AddedChannel
 import io.brulejr.pluginapi.ir.CodeplugIR
+import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.recipe.CodeplugEdits
 import io.brulejr.recipe.LayoutZone
@@ -262,6 +263,64 @@ class CodeplugEditService(
         return save(viewer, recipe, layer) { it.withoutChannelEdits() }
     }
 
+    /**
+     * The radio-only settings radio layer [layer]'s target offers (ADR-0047); none for the common layer.
+     *
+     * @throws NoSuchElementException if the viewer can neither own nor read the recipe, or it has no such layer
+     * @throws GenerationRefusedException when the layer's target is not loaded
+     */
+    fun settingSpecs(viewer: Account, recipeId: Long, layer: String): List<ParameterSpec> {
+        val recipe = recipeService.readable(viewer, recipeId)
+        checkLayer(recipe, layer)
+        return specs(recipe, layer)
+    }
+
+    /**
+     * Sets radio-only settings of radio layer [layer] (ADR-0047) at [level]: the whole radio, zone [id]
+     * (a fitted zone's id) or channel [id]. Each value is checked against the target's settings; a null
+     * value clears a key. A zone or channel the codeplug lacks is kept, and reported when generating.
+     *
+     * @throws CodeplugEditException naming each key refused, or for the common layer; nothing is saved then
+     * @throws NoSuchElementException if the recipe is not the viewer's, or has no such layer
+     */
+    fun setSettings(
+        viewer: Account,
+        recipeId: Long,
+        layer: String,
+        level: SettingsLevel,
+        id: String?,
+        values: Map<String, String?>,
+    ): CodeplugEditsView {
+        val recipe = recipeService.recipe(viewer, recipeId)
+        checkLayer(recipe, layer)
+        if (layer == CodeplugEdits.COMMON) throw CodeplugEditException(mapOf("layer" to "is the common layer, which has no radio-only settings: name a radio"))
+        if (level != SettingsLevel.RADIO && (id.isNullOrBlank() || id.length > EDIT_MAX_ID)) {
+            throw CodeplugEditException(mapOf("${level.name.lowercase()}Id" to "is not a ${level.name.lowercase()} id"))
+        }
+        if (values.isEmpty()) throw CodeplugEditException(mapOf("settings" to "are required: one or more of ${specs(recipe, layer).joinToString { it.key }}"))
+        val checked = ChannelSettingsResolver.check(specs(recipe, layer), values)
+        val edits = recipeService.codeplugEdits(recipe, layer).let {
+            when (level) {
+                SettingsLevel.RADIO -> it.withRadioSettings(checked)
+                SettingsLevel.ZONE -> it.withZoneSettings(id!!, checked)
+                SettingsLevel.CHANNEL -> it.withChannelSettings(id!!, checked)
+            }
+        }
+        recipeService.saveCodeplugEdits(recipe, layer, edits)
+        return CodeplugEditsView.of(layer, edits)
+    }
+
+    /** The settings of [layer]'s target; none for the common layer. */
+    private fun specs(recipe: Recipe, layer: String): List<ParameterSpec> {
+        if (layer == CodeplugEdits.COMMON) return emptyList()
+        val target = recipe.targets.first { it.value == layer }
+        return try {
+            builder.settingSpecs(target, recipeService.resolve(target).second)
+        } catch (e: IllegalStateException) {
+            throw GenerationRefusedException("The radio's settings cannot be read: ${e.message}.")
+        }
+    }
+
     /** Removes every edit of the layer. */
     fun reset(viewer: Account, recipeId: Long, layer: String): CodeplugEditsView {
         val recipe = recipeService.recipe(viewer, recipeId)
@@ -281,7 +340,8 @@ class CodeplugEditService(
         } else {
             val profile = recipeService.resolve(recipe.targets.first { it.value == layer }).second
             val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, profile)
-            val fitted = CodeplugBuilder.fit(built.ir, profile, layer, edits)
+            val target = recipe.targets.first { it.value == layer }
+            val fitted = CodeplugBuilder.fit(built.ir, profile, layer, edits, builder.settingSpecs(target, profile))
             Layered(fitted.input, fitted.ir, profile)
         }
     } catch (e: IllegalStateException) {

@@ -35,4 +35,11 @@ interface TargetContext {
 
     /** The file uploaded for the `Upload` parameter [key], or null when there is none. */
     fun file(key: String): TargetFile? = null
+
+    /**
+     * Channel [channelId]'s radio-only settings (ADR-0047), the levels resolved: the channel's own,
+     * else its first zone's, else the radio's, else the setting's default. A setting with neither a
+     * value nor a default is absent. None when the target offers no settings.
+     */
+    fun channelSettings(channelId: String): ParameterValues = ParameterValues.EMPTY
 }

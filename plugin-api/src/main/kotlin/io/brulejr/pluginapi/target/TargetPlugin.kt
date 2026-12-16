@@ -25,6 +25,7 @@ package io.brulejr.pluginapi.target
 import io.brulejr.pluginapi.Plugin
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.PrivateContact
+import io.brulejr.pluginapi.parameter.ParameterSpec
 
 /** Writes a codeplug in one CPS's import format (PLAN.md §5.1). */
 interface TargetPlugin : Plugin {
@@ -37,6 +38,14 @@ interface TargetPlugin : Plugin {
      * the target's settings or files: the preview gives it neither. The default changes nothing.
      */
     fun prepare(ir: CodeplugIR, ctx: TargetContext): CodeplugIR = ir
+
+    /**
+     * The radio-only channel settings this target offers for [profile] (ADR-0047), in the terms of
+     * plugin parameters: shared keys where the meaning is (`power`, `rxOnly`, `txAdmit`, `squelch`),
+     * each with the radio's own options and, as its default, what the writer writes without one. The
+     * writer reads a channel's values from [TargetContext.channelSettings]. The default offers none.
+     */
+    fun channelSettings(profile: DeviceProfile): List<ParameterSpec> = emptyList()
 
     /** Writes [ir] and the streamed [contacts] (read at most once) to [out], as [prepare] makes it: [write] applies [prepare] itself. */
     fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport

@@ -29,6 +29,7 @@ import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
 import io.brulejr.pluginapi.ir.PrivateContact
 import io.brulejr.pluginapi.naming.NameFit
+import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.radio.Power
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportStage
@@ -58,13 +59,15 @@ class Dm32uvCpsTargetPlugin : TargetPlugin {
 
     override val deviceProfiles = listOf(DM32UV)
 
+    override fun channelSettings(profile: DeviceProfile): List<ParameterSpec> = Dm32uvCpsWriter.CHANNEL_SETTINGS
+
     /** The CPS's names (ADR-0043). */
     override fun prepare(ir: CodeplugIR, ctx: TargetContext): CodeplugIR = withCpsNames(ir, ctx)
 
     override fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport {
         val codeplug = prepare(ir, ctx)
         reportPowers(codeplug, ctx)
-        val files = Dm32uvCpsWriter().write(codeplug)
+        val files = Dm32uvCpsWriter().write(codeplug, ctx::channelSettings)
         files.forEach { (name, text) -> out.file(name).use { it.write(text.toByteArray(Charsets.US_ASCII)) } }
         val written = Dm32uvContactsWriter().write(contacts.iterator()) { out.file(Dm32uvContactsWriter.FILE) }
         out.file(README).use { it.write(readme(written).toByteArray(Charsets.US_ASCII)) }
@@ -118,7 +121,7 @@ class Dm32uvCpsTargetPlugin : TargetPlugin {
     }
 
     private fun reportPowers(ir: CodeplugIR, ctx: TargetContext) {
-        ir.channels.groupingBy { it.power }.eachCount().filterKeys { it == Power.MIN || it == Power.MAX }.forEach { (power, count) ->
+        ir.channels.filterNot { ctx.channelSettings(it.id).has(Dm32uvCpsWriter.POWER) }.groupingBy { it.power }.eachCount().filterKeys { it == Power.MIN || it == Power.MAX }.forEach { (power, count) ->
             ctx.report.add(
                 ReportEntry(
                     Severity.INFO, ReportStage.WRITE, "POWER_MAPPED", "${power.name.lowercase()} power",

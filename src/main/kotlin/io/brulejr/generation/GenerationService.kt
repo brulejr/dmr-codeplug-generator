@@ -402,6 +402,7 @@ class GenerationService(
             override val deviceProfile = profile
             override val report = ReportSink { entries += it }
             override fun file(key: String) = input.files[key]
+            override fun channelSettings(channelId: String) = fitted.settings.of(channelId)
         }
         val contacts = recipe.spec.contacts
         val written = if (contacts.enabled) {

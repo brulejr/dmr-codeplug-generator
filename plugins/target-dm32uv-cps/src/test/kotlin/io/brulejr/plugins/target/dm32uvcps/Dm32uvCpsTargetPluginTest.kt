@@ -127,6 +127,30 @@ class Dm32uvCpsTargetPluginTest {
     }
 
     @Test
+    fun `channel settings reach their columns, and their defaults are the fixed values`() {
+        val defaults = ParameterValues(mapOf("rxOnly" to false, "squelch" to 3L))
+        write(CpsSamples.MIXED, settings = { defaults }).first shouldBe write(CpsSamples.MIXED).first
+
+        val entries = mutableListOf<ReportEntry>()
+        val set = mapOf(
+            "Sample Local" to ParameterValues(mapOf("power" to "middle", "rxOnly" to true, "txAdmit" to "colorCodeFree", "squelch" to 5L)),
+            "Sample FM" to ParameterValues(mapOf("txAdmit" to "colorCodeFree")),
+            "2m Calling" to ParameterValues(mapOf("txAdmit" to "channelFree", "power" to "high")),
+        )
+        val names = CpsSamples.MIXED.channels.associate { it.id to it.name }
+        val channels = rows(write(CpsSamples.MIXED, entries = entries, settings = { set[names[it]] ?: defaults }).first, "channels.csv")
+            .associateBy { it[1] }
+
+        // Power, TX Admit, Squelch Level, Forbid TX.
+        channels.getValue("Sample Local").let { listOf(it[5], it[8], it[10], it[12]) } shouldContainExactly listOf("Middle", "Color Code Free", "5", "1")
+        channels.getValue("Sample FM").let { listOf(it[8], it[10], it[12]) } shouldContainExactly listOf("Channel Free", "3", "0")
+        channels.getValue("2m Calling").let { listOf(it[5], it[8]) } shouldContainExactly listOf("High", "Channel Free")
+        // 2m Calling is at minimum power: set to high, it isn't reported as mapped.
+        entries.filter { it.code == "POWER_MAPPED" }.map { it.subject } shouldContainExactly listOf("max power")
+        plugin.channelSettings(Dm32uvCpsTargetPlugin.DM32UV).map { it.key } shouldContainExactly listOf("power", "rxOnly", "txAdmit", "squelch")
+    }
+
+    @Test
     fun `contacts are streamed into the contacts file as plain text`() {
         val contacts = sequenceOf(
             PrivateContact(1234567, "N0CALL", "José Made-Up", "São Sampleton, East", "Vermont", "United States"),
@@ -167,12 +191,14 @@ class Dm32uvCpsTargetPluginTest {
         ir: CodeplugIR,
         contacts: Sequence<PrivateContact> = emptySequence(),
         entries: MutableList<ReportEntry> = mutableListOf(),
+        settings: ((String) -> ParameterValues)? = null,
     ): Pair<Map<String, String>, WriteReport> {
         val outputs = linkedMapOf<String, ByteArrayOutputStream>()
         val ctx = object : TargetContext {
             override val params = ParameterValues()
             override val deviceProfile = Dm32uvCpsTargetPlugin.DM32UV
             override val report = ReportSink { entries += it }
+            override fun channelSettings(channelId: String) = settings?.invoke(channelId) ?: ParameterValues.EMPTY
         }
         val report = plugin.write(ir, contacts, { name -> ByteArrayOutputStream().also { outputs[name] = it } }, ctx)
         return outputs.mapValues { String(it.value.toByteArray(), Charsets.US_ASCII) } to report

@@ -69,3 +69,33 @@ The owner's choices (2026-12-15):
 - **Per channel only,** as reserved: a 40-channel weather zone would need 40 edits.
 - **Every column each CPS has:** dozens per radio, most never changed; the four chosen
   come first, and a target can add more keys later without a new design.
+
+## Amendment for step 12a (proposed)
+
+As built:
+
+- **Resolved during the fit.** `CodeplugBuilder.fit` asks the target for its settings and
+  resolves the layer's values over the codeplug fitted a second time: the zone a value is
+  set for is that fitted codeplug's zone, as the radio views list it. The result rides on
+  `FittedCodeplug.settings`; the generation's `TargetContext.channelSettings` reads from it.
+  `prepare` and the previews don't use it yet (12b shows it).
+- **Stored canonical, cleared by null.** A saved value is the checked value in its plain form
+  (`true`/`false`, a number without leading zeros, a choice's value); a null value removes
+  the key, and a level left with no keys is removed. A blank value is refused: send null.
+- **Unused values** are reported `EDIT_UNUSED` at generation, with the key, zone id or channel
+  id as subject: a key the radio no longer offers, a value that no longer passes its check,
+  or a zone or channel the fitted codeplug lacks. They are kept in the layer. The layer's
+  `unused` list (ADR-0045) counts a channel's settings like its other edits.
+- **`SETTING` entries**, one per setting, level and value: "RX only: on for 12 channels of
+  zone NOAA", "Squelch level: 5 for 30 channels" (the radio's), "Power: Middle for 1
+  channel, set per channel". A default is not reported.
+- **The common layer** lists no settings (`GET .../settings/spec` gives an empty list), and
+  setting one there is refused, naming `layer`.
+- **DM-32UV CPS values.** `power` writes Low, Middle or High; unset, the common power is
+  mapped as before, and a channel with `power` set is not reported `POWER_MAPPED`.
+  `rxOnly` writes Forbid TX 1. `squelch` is 0 to 9, default 3. `txAdmit` offers Always,
+  Channel free and Color code free, unset meaning Always: written "Always" (DMR) or "Allow
+  TX" (FM) as before, "Channel Free", and "Color Code Free" for DMR (an FM channel takes
+  "Channel Free"). Only "Always" and "Allow TX" are seen in the CPS's export; the other two
+  spellings are unconfirmed until the CPS import check.
+

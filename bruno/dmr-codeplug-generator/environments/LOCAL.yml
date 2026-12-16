@@ -26,3 +26,5 @@ variables:
     value: hand-1
   - name: radio_layer
     value: target-dm32uv-cps/dm32uv
+  - name: zone_id
+    value: zone-1

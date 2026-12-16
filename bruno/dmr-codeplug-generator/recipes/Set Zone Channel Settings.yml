@@ -1,0 +1,25 @@
+info:
+  name: Set Zone Channel Settings
+  type: http
+  seq: 35
+
+http:
+  method: PUT
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/codeplug/edits/settings/zones/{{zone_id}}?layer={{radio_layer}}"
+  body:
+    type: json
+    data: |-
+      {
+        "rxOnly": "true"
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  seq: 35

@@ -164,6 +164,43 @@ class CodeplugEditController(
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
     ): CodeplugEditsView = codeplugEditService.reset(viewer(authentication), id, layer)
 
+    /** The radio-only settings the layer's radio offers (ADR-0047): key, label, type, default. None for the common layer. */
+    @GetMapping("/settings/spec")
+    fun settingSpecs(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+    ): List<ChannelSettingSpec> = codeplugEditService.settingSpecs(viewer(authentication), id, layer).map(ChannelSettingSpec::of)
+
+    /** Sets radio-only settings for the whole radio: `{"rxOnly": "true", "squelch": null}`; null clears one. */
+    @PutMapping("/settings/radio")
+    fun setRadioSettings(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestBody values: Map<String, String?>,
+    ): CodeplugEditsView = codeplugEditService.setSettings(viewer(authentication), id, layer, SettingsLevel.RADIO, null, values)
+
+    /** Sets radio-only settings for one zone of the radio's fitted codeplug, over the radio's. */
+    @PutMapping("/settings/zones/{zoneId}")
+    fun setZoneSettings(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable zoneId: String,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestBody values: Map<String, String?>,
+    ): CodeplugEditsView = codeplugEditService.setSettings(viewer(authentication), id, layer, SettingsLevel.ZONE, zoneId, values)
+
+    /** Sets radio-only settings for one channel, over its zone's and the radio's. */
+    @PutMapping("/settings/channels/{channelId}")
+    fun setChannelSettings(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @PathVariable channelId: String,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestBody values: Map<String, String?>,
+    ): CodeplugEditsView = codeplugEditService.setSettings(viewer(authentication), id, layer, SettingsLevel.CHANNEL, channelId, values)
+
     @ExceptionHandler(CodeplugEditException::class)
     fun refused(e: CodeplugEditException): ResponseEntity<Map<String, Any>> = ResponseEntity.badRequest().body(mapOf("errors" to e.errors))
 
