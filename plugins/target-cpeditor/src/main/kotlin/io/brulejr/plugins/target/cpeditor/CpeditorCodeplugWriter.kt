@@ -26,6 +26,10 @@ import io.brulejr.pluginapi.ir.AnalogChannel
 import io.brulejr.pluginapi.ir.Channel
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
+import io.brulejr.pluginapi.parameter.ParameterOption
+import io.brulejr.pluginapi.parameter.ParameterSpec
+import io.brulejr.pluginapi.parameter.ParameterType
+import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.radio.Bandwidth
 import io.brulejr.pluginapi.radio.CallType
 import io.brulejr.pluginapi.radio.Timeslot
@@ -45,7 +49,8 @@ class CpeditorCodeplugWriter {
     /** A private contact for the radio's contact list, under its unique [name]. */
     data class Contact(val name: String, val dmrId: Int)
 
-    fun fill(root: ObjectNode, ir: CodeplugIR, privates: List<Contact>) {
+    /** @param settings each channel's radio-only settings by channel id (ADR-0047); none keeps the fixed values */
+    fun fill(root: ObjectNode, ir: CodeplugIR, privates: List<Contact>, settings: (String) -> ParameterValues = { ParameterValues.EMPTY }) {
         val talkgroups = ir.talkgroups.associateBy { it.id }
         val groupLists = ir.rxGroupLists.associateBy { it.id }
         val scanLists = ir.scanLists.associateBy { it.id }
@@ -108,7 +113,7 @@ class CpeditorCodeplugWriter {
                                     val channel = channels.getValue(id)
                                     add(
                                         channel(
-                                            c + 1, channel,
+                                            c + 1, channel, settings(id),
                                             channel.scanListId?.let { scanLists.getValue(it).name },
                                             (channel as? DigitalChannel)?.rxGroupListId?.let { groupLists.getValue(it).name },
                                             (channel as? DigitalChannel)?.txTalkgroupId?.let { talkgroups.getValue(it).name },
@@ -137,7 +142,7 @@ class CpeditorCodeplugWriter {
     }
 
     /** One channel, its fields in CPEditor's order; settings the codeplug does not carry take the DB25-D's defaults. */
-    private fun channel(id: Int, channel: Channel, scanList: String?, rxGroup: String?, contact: String?): ObjectNode {
+    private fun channel(id: Int, channel: Channel, values: ParameterValues, scanList: String?, rxGroup: String?, contact: String?): ObjectNode {
         val digital = channel as? DigitalChannel
         val analog = channel as? AnalogChannel
         val slot = if (digital?.timeslot == Timeslot.TS2) "TS2" else "TS1"
@@ -148,8 +153,8 @@ class CpeditorCodeplugWriter {
             .put("Name", channel.name)
             .put("Rx Freq", channel.rxHz)
             .put("Tx Freq", channel.txHz)
-            .put("Tx Power", CpeditorText.power(channel.power))
-            .put("Rx only", OFF)
+            .put("Tx Power", values.choice(POWER)?.uppercase() ?: CpeditorText.power(channel.power))
+            .put("Rx only", if (values.bool(RX_ONLY)) ON else OFF)
             .put("Alarm", OFF)
             .put("Prompt", OFF)
             .put("PCT", "PATCS")
@@ -176,6 +181,21 @@ class CpeditorCodeplugWriter {
     }
 
     companion object {
+        const val POWER = "power"
+        const val RX_ONLY = "rxOnly"
+
+        /**
+         * The radio-only channel settings written (ADR-0047). TX Policy waits for its other values: only
+         * IMPOLITE is seen in a CPEditor file.
+         */
+        val CHANNEL_SETTINGS = listOf(
+            ParameterSpec(
+                POWER, "Power", ParameterType.Choice(listOf(ParameterOption("low", "Low"), ParameterOption("high", "High"))),
+                help = "The radio's own power level. Unset, the channel's power is mapped: medium and above to high.",
+            ),
+            ParameterSpec(RX_ONLY, "RX only", ParameterType.Bool, default = "false", help = "Rx only: the radio only listens on the channel."),
+        )
+
         const val CONTACTS = "Contacts"
         const val RX_GROUPS = "RX groups"
         const val SCAN_LISTS = "Scan lists"
@@ -184,5 +204,6 @@ class CpeditorCodeplugWriter {
         const val NAME_LENGTH = 10
         const val RADIO_NAME_LENGTH = 16
         private const val OFF = "OFF"
+        private const val ON = "ON"
     }
 }

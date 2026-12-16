@@ -220,17 +220,41 @@ class CpeditorTargetPluginTest {
 
     private fun JsonNode.items(): List<JsonNode> = (0 until size()).map { get(it) }
 
+    @Test
+    fun `channel settings reach their keys, and their defaults are the fixed values`() {
+        val defaults = ParameterValues(mapOf("rxOnly" to false))
+        write(CpeditorSamples.MIXED, settings = { defaults }).first shouldBe write(CpeditorSamples.MIXED).first
+
+        val entries = mutableListOf<ReportEntry>()
+        val set = mapOf(
+            "r1-ts2-9" to ParameterValues(mapOf("power" to "low", "rxOnly" to true)),
+            "s1" to ParameterValues(mapOf("power" to "high", "rxOnly" to false)),
+        )
+        val out = mapper.readTree(write(CpeditorSamples.MIXED, entries = entries, settings = { set[it] ?: defaults }).first.getValue("codeplug.json"))
+        // A channel is written in each of its zones, each copy with its settings.
+        val channels = out.get("Zones").flatMap { it.get("Channels") }.groupBy { it.get("Name").asString() }
+
+        channels.getValue("Sample Lcl").map { listOf(it.get("Tx Power").asString(), it.get("Rx only").asString()) }.toSet() shouldBe
+            setOf(listOf("LOW", "ON"))
+        channels.filterKeys { it.startsWith("2m") }.values.flatten().map { it.get("Tx Power").asString() }.toSet() shouldBe setOf("HIGH")
+        // 2m Calling is at minimum power, but set: not reported as mapped.
+        entries.filter { it.code == "POWER_MAPPED" }.map { it.subject }.contains("min power") shouldBe false
+        plugin.channelSettings(CpeditorTargetPlugin.DB25D).map { it.key } shouldBe listOf("power", "rxOnly")
+    }
+
     private fun write(
         ir: CodeplugIR,
         contacts: Sequence<PrivateContact> = emptySequence(),
         entries: MutableList<ReportEntry> = mutableListOf(),
         base: ByteArray? = this.base,
+        settings: ((String) -> ParameterValues)? = null,
     ): Pair<Map<String, String>, WriteReport> {
         val outputs = linkedMapOf<String, ByteArrayOutputStream>()
         val ctx = object : TargetContext {
             override val params = ParameterValues()
             override val deviceProfile = CpeditorTargetPlugin.DB25D
             override val report = ReportSink { entries += it }
+            override fun channelSettings(channelId: String) = settings?.invoke(channelId) ?: ParameterValues.EMPTY
             override fun file(key: String): TargetFile? = if (key == CpeditorTargetPlugin.BASE_CODEPLUG && base != null) {
                 object : TargetFile {
                     override val filename = "made-up-base.json"

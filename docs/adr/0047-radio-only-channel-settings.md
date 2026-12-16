@@ -132,3 +132,43 @@ As built:
   (they are radio-wide general settings), so they wait for the qdmr target (12c), whose
   YAML carries the radio's mic level and timeout.
 
+## Amendment for step 12c (proposed)
+
+As built. The qdmr values were checked with dmrconf 0.15.0: each written, encoded for the
+DM-32UV and the AT-D168UV, and, for the DM-32UV, decoded back.
+
+- **qdmr** (every profile):
+    - `power` offers the radio's levels: the DM-32UV's Low, Mid and High (dmrconf folds Min
+      and Max into them), the GD-168's Low and High, qdmr's five for the others. Unset, the
+      channel's power is mapped as before.
+    - `rxOnly` writes `rxOnly`.
+    - `txAdmit` writes `admit`. qdmr takes Always, Free or ColorCode on DMR channels, and
+      Always, Free or Tone on FM ones. Channel free is Free, and color code free on an FM
+      channel is Free too. Unset, it writes ColorCode on DMR and Always on FM, as before.
+    - `squelch` (0 to 10) is written on FM channels only, the only ones qdmr gives one; the
+      DM-32UV rounds it (5 reads back as 4). Unset, nothing is written.
+    - qdmr writes no talk around: its `extended: talkaround` reads differently from the
+      CPS's Forbid Talkaround.
+- **qdmr's radio-wide settings** sit on the recipe page, as target settings (ADR-0030), not
+  per channel: Mic gain (1 to 10), FM mic gain (1 to 10) and TX timer (0 to 500 s, 0 off).
+  These were the owner's DM-32UV mic gains and TX timer, which the CPS's CSV cannot carry.
+    - A mic gain writes qdmr 0.15's `audio` block (`micGain`, `fmMicGain`) in place of
+      `micLevel`, since only that block has the FM gain apart.
+    - The TX timer writes `tot`; the DM-32UV caps it at 500 s.
+    - Unset, the file is as before (`micLevel: 3`, no `tot`). dmrconf scales mic gain to
+      the radio's own steps: on the DM-32UV, 3 reads back as 1 and 7 as 5.
+- **AnyTone CPS:**
+    - `power` offers Low, Middle, High and Turbo.
+    - `rxOnly` writes PTT Prohibit On.
+    - `txAdmit` (default Always) writes Busy Lock/TX Permit:
+        - always: "Always" on DMR and "Off" on FM, as before;
+        - channel free: "Channel Free" on DMR and "Busy" on FM;
+        - color code free: "Same Color Code" on DMR, and "Busy" on FM.
+
+      Only "Always" and "Off" appear in an export so far; the other spellings are
+      unconfirmed until a CPS import.
+- **CPEditor (DB25-D):** `power` (Low, High) writes Tx Power; `rxOnly` writes Rx only ON. TX
+  Policy waits: only IMPOLITE appears in a CPEditor file, and a wrong value could stop
+  CPEditor reading the codeplug.
+- Each writer leaves a channel whose `power` is set out of its `POWER_MAPPED` entries.
+

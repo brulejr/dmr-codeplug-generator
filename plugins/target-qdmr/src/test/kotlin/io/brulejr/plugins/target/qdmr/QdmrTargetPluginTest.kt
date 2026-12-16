@@ -24,6 +24,7 @@ package io.brulejr.plugins.target.qdmr
 
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.PrivateContact
+import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.radio.Tone
 import io.brulejr.pluginapi.report.ReportEntry
@@ -274,9 +275,53 @@ class QdmrTargetPluginTest {
         return false
     }
 
-    private fun write(ir: CodeplugIR): ByteArray {
+    @Test
+    fun `channel settings and the radio-wide settings reach their keys, and without them the YAML is unchanged`() {
+        val defaults = ParameterValues(mapOf("rxOnly" to false))
+        String(write(QdmrSamples.MIXED, settings = { defaults })) shouldBe String(write(QdmrSamples.MIXED))
+
+        val set = mapOf(
+            "r1-ts2-9" to ParameterValues(mapOf("power" to "mid", "rxOnly" to true, "txAdmit" to "channelFree")),
+            "r2" to ParameterValues(mapOf("txAdmit" to "colorCodeFree", "squelch" to 5L, "rxOnly" to false)),
+        )
+        val radio = ParameterValues(mapOf("micGain" to 7L, "fmMicGain" to 4L, "txTimer" to 90L))
+        val yaml = Yaml().load<Map<String, Any>>(String(write(QdmrSamples.MIXED, settings = { set[it] ?: defaults }, radio = radio)))
+
+        @Suppress("UNCHECKED_CAST")
+        val settings = yaml["settings"] as Map<String, Any>
+        settings["audio"] shouldBe mapOf("micGain" to 7, "fmMicGain" to 4)
+        settings.containsKey("micLevel") shouldBe false
+        settings["tot"] shouldBe "90 s"
+        @Suppress("UNCHECKED_CAST")
+        val channels = (yaml["channels"] as List<Map<String, Map<String, Any>>>).map { it.values.single() }.associateBy { it["name"] }
+        channels.getValue("Sample Local").let { listOf(it["power"], it["rxOnly"], it["admit"]) } shouldContainExactly listOf("Mid", true, "Free")
+        channels.getValue("Sample FM").let { listOf(it["admit"], it["squelch"]) } shouldContainExactly listOf("Free", 5)
+        // Unset: as before.
+        channels.getValue("Sample WW")["admit"] shouldBe "ColorCode"
+        channels.getValue("2m Calling").let { listOf(it["admit"], it.containsKey("squelch")) } shouldContainExactly listOf("Always", false)
+
+        plugin.channelSettings(QdmrTargetPlugin.DM32UV).first { it.key == "power" }.let { spec ->
+            (spec.type as ParameterType.Choice).options.map { it.label } shouldContainExactly listOf("Low", "Mid", "High")
+        }
+        plugin.channelSettings(QdmrTargetPlugin.D168UV).first { it.key == "power" }.let { spec ->
+            (spec.type as ParameterType.Choice).options.map { it.label } shouldContainExactly listOf("Low", "High")
+        }
+        plugin.descriptor.parameters.map { it.key } shouldContainExactly listOf("micGain", "fmMicGain", "txTimer")
+    }
+
+    private fun write(
+        ir: CodeplugIR,
+        settings: ((String) -> ParameterValues)? = null,
+        radio: ParameterValues = ParameterValues(),
+    ): ByteArray {
         val bytes = ByteArrayOutputStream()
-        plugin.write(ir, emptySequence(), { name -> if (name == "codeplug.yaml") bytes else ByteArrayOutputStream() }, context(mutableListOf()))
+        val ctx = object : TargetContext {
+            override val params = radio
+            override val deviceProfile = QdmrTargetPlugin.GENERIC
+            override val report = ReportSink { }
+            override fun channelSettings(channelId: String) = settings?.invoke(channelId) ?: ParameterValues.EMPTY
+        }
+        plugin.write(ir, emptySequence(), { name -> if (name == "codeplug.yaml") bytes else ByteArrayOutputStream() }, ctx)
         return bytes.toByteArray()
     }
 

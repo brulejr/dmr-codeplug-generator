@@ -247,17 +247,44 @@ class AnytoneCpsTargetPluginTest {
         files.getValue("codeplug.LST") shouldNotContain "DigitalContactList"
     }
 
+    @Test
+    fun `channel settings reach their columns, and their defaults are the fixed values`() {
+        val defaults = ParameterValues(mapOf("rxOnly" to false, "txAdmit" to "always"))
+        write(AnytoneSamples.MIXED, settings = { defaults }).first shouldBe write(AnytoneSamples.MIXED).first
+
+        val entries = mutableListOf<ReportEntry>()
+        val set = mapOf(
+            "r1-ts2-9" to ParameterValues(mapOf("power" to "turbo", "rxOnly" to true, "txAdmit" to "colorCodeFree")),
+            "r1-ts1-91" to ParameterValues(mapOf("txAdmit" to "channelFree")),
+            "r2" to ParameterValues(mapOf("txAdmit" to "colorCodeFree")),
+            "s1" to ParameterValues(mapOf("power" to "middle")),
+        )
+        val files = write(AnytoneSamples.MIXED, entries = entries, settings = { set[it] ?: defaults }).first
+        val rows = rows(files, "Channel.CSV").associateBy { it[1] }
+
+        // Transmit Power, Busy Lock/TX Permit, PTT Prohibit.
+        rows.getValue("Sample Local").let { listOf(it[5], it[12], it[23]) } shouldContainExactly listOf("Turbo", "Same Color Code", "On")
+        rows.getValue("Sample WW").let { listOf(it[12], it[23]) } shouldContainExactly listOf("Channel Free", "Off")
+        rows.getValue("Sample FM")[12] shouldBe "Busy"
+        rows.getValue("2m Calling")[5] shouldBe "Middle"
+        // 2m Calling is at minimum power, but set: not reported as mapped.
+        entries.none { it.code == "POWER_MAPPED" } shouldBe true
+        plugin.channelSettings(AnytoneCpsTargetPlugin.GD168).map { it.key } shouldContainExactly listOf("power", "rxOnly", "txAdmit")
+    }
+
     private fun write(
         ir: CodeplugIR,
         contacts: Sequence<PrivateContact> = emptySequence(),
         entries: MutableList<ReportEntry> = mutableListOf(),
         base: ByteArray? = null,
+        settings: ((String) -> ParameterValues)? = null,
     ): Pair<Map<String, String>, WriteReport> {
         val outputs = linkedMapOf<String, ByteArrayOutputStream>()
         val ctx = object : TargetContext {
             override val params = ParameterValues()
             override val deviceProfile = AnytoneCpsTargetPlugin.GD168
             override val report = ReportSink { entries += it }
+            override fun channelSettings(channelId: String) = settings?.invoke(channelId) ?: ParameterValues.EMPTY
             override fun file(key: String): TargetFile? = if (key == AnytoneCpsTargetPlugin.BASE_EXPORT && base != null) {
                 object : TargetFile {
                     override val filename = "made-up-export.zip"

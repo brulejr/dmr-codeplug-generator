@@ -68,6 +68,8 @@ class AnytoneCpsTargetPlugin : TargetPlugin {
 
     override val deviceProfiles = listOf(GD168)
 
+    override fun channelSettings(profile: DeviceProfile): List<ParameterSpec> = AnytoneCpsWriter.CHANNEL_SETTINGS
+
     /** A `Local` talkgroup when there is none, and the CPS's names (ADR-0043). */
     override fun prepare(ir: CodeplugIR, ctx: TargetContext): CodeplugIR = withCpsNames(withTalkgroup(ir, ctx), ctx)
 
@@ -75,7 +77,7 @@ class AnytoneCpsTargetPlugin : TargetPlugin {
         val codeplug = prepare(ir, ctx)
         reportPowers(codeplug, ctx)
         val written = linkedMapOf<String, Int>()
-        AnytoneCpsWriter().write(codeplug).forEach { (name, text) ->
+        AnytoneCpsWriter().write(codeplug, ctx::channelSettings).forEach { (name, text) ->
             out.file(name).use { it.write(text.toByteArray(Charsets.US_ASCII)) }
             written[name] = FILE_NUMBERS.getValue(name)
         }
@@ -194,7 +196,7 @@ class AnytoneCpsTargetPlugin : TargetPlugin {
     }
 
     private fun reportPowers(ir: CodeplugIR, ctx: TargetContext) {
-        val min = ir.channels.count { it.power == Power.MIN }
+        val min = ir.channels.count { it.power == Power.MIN && !ctx.channelSettings(it.id).has(AnytoneCpsWriter.POWER) }
         if (min > 0) {
             ctx.report.add(
                 ReportEntry(

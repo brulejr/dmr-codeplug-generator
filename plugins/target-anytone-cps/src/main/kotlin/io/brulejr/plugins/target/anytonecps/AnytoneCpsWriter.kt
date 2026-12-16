@@ -25,6 +25,10 @@ package io.brulejr.plugins.target.anytonecps
 import io.brulejr.pluginapi.ir.AnalogChannel
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
+import io.brulejr.pluginapi.parameter.ParameterOption
+import io.brulejr.pluginapi.parameter.ParameterSpec
+import io.brulejr.pluginapi.parameter.ParameterType
+import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.radio.Bandwidth
 import io.brulejr.pluginapi.radio.CallType
 import io.brulejr.pluginapi.radio.Power
@@ -37,7 +41,8 @@ import io.brulejr.pluginapi.radio.Timeslot
  */
 class AnytoneCpsWriter {
 
-    fun write(ir: CodeplugIR): Map<String, String> {
+    /** @param settings each channel's radio-only settings by channel id (ADR-0047); none keeps the fixed values */
+    fun write(ir: CodeplugIR, settings: (String) -> ParameterValues = { ParameterValues.EMPTY }): Map<String, String> {
         require(ir.talkgroups.isNotEmpty()) { "the CPS needs a talkgroup for every channel's Contact" }
         val talkgroups = ir.talkgroups.associateBy { it.id }
         val channelNames = ir.channels.associate { it.id to it.name }
@@ -74,7 +79,10 @@ class AnytoneCpsWriter {
                     row[1] = channel.name
                     row[2] = AnytoneText.mhz(channel.rxHz)
                     row[3] = AnytoneText.mhz(channel.txHz)
-                    row[5] = power(channel.power)
+                    val values = settings(channel.id)
+                    row[5] = values.choice(POWER)?.let(::powerLevel) ?: power(channel.power)
+                    values.choice(TX_ADMIT)?.let { row[12] = txPermit(it, channel is DigitalChannel) }
+                    if (values.bool(RX_ONLY)) row[23] = "On"
                     row[11] = radioId
                     row[21] = channel.scanListId?.let(scanLists::get) ?: NONE
                     append(AnytoneText.row(row))
@@ -122,6 +130,53 @@ class AnytoneCpsWriter {
         const val RX_GROUP_LISTS = "ReceiveGroupCallList.CSV"
         const val NAME_LENGTH = 16
         private const val NONE = "None"
+
+        const val POWER = "power"
+        const val RX_ONLY = "rxOnly"
+        const val TX_ADMIT = "txAdmit"
+
+        /** The radio-only channel settings the CPS takes (ADR-0047); unset, each writes what it did before. */
+        val CHANNEL_SETTINGS = listOf(
+            ParameterSpec(
+                POWER, "Power",
+                ParameterType.Choice(
+                    listOf(
+                        ParameterOption("low", "Low"),
+                        ParameterOption("middle", "Middle"),
+                        ParameterOption("high", "High"),
+                        ParameterOption("turbo", "Turbo"),
+                    ),
+                ),
+                help = "The radio's own power level. Unset, the channel's power is mapped: minimum to low, maximum to turbo.",
+            ),
+            ParameterSpec(RX_ONLY, "RX only", ParameterType.Bool, default = "false", help = "PTT Prohibit: the radio only listens on the channel."),
+            ParameterSpec(
+                TX_ADMIT, "TX admit",
+                ParameterType.Choice(
+                    listOf(
+                        ParameterOption("always", "Always"),
+                        ParameterOption("channelFree", "Channel free"),
+                        ParameterOption("colorCodeFree", "Color code free"),
+                    ),
+                ),
+                default = "always",
+                help = "Busy Lock/TX Permit: when the radio lets you transmit. Color code free is for DMR channels; FM channels take channel free.",
+            ),
+        )
+
+        /** A `power` setting's value as the CPS spells it. */
+        fun powerLevel(value: String): String = value.replaceFirstChar { it.uppercase() }
+
+        /**
+         * A `txAdmit` setting's value as the CPS spells its Busy Lock/TX Permit: always is "Always" for DMR and
+         * "Off" for FM, as before. "Channel Free", "Same Color Code" and "Busy" are unconfirmed until a CPS import.
+         */
+        fun txPermit(value: String, digital: Boolean): String = when {
+            value == "always" -> if (digital) "Always" else "Off"
+            digital && value == "colorCodeFree" -> "Same Color Code"
+            digital -> "Channel Free"
+            else -> "Busy"
+        }
 
         /** The CPS's power levels (owner, 2026-12-13): min and low are both Low. */
         fun power(power: Power): String = when (power) {
