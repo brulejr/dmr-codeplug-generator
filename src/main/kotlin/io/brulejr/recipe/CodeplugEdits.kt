@@ -34,8 +34,9 @@ package io.brulejr.recipe
  * @property unzoned with [zones], the channels the layout puts in no zone, in order, so they are
  *   not taken for channels new to the pool
  * @property added the channels that exist only in this recipe, in the order they were added
- * @property settings reserved for a radio layer's radio-only settings, per channel id (ADR-0045,
- *   decision 6): kept as stored, set by nothing yet
+ * @property settings a radio layer's radio-only settings per channel id (ADR-0047): key to value
+ * @property zoneSettings a radio layer's radio-only settings per zone id, the fitted zone's
+ * @property radioSettings a radio layer's radio-only settings for all its channels
  */
 data class CodeplugEdits(
     val v: Int = VERSION,
@@ -45,8 +46,28 @@ data class CodeplugEdits(
     val unzoned: List<String> = emptyList(),
     val added: List<AddedChannel> = emptyList(),
     val settings: Map<String, Map<String, String?>> = emptyMap(),
+    val zoneSettings: Map<String, Map<String, String?>> = emptyMap(),
+    val radioSettings: Map<String, String?> = emptyMap(),
 ) {
-    fun isEmpty(): Boolean = channels.isEmpty() && hidden.isEmpty() && zones == null && added.isEmpty() && settings.isEmpty()
+    fun isEmpty(): Boolean = channels.isEmpty() && hidden.isEmpty() && zones == null && added.isEmpty() &&
+        settings.isEmpty() && zoneSettings.isEmpty() && radioSettings.isEmpty()
+
+    /** Whether this layer sets any radio-only setting, at any level. */
+    fun hasSettings(): Boolean = settings.isNotEmpty() || zoneSettings.isNotEmpty() || radioSettings.isNotEmpty()
+
+    /** These edits with the radio's settings [values] over its earlier ones; a null value clears a key. */
+    fun withRadioSettings(values: Map<String, String?>): CodeplugEdits = copy(radioSettings = merged(radioSettings, values))
+
+    /** These edits with zone [zoneId]'s settings [values] over its earlier ones; a null value clears a key. */
+    fun withZoneSettings(zoneId: String, values: Map<String, String?>): CodeplugEdits =
+        copy(zoneSettings = mergedAt(zoneSettings, zoneId, values))
+
+    /** These edits with channel [channelId]'s settings [values] over its earlier ones; a null value clears a key. */
+    fun withChannelSettings(channelId: String, values: Map<String, String?>): CodeplugEdits =
+        copy(settings = mergedAt(settings, channelId, values))
+
+    /** These edits without any radio-only setting. */
+    fun withoutSettings(): CodeplugEdits = copy(settings = emptyMap(), zoneSettings = emptyMap(), radioSettings = emptyMap())
 
     /** These edits with [zones] and [unzoned] as the whole layout, or none for null. */
     fun withLayout(zones: List<LayoutZone>?, unzoned: List<String> = emptyList()): CodeplugEdits =
@@ -97,8 +118,21 @@ data class CodeplugEdits(
         unzoned = unzoned - id,
     )
 
-    /** The channel ids these edits name; the added channels are not among them. */
-    fun channelIds(): Set<String> = channels.keys + hidden - added.map { it.id }.toSet()
+    /** The channel ids these edits name, radio-only settings included; the added channels are not among them. */
+    fun channelIds(): Set<String> = channels.keys + hidden + settings.keys - added.map { it.id }.toSet()
+
+    private fun mergedAt(
+        all: Map<String, Map<String, String?>>,
+        id: String,
+        values: Map<String, String?>,
+    ): Map<String, Map<String, String?>> {
+        val left = merged(all[id].orEmpty(), values)
+        return if (left.isEmpty()) all - id else all + (id to left)
+    }
+
+    /** [old] with [values] over it, a null value removing its key: a cleared setting is not stored. */
+    private fun merged(old: Map<String, String?>, values: Map<String, String?>): Map<String, String?> =
+        (old + values).filterValues { it != null }
 
     companion object {
         const val VERSION = 1

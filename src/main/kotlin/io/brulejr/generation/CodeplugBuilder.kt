@@ -28,6 +28,7 @@ import io.brulejr.plugin.PluginService
 import io.brulejr.pluginapi.candidate.Candidate
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.RadioSettings
+import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportSink
 import io.brulejr.pluginapi.target.DeviceLimits
@@ -85,7 +86,11 @@ class CodeplugBuilder(
      * radio layer of edits, then the fit again (ADR-0045).
      */
     fun fit(built: BuiltCodeplug, recipe: Recipe, target: RecipeTarget, profile: DeviceProfile): FittedCodeplug =
-        fit(built.ir, profile, target.value, recipeService.codeplugEdits(recipe, target.value))
+        fit(built.ir, profile, target.value, recipeService.codeplugEdits(recipe, target.value), settingSpecs(target, profile))
+
+    /** The radio-only settings [target]'s plugin offers for [profile] (ADR-0047). */
+    fun settingSpecs(target: RecipeTarget, profile: DeviceProfile): List<ParameterSpec> =
+        recipeService.resolve(target).first.channelSettings(profile)
 
     private fun transform(
         input: CodeplugIR,
@@ -115,15 +120,27 @@ class CodeplugBuilder(
 
     companion object {
         /**
-         * [ir] fitted to [profile] with the radio layer [layer]'s [edits] between two fits. Without
-         * edits the second fit is left out: it would change nothing.
+         * [ir] fitted to [profile] with the radio layer [layer]'s [edits] between two fits, then the
+         * layer's radio-only settings resolved over the result with the target's [specs] (ADR-0047).
+         * Without edits the second fit is left out: it would change nothing.
          */
-        fun fit(ir: CodeplugIR, profile: DeviceProfile, layer: String, edits: CodeplugEdits): FittedCodeplug {
+        fun fit(
+            ir: CodeplugIR,
+            profile: DeviceProfile,
+            layer: String,
+            edits: CodeplugEdits,
+            specs: List<ParameterSpec> = emptyList(),
+        ): FittedCodeplug {
             val fitted = DeviceFitter(profile).fit(ir)
-            if (edits.isEmpty()) return FittedCodeplug(fitted.ir, fitted.ir, fitted.ir, fitted.report)
+            val resolver = ChannelSettingsResolver(specs, CodeplugEditor.stage(layer))
+            if (edits.isEmpty()) {
+                val settings = resolver.resolve(fitted.ir, edits)
+                return FittedCodeplug(fitted.ir, fitted.ir, fitted.ir, fitted.report + settings.entries, settings)
+            }
             val (edited, editEntries) = CodeplugEditor(CodeplugEditor.stage(layer)).apply(fitted.ir, edits)
             val again = DeviceFitter(profile).fit(edited)
-            return FittedCodeplug(fitted.ir, edited, again.ir, fitted.report + editEntries + again.report)
+            val settings = resolver.resolve(again.ir, edits)
+            return FittedCodeplug(fitted.ir, edited, again.ir, fitted.report + editEntries + again.report + settings.entries, settings)
         }
 
         /** The preview's radio settings: expansion needs some, and the preview never shows or writes them. */

@@ -26,6 +26,10 @@ import io.brulejr.pluginapi.ir.AnalogChannel
 import io.brulejr.pluginapi.ir.Channel
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
+import io.brulejr.pluginapi.parameter.ParameterOption
+import io.brulejr.pluginapi.parameter.ParameterSpec
+import io.brulejr.pluginapi.parameter.ParameterType
+import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.radio.Bandwidth
 import io.brulejr.pluginapi.radio.CallType
 import io.brulejr.pluginapi.radio.Power
@@ -41,8 +45,11 @@ import java.math.BigDecimal
  */
 class Dm32uvCpsWriter {
 
-    /** The CSV files by file name, in the order the README says to import them. */
-    fun write(ir: CodeplugIR): Map<String, String> {
+    /**
+     * The CSV files by file name, in the order the README says to import them; each channel's
+     * radio-only [settings] (ADR-0047) by channel id, none giving the fixed values.
+     */
+    fun write(ir: CodeplugIR, settings: (String) -> ParameterValues = { ParameterValues.EMPTY }): Map<String, String> {
         val channelNames = ir.channels.associate { it.id to it.name }
         val talkgroupNames = ir.talkgroups.associate { it.id to it.name }
         val groupListNames = ir.rxGroupLists.associate { it.id to it.name }
@@ -66,7 +73,7 @@ class Dm32uvCpsWriter {
             CHANNELS to csv(
                 CHANNEL_HEADER,
                 ir.channels.mapIndexed { i, channel ->
-                    channelRow(i + 1, channel, radioName, scanListNames, talkgroupNames, groupListNames)
+                    channelRow(i + 1, channel, settings(channel.id), radioName, scanListNames, talkgroupNames, groupListNames)
                 },
             ),
             ZONES to csv(
@@ -92,6 +99,7 @@ class Dm32uvCpsWriter {
     private fun channelRow(
         number: Int,
         channel: Channel,
+        settings: ParameterValues,
         radioName: String,
         scanLists: Map<String, String>,
         talkgroups: Map<String, String>,
@@ -105,14 +113,15 @@ class Dm32uvCpsWriter {
             if (digital != null) "Digital" else "Analog",
             CpsText.mhz(channel.rxHz),
             CpsText.mhz(channel.txHz),
-            power(channel.power),
+            settings.choice(POWER)?.let(::powerLevel) ?: power(channel.power),
             if (analog?.bandwidth == Bandwidth.WIDE) "25KHz" else "12.5KHz",
             channel.scanListId?.let(scanLists::getValue) ?: NONE,
-            if (digital != null) "Always" else "Allow TX",
+            txAdmit(settings.choice(TX_ADMIT), digital != null),
             NONE, // Emergency System
-            "3", // Squelch Level
+            (settings.integer(SQUELCH) ?: DEFAULT_SQUELCH).toString(),
             "Off", // APRS Report Type
-            "0", "0", "0", "0", "0", "0", "0", "0", "0", // Forbid TX ... Digital APRS PTT Mode
+            if (settings.bool(RX_ONLY)) "1" else "0", // Forbid TX
+            "0", "0", "0", "0", "0", "0", "0", "0", // APRS Receive ... Digital APRS PTT Mode
             digital?.txTalkgroupId?.let(talkgroups::getValue) ?: NONE,
             digital?.rxGroupListId?.let(groupLists::getValue) ?: NONE,
             (digital?.colorCode ?: 1).toString(),
@@ -157,6 +166,44 @@ class Dm32uvCpsWriter {
 
         /** The name of the codeplug's one DMR ID entry, which every channel transmits with. */
         fun radioName(ir: CodeplugIR): String = CpsText.clean(ir.settings.callsign, NAME_LENGTH)
+
+        const val POWER = "power"
+        const val RX_ONLY = "rxOnly"
+        const val TX_ADMIT = "txAdmit"
+        const val SQUELCH = "squelch"
+        const val DEFAULT_SQUELCH = 3L
+
+        /** The radio-only channel settings the CPS takes (ADR-0047); each default is what is written without one. */
+        val CHANNEL_SETTINGS = listOf(
+            ParameterSpec(
+                POWER, "Power",
+                ParameterType.Choice(listOf(ParameterOption("low", "Low"), ParameterOption("middle", "Middle"), ParameterOption("high", "High"))),
+                help = "The radio's own power level. Unset, the channel's power is mapped: minimum to low, maximum to high.",
+            ),
+            ParameterSpec(RX_ONLY, "RX only", ParameterType.Bool, default = "false", help = "Forbid TX: the radio only listens on the channel."),
+            ParameterSpec(
+                TX_ADMIT, "TX admit",
+                ParameterType.Choice(
+                    listOf(
+                        ParameterOption("always", "Always"),
+                        ParameterOption("channelFree", "Channel free"),
+                        ParameterOption("colorCodeFree", "Color code free"),
+                    ),
+                ),
+                help = "When the radio lets you transmit. Unset, always. Color code free is for DMR channels; FM channels take channel free.",
+            ),
+            ParameterSpec(SQUELCH, "Squelch level", ParameterType.Integer(0, 9), default = DEFAULT_SQUELCH.toString()),
+        )
+
+        /** A `power` setting's value as the CPS spells it. */
+        fun powerLevel(value: String): String = value.replaceFirstChar { it.uppercase() }
+
+        /** A `txAdmit` setting's value as the CPS spells it; unset, always: "Always" for DMR, "Allow TX" for FM. */
+        fun txAdmit(value: String?, digital: Boolean): String = when (value) {
+            "channelFree" -> "Channel Free"
+            "colorCodeFree" -> if (digital) "Color Code Free" else "Channel Free"
+            else -> if (digital) "Always" else "Allow TX"
+        }
 
         /** The CPS's three power levels: minimum and maximum fall to the nearest. */
         fun power(power: Power): String = when (power) {

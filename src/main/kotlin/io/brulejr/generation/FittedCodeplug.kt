@@ -33,11 +33,13 @@ import io.brulejr.pluginapi.report.ReportEntry
  * @property input the codeplug fitted once: what the radio layer's edits apply to
  * @property edited [input] with the radio layer's edits, before the second fit; what its checks look at
  * @property ir the codeplug fitted again: what the target prepares and writes
- * @property entries the report entries of the fit, the radio's edits and the second fit, in order
+ * @property entries the report entries of the fit, the radio's edits, the second fit and its settings, in order
+ * @property settings the radio layer's radio-only settings resolved over [ir] (ADR-0047)
  */
 data class FittedCodeplug(
     val input: CodeplugIR,
     val edited: CodeplugIR,
     val ir: CodeplugIR,
     val entries: List<ReportEntry>,
+    val settings: ResolvedSettings = ResolvedSettings.NONE,
 )

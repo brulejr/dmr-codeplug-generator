@@ -54,9 +54,9 @@ class CodeplugEditRepository(private val jdbc: JdbcClient, private val json: Jso
                 fields = channel.path("fields").properties().associate { (field, value) -> field to value.takeUnless { it.isNull }?.asString() },
             )
         }
-        val settings = root.path("settings").properties().associate { (id, values) ->
-            id to values.properties().associate { (key, value) -> key to value.takeUnless { it.isNull }?.asString() }
-        }
+        val settings = nested(root.path("settings"))
+        val zoneSettings = nested(root.path("zoneSettings"))
+        val radioSettings = flat(root.path("radioSettings"))
         return CodeplugEdits(
             v = root.path("v").asInt(CodeplugEdits.VERSION),
             channels = channels,
@@ -65,8 +65,16 @@ class CodeplugEditRepository(private val jdbc: JdbcClient, private val json: Jso
             unzoned = strings(root.path("unzoned")),
             added = added,
             settings = settings,
+            zoneSettings = zoneSettings,
+            radioSettings = radioSettings,
         )
     }
+
+    private fun nested(node: JsonNode): Map<String, Map<String, String?>> =
+        node.properties().associate { (id, values) -> id to flat(values) }
+
+    private fun flat(node: JsonNode): Map<String, String?> =
+        node.properties().associate { (key, value) -> key to value.takeUnless { it.isNull }?.asString() }
 
     private fun strings(node: JsonNode): List<String> = node.toList().map { item: JsonNode -> item.asString() }
 

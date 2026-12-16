@@ -1,0 +1,26 @@
+info:
+  name: Set Channel Settings
+  type: http
+  seq: 36
+
+http:
+  method: PUT
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/codeplug/edits/settings/channels/{{channel_id}}?layer={{radio_layer}}"
+  body:
+    type: json
+    data: |-
+      {
+        "power": "middle",
+        "txAdmit": "channelFree"
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  seq: 36
