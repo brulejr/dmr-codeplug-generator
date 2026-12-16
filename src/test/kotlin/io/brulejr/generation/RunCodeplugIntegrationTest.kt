@@ -28,6 +28,8 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -55,7 +57,7 @@ import java.time.temporal.ChronoUnit
 import java.util.UUID
 import java.util.zip.ZipInputStream
 
-/** Step 11a: what a generation wrote, kept beside its report and served by the API (ADR-0046). */
+/** Steps 11a and 11b: what a generation wrote, kept beside its report, served by the API and shown on the run's page (ADR-0046). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration::class)
@@ -123,6 +125,34 @@ class RunCodeplugIntegrationTest(
         Files.exists(expiredFile) shouldBe false
         mockMvc.get("/api/generations/$expired/codeplug") { with(alice) }.andExpect { status { isNotFound() } }
     }
+
+    @Test
+    fun `the run's page has a Codeplug card with the run's zones and channels, or a note when it kept none`() {
+        val runId = generate()
+        val page = mockMvc.get("/generations/$runId") { with(alice) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
+        page shouldContain "data-section=\"run-codeplug\""
+        page shouldContain "hx-get=\"/generations/$runId/codeplug\""
+        // The report folds, shut at first, below the Codeplug card.
+        page shouldContain "data-section=\"run-report\""
+        (page.indexOf("data-section=\"run-codeplug\"") < page.indexOf("data-section=\"run-report\"")) shouldBe true
+        Regex("<details[^>]*data-section=\"run-report\"[^>]*>").find(page)!!.value.contains(" open") shouldBe false
+
+        val card = fragment(runId)
+        card shouldContain "What this run wrote"
+        card shouldContain "NH Testville"
+        card shouldContain "Ridge"
+        // The counts are the Run card's, not repeated in this one.
+        card shouldNotContain "badge bg-body-tertiary"
+        // The run's page shows its report already; the card leaves it out.
+        card shouldNotContain ">Report <"
+        mockMvc.get("/generations/$runId/codeplug") { with(bob) }.andExpect { status { isNotFound() } }
+
+        Files.delete(dir(runId).resolve("codeplug.json"))
+        fragment(runId) shouldContain "This run kept no codeplug"
+    }
+
+    private fun fragment(runId: Long): String =
+        mockMvc.get("/generations/$runId/codeplug") { with(alice); header("HX-Request", "true") }.andExpect { status { isOk() } }.andReturn().response.contentAsString
 
     private fun codeplug(runId: Long): JsonNode =
         json.readTree(mockMvc.get("/api/generations/$runId/codeplug") { with(alice) }.andExpect { status { isOk() } }.andReturn().response.contentAsString)
