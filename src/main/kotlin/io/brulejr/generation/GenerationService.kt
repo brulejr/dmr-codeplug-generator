@@ -248,6 +248,41 @@ class GenerationService(
     /** The run's report, while its artifact is kept. */
     fun report(run: GenerationRun): GenerationReport? = run.artifactPath?.let { packager.readReport(Path.of(it).parent) }
 
+    /**
+     * The codeplug the viewer's run [id] wrote (ADR-0046), in the preview's shape, with the run's
+     * report entries and counts.
+     *
+     * @throws NoSuchElementException if the run is not the viewer's, or kept no codeplug
+     */
+    fun runCodeplug(viewer: Account, id: Long): CodeplugPreview {
+        val run = run(viewer, id)
+        val dir = run.artifactPath?.let { Path.of(it).parent } ?: throw NoSuchElementException("generation $id kept no codeplug")
+        val codeplug = packager.readCodeplug(dir) ?: throw NoSuchElementException("generation $id kept no codeplug")
+        val entries = packager.readReport(dir)?.entries.orEmpty()
+        return CodeplugPreview(
+            view = "${run.targetPluginId}/${run.deviceProfileId}",
+            counts = linkedMapOf(
+                "repeaters" to (run.counts["repeaters"] ?: 0),
+                "simplex" to (run.counts["simplex"] ?: 0),
+                "channels" to codeplug.channels.size,
+                "dmrChannels" to codeplug.channels.count { it.mode == "DMR" },
+                "fmChannels" to codeplug.channels.count { it.mode == "FM" },
+                "zones" to codeplug.zones.size,
+                "scanLists" to codeplug.scanLists.size,
+                "rxGroupLists" to codeplug.rxGroupLists.size,
+                "talkgroups" to codeplug.talkgroups.size,
+                "warnings" to entries.count { it.severity == Severity.WARN },
+                "errors" to entries.count { it.severity == Severity.ERROR },
+            ),
+            channels = codeplug.channels,
+            zones = codeplug.zones,
+            scanLists = codeplug.scanLists,
+            rxGroupLists = codeplug.rxGroupLists,
+            talkgroups = codeplug.talkgroups,
+            entries = entries,
+        )
+    }
+
     /** The run's ZIP, when it succeeded and is still kept. */
     fun artifact(viewer: Account, id: Long): Path? {
         val run = run(viewer, id)
@@ -398,6 +433,17 @@ class GenerationService(
         )
         val zipName = "${StableIds.slug(recipe.name)}-${target.descriptor.id}-${StableIds.slug(profile.id)}-${STAMP.format(finishedAt)}.zip"
         val zip = packager.pack(runDir, zipName, files, report)
+        // What went to the radio, as its target prepared it, kept for the run's page (ADR-0046).
+        val prepared = target.prepare(
+            ir,
+            object : TargetContext {
+                override val params = input.params
+                override val deviceProfile = profile
+                override val report = ReportSink { }
+                override fun file(key: String) = input.files[key]
+            },
+        )
+        packager.writeCodeplug(runDir, RunCodeplug.of(prepared))
         deleteTree(staging)
         repository.succeed(runId, zip.toString(), counts, finishedAt)
         return zip

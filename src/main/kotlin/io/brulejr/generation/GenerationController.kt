@@ -82,6 +82,11 @@ class GenerationController(
         generationService.report(generationService.run(viewer(authentication), id))?.let { ResponseEntity.ok(it) }
             ?: ResponseEntity.notFound().build()
 
+    /** What the run wrote, in the codeplug preview's shape (ADR-0046); 404 for a run that kept none. */
+    @GetMapping("/generations/{id}/codeplug")
+    fun runCodeplug(authentication: Authentication, @PathVariable id: Long): CodeplugPreview =
+        generationService.runCodeplug(viewer(authentication), id)
+
     @GetMapping("/generations/{id}/artifact")
     fun artifact(authentication: Authentication, @PathVariable id: Long): ResponseEntity<Resource> {
         val path = generationService.artifact(viewer(authentication), id) ?: return ResponseEntity.notFound().build()

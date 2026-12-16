@@ -54,3 +54,20 @@ after it runs. What it wrote has to be kept when it is written.
   live on the artifacts volume with their purge; a file keeps them together.
 - **Store the IR:** needs polymorphic JSON for the sealed channel types, and would still be
   turned into the tables to show it.
+
+## Amendment for step 11a (proposed)
+
+As built:
+
+- **The target prepares the codeplug twice:** once inside `write`, and once more for
+  `codeplug.json`, with the run's own settings and files and a report sink that drops what it
+  says (the first call's entries are already in the report). Preparing is naming and
+  re-ordering, cheap next to writing. Asking every target to hand back what it wrote would
+  change the plugin API for this alone.
+- **`RunCodeplug`** is the file's document: `v`, then the preview's tables. The API builds a
+  `CodeplugPreview` from it, with `view` set to the run's `plugin/profile`, the run's
+  repeater and simplex counts, the tables' counts, and the warnings, errors and entries of
+  the run's `report.json`. It has no `contacts`.
+- **Deleting and the purge** already remove the run's whole directory, so the file goes with
+  them without code of its own; the tests check it.
+
