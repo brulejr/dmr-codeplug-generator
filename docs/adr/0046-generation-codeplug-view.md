@@ -71,3 +71,18 @@ As built:
 - **Deleting and the purge** already remove the run's whole directory, so the file goes with
   them without code of its own; the tests check it.
 
+## Amendment for step 11b (proposed)
+
+As built:
+
+- **The card is in the run's panel**, under its report, for a successful run only: a failed
+  run wrote nothing and an expired one has lost it. It is a folding card (`run-codeplug`), shut
+  at first, and its body loads the first time it opens (`GET /generations/{id}/codeplug`,
+  `hx-trigger="intersect once"`), as the editor's Zones do (ADR-0045, 10c2): a large
+  codeplug is a lot of rows, and the panel is re-rendered while the run works.
+- **One template for the tables**, `codeplugTables`: zones with their channels within the
+  row budget, talkgroups, RX group lists, scan lists and, on the recipe's card only, the
+  report. The run's page has its report already, so its card leaves it out. A zone past the
+  budget names the run's own API path for the rest.
+- **A run that kept none** (from before 11a) gets a note in the card to generate again.
+

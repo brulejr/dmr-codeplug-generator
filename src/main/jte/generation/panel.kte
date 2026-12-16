@@ -89,4 +89,13 @@
             @endif
         </div>
     @endif
+    @if(run.status == GenerationStatus.SUCCEEDED)
+        <%-- What the run wrote (ADR-0046): loaded the first time the card opens, as a large codeplug is a lot of rows. --%>
+        <details class="card card-section" data-section="run-codeplug">
+            <summary class="card-header"><i class="bi bi-diagram-3"></i>Codeplug</summary>
+            <div id="run-codeplug" hx-get="/generations/${run.id}/codeplug" hx-trigger="intersect once" hx-swap="innerHTML">
+                <div class="card-body small text-body-secondary">Loading the codeplug...</div>
+            </div>
+        </details>
+    @endif
 </div>

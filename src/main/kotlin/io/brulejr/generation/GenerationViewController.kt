@@ -134,6 +134,17 @@ class GenerationViewController(
         return "generation/generation"
     }
 
+    /** What the run wrote (ADR-0046), for its Codeplug card; a note for a run that kept none. */
+    @GetMapping("/generations/{id}/codeplug")
+    fun runCodeplug(authentication: Authentication, @PathVariable id: Long, model: Model): String {
+        val viewer = viewer(authentication)
+        val run = generationService.run(viewer, id)
+        model.addAttribute("run", run)
+        model.addAttribute("preview", runCatching { generationService.runCodeplug(viewer, id) }.getOrNull())
+        model.addAttribute("budget", generationService.datafill().previewChannelRows)
+        return "generation/runCodeplug"
+    }
+
     @GetMapping("/generations/{id}/panel")
     fun panel(authentication: Authentication, @PathVariable id: Long, model: Model): String {
         panelModel(authentication, id, model)
