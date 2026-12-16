@@ -28,6 +28,9 @@ import io.brulejr.pluginapi.ir.AnalogChannel
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
 import io.brulejr.pluginapi.ir.PrivateContact
+import io.brulejr.pluginapi.parameter.ParameterOption
+import io.brulejr.pluginapi.parameter.ParameterSpec
+import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.pluginapi.radio.Power
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportStage
@@ -53,14 +56,61 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
         name = "qdmr / dmrconf",
         description = "A qdmr ${QdmrYamlWriter.FORMAT_VERSION} YAML codeplug, for qdmr or dmrconf to write to the radio, " +
             "or for the RadioFoundry Codeplug Editor.",
+        // Radio-wide, so set on the recipe page rather than per channel (ADR-0047); unset, as before.
+        parameters = listOf(
+            ParameterSpec(
+                QdmrYamlWriter.MIC_GAIN, "Mic gain", ParameterType.Integer(1, 10),
+                help = "The microphone gain, or the digital one where the radio has two, on qdmr's scale of 1 to 10, " +
+                    "which the radio rounds to its own. Unset, 3.",
+            ),
+            ParameterSpec(
+                QdmrYamlWriter.FM_MIC_GAIN, "FM mic gain", ParameterType.Integer(1, 10),
+                help = "The analog microphone gain, where the radio has one apart from the digital one (the DM-32UV does).",
+            ),
+            ParameterSpec(
+                QdmrYamlWriter.TX_TIMER, "TX timer (seconds)", ParameterType.Integer(0, 500),
+                help = "How long one transmission may last; 0 turns the timer off. The DM-32UV holds up to 500 seconds. Unset, the radio's.",
+            ),
+        ),
     )
 
     override val deviceProfiles = listOf(GENERIC, DM32UV, D168UV, RADIOFOUNDRY)
 
+    /**
+     * The radio-only channel settings qdmr 0.15 writes (ADR-0047), checked by encoding and decoding
+     * with dmrconf: power in the radio's levels, RX only, TX admit and, on FM channels, squelch.
+     */
+    override fun channelSettings(profile: DeviceProfile): List<ParameterSpec> {
+        val levels = SETTING_POWERS[profile.id] ?: Power.entries
+        return listOf(
+            ParameterSpec(
+                QdmrYamlWriter.POWER, "Power",
+                ParameterType.Choice(levels.map { ParameterOption(it.name.lowercase(), QdmrYamlWriter.power(it)) }),
+                help = "The radio's own power level. Unset, the channel's power is mapped to the radio's.",
+            ),
+            ParameterSpec(QdmrYamlWriter.RX_ONLY, "RX only", ParameterType.Bool, default = "false"),
+            ParameterSpec(
+                QdmrYamlWriter.TX_ADMIT, "TX admit",
+                ParameterType.Choice(
+                    listOf(
+                        ParameterOption("always", "Always"),
+                        ParameterOption("channelFree", "Channel free"),
+                        ParameterOption("colorCodeFree", "Color code free"),
+                    ),
+                ),
+                help = "When the radio lets you transmit. Unset: color code free on DMR channels, always on FM ones.",
+            ),
+            ParameterSpec(
+                QdmrYamlWriter.SQUELCH, "Squelch level", ParameterType.Integer(0, 10),
+                help = "FM channels only, on qdmr's scale of 0 to 10, which the radio rounds to its own. Unset, the radio's.",
+            ),
+        )
+    }
+
     override fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport {
         if (ctx.deviceProfile.id == RADIOFOUNDRY.id) return writeRadioFoundry(ir, contacts, out, ctx)
         val codeplug = withPowersOf(ir, ctx)
-        out.file(datafill.fileName).use { it.write(QdmrYamlWriter().write(codeplug).toByteArray(Charsets.UTF_8)) }
+        out.file(datafill.fileName).use { it.write(QdmrYamlWriter().write(codeplug, ctx::channelSettings, ctx.params).toByteArray(Charsets.UTF_8)) }
         val written = CallsignDbWriter().write(contacts.iterator()) { out.file(CALLSIGN_DB) }
         out.file(README).use { it.write(readme(ctx.deviceProfile, codeplug.settings.dmrId, written).toByteArray(Charsets.UTF_8)) }
         val files = listOf(datafill.fileName) + (if (written > 0) listOf(CALLSIGN_DB) else emptyList()) + README
@@ -101,7 +151,9 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
                 }
             },
         )
-        out.file(datafill.fileName).use { it.write(QdmrYamlWriter(bootSection = true).write(codeplug).toByteArray(Charsets.UTF_8)) }
+        out.file(datafill.fileName).use {
+            it.write(QdmrYamlWriter(bootSection = true).write(codeplug, ctx::channelSettings, ctx.params).toByteArray(Charsets.UTF_8))
+        }
         val written = RadioIdUsersWriter().write(contacts.iterator()) { out.file(USERS_CSV) }
         out.file(README).use { it.write(radioFoundryReadme(written).toByteArray(Charsets.UTF_8)) }
         return WriteReport(
@@ -316,5 +368,11 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
 
         /** The powers a radio has, where it lacks some; qdmr 0.15.1 gives the AT-D168UV low and high only. */
         private val POWERS = mapOf(D168UV.id to listOf(Power.LOW, Power.HIGH))
+
+        /** The power levels a `power` setting offers, by profile; the others offer qdmr's five. */
+        private val SETTING_POWERS = mapOf(
+            D168UV.id to listOf(Power.LOW, Power.HIGH),
+            DM32UV.id to listOf(Power.LOW, Power.MID, Power.HIGH),
+        )
     }
 }

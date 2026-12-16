@@ -74,6 +74,8 @@ class CpeditorTargetPlugin(private val mapper: JsonMapper = JsonMapper()) : Targ
 
     override val deviceProfiles = listOf(DB25D)
 
+    override fun channelSettings(profile: DeviceProfile): List<ParameterSpec> = CpeditorCodeplugWriter.CHANNEL_SETTINGS
+
     /** Every channel in a zone, and CPEditor's names (ADR-0034, ADR-0043). */
     override fun prepare(ir: CodeplugIR, ctx: TargetContext): CodeplugIR {
         val limits = ctx.deviceProfile.limits
@@ -87,7 +89,7 @@ class CpeditorTargetPlugin(private val mapper: JsonMapper = JsonMapper()) : Targ
         val limits = ctx.deviceProfile.limits
         val codeplug = withContacts(prepare(ir, ctx), contacts, limits, ctx)
         reportPowers(codeplug.ir, ctx)
-        CpeditorCodeplugWriter().fill(root, codeplug.ir, codeplug.privates)
+        CpeditorCodeplugWriter().fill(root, codeplug.ir, codeplug.privates, ctx::channelSettings)
         resetAprsChannels(root, ctx)
 
         out.file(CODEPLUG).use { mapper.writer().with(PRINTER).writeValue(it, root) }
@@ -217,7 +219,7 @@ class CpeditorTargetPlugin(private val mapper: JsonMapper = JsonMapper()) : Targ
 
     private fun reportPowers(ir: CodeplugIR, ctx: TargetContext) {
         listOf(Power.MIN to "low", Power.MID to "high", Power.MAX to "high").forEach { (power, as_) ->
-            val count = ir.channels.count { it.power == power }
+            val count = ir.channels.count { it.power == power && !ctx.channelSettings(it.id).has(CpeditorCodeplugWriter.POWER) }
             if (count > 0) {
                 ctx.report.add(
                     ReportEntry(
