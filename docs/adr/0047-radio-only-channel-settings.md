@@ -1,0 +1,71 @@
+# ADR-0047: Radio-only channel settings
+
+- Status: accepted (2026-12-15)
+- Date: 2026-12-15
+
+## Context
+
+Every target writes some channel fields the common IR doesn't have, each with a fixed value:
+the DM-32UV's TX Admit, Forbid TX and Squelch Level; AnyTone's Busy Lock/TX Permit and PTT
+Prohibit; CPEditor's TX Policy and Rx only; qdmr's `admit` and `rxOnly`. A radio's power
+levels are also its own (the DM-32UV has Low, Middle and High), and the writers map the
+common five onto them. ADR-0045 (decision 6) reserved a radio layer's `settings` for these.
+
+The owner's choices (2026-12-15):
+
+- four settings in the first pass: **power in the radio's own levels**, **RX only**, **TX
+  admit** (busy lock) and **squelch level**;
+- set at three levels: **the radio, a zone, a channel**, the narrower winning;
+- radio-wide options stay where they are, as each target's settings on the recipe page
+  (ADR-0030). This milestone is channel settings only, in the editor's radio tabs.
+
+## Decision
+
+1. **Targets declare them.** `TargetPlugin.channelSettings(profile): List<ParameterSpec>`,
+   empty by default, in the same terms as plugin parameters (ADR-0018): a key, a label, a
+   type (choices, integers, yes/no) and a default. The default is what the writer writes
+   today, so a codeplug without settings is written as before, byte for byte. Keys are shared
+   where the meaning is (`power`, `rxOnly`, `txAdmit`, `squelch`); a target offers only those
+   its radio has, with its own options (the DM-32UV's `power` is `low`, `middle`, `high`).
+   A `power` setting with no value keeps the mapping from the common power.
+2. **The writer reads them.** `TargetContext.channelSettings(channelId): ParameterValues`,
+   empty by default, gives a channel's values with the levels resolved: the channel's, else
+   its zone's, else the radio's, else the setting's default. A channel in several zones takes
+   its first zone's. `prepare` and the preview don't need them; the run's codeplug (ADR-0046)
+   and the radio views show them in a column of their own.
+3. **Stored in the radio layer** (ADR-0045): `settings` (channel id to values, as reserved),
+   `zoneSettings` (zone id, the fitted one, to values) and `radioSettings` (values). Values
+   are text, checked against the target's specs when saved; an unknown key or a bad value is
+   refused by name. The common layer has none. A value whose key the target no longer
+   declares, or whose channel or zone is gone, is kept and reported `EDIT_UNUSED`, as other
+   edits are.
+4. **Applied at stage `edit:<plugin>/<profile>`**, with one report entry per setting and
+   level (`SETTING`, e.g. "rxOnly on for 12 channels of zone NOAA"), not one per channel.
+5. **Editor.** In a radio's tab:
+    - a **Radio settings** section, folded, with the target's settings as a form; a blank
+      field shows the default as its placeholder;
+    - in the Zones panel, each zone's settings in a row that unfolds, blank meaning the
+      radio's;
+    - in the grid, a **Settings** column with the channel's own values marked and the
+      inherited ones plain, and an editor that unfolds under the row.
+      Each saves on change and is marked and undone like any other edit (ADR-0045, 10c).
+6. **API.** Under `/api/recipes/{id}/codeplug/edits?layer=<plugin>/<profile>`:
+   `GET .../settings/spec` lists the target's settings; `PUT .../settings/radio`,
+   `PUT .../settings/zones/{zoneId}` and `PUT .../settings/channels/{channelId}` set values
+   (a null clears one); the layer's `GET` returns them. Bruno requests for each.
+
+## Consequences
+
+- A listen-only zone, a channel that must wait for a free channel, or a radio's real power
+  levels are set once and survive pool refreshes, like every other edit.
+- Each target maps the shared keys to its own columns, so a new target opts in setting by
+  setting. The options a CPS accepts must be checked against it by hand, once per target.
+- Unset settings change nothing in the files, which the existing golden tests guard.
+
+## Alternatives considered
+
+- **Settings on the common layer:** the options differ by radio (power levels above all),
+  and a value one radio has no meaning for would be silently dropped by the others.
+- **Per channel only,** as reserved: a 40-channel weather zone would need 40 edits.
+- **Every column each CPS has:** dozens per radio, most never changed; the four chosen
+  come first, and a target can add more keys later without a new design.

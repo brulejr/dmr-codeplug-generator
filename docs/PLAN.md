@@ -603,6 +603,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 9   | Deployment readiness      | In progress (9a done) |
 | 10  | Codeplug editor           | Done (10a–10e; [manual] checks pending) |
 | 11  | A run's codeplug          | Done (11a, 11b; [manual] checks pending) |
+| 12  | Radio-only settings       | Planned |
 
 ### M0 Walking skeleton
 
@@ -776,6 +777,20 @@ Radio-only settings (§12.1) come after this.
 | 11a (done) | Keeping the codeplug (ADR-0046, decisions 1 to 4): a generation prepares its fitted codeplug as its target writes it and keeps its tables as `codeplug.json` beside `report.json` (not in the ZIP), deleted with the run and by the purge; `GET /api/generations/{id}/codeplug` in the preview's shape, with the run's report entries; a Bruno request | [auto] a run's codeplug matches what it wrote (the DM-32UV's `channels.csv`, row for row); [auto] it stays as written after the pool and the recipe's edits change; [auto] another user's run, a run without the file and a deleted run are 404; [auto] deleting a run and the purge remove the file |
 | 11b (done; [manual] check pending) | The run's page (ADR-0046, decision 5): a Codeplug card under the report with the recipe card's tables (zones with their channels, talkgroups, RX group lists, scan lists), folded, with the channel row budget; the tables shared by both cards; a note when the run kept none | [auto] the page shows the run's zones and channels, its counts in the Run card only; [auto] a run without the file shows the note; [auto] the recipe page's card renders as before; [manual] open a run of one of your recipes, change the pool, and see the run's page still show what was written |
 
+### M12 Radio-only settings
+
+Planning (ADR-0047), from the backlog at the owner's choice (2026-12-15): channel settings a
+radio has and the common IR doesn't, edited in the codeplug editor's radio tabs. The owner
+chose four for the first pass (power in the radio's own levels, RX only, TX admit, squelch
+level), set for the radio, a zone or a channel, the narrower winning. Radio-wide options stay
+as each target's settings on the recipe page (ADR-0030).
+
+| Step | Delivers | Exit criteria |
+| ---- | -------- | ------------- |
+| 12a | The model, end to end on the DM-32UV CPS target (ADR-0047, decisions 1 to 4 and 6): `TargetPlugin.channelSettings(profile)` and `TargetContext.channelSettings(channelId)` in the plugin API; `settings`, `zoneSettings` and `radioSettings` in the radio layer, checked against the target's specs when saved, resolved channel, zone, radio, default; `SETTING` and `EDIT_UNUSED` report entries; the REST API with Bruno requests; the DM-32UV CPS target declares `power` (Low, Middle, High), `rxOnly` (Forbid TX), `txAdmit` (TX Admit) and `squelch` (Squelch Level) and writes them | [auto] without settings the DM-32UV files are unchanged (golden); [auto] a radio, a zone and a channel value each reach `channels.csv`, the narrower winning; [auto] an unknown key or bad value is refused by name; [auto] a value for a gone channel or zone is kept and reported; [auto] another radio's files and views don't change; [manual] import a DM-32UV codeplug with an RX-only zone and a Middle-power channel into its CPS |
+| 12b | The editor and views (ADR-0047, decision 5): the Radio settings section, zone settings in the Zones panel, the grid's Settings column with its editor under the row, each marked with undo; a Settings column in the radio views and the run's codeplug | [auto] each level saves by htmx and comes back marked, with undo; [auto] the grid shows a channel's own values apart from inherited ones; [auto] the radio view and the run's codeplug show the effective settings; [auto] the common tab has no settings; [manual] set an RX-only zone in the editor and see it in the radio view |
+| 12c | The other targets: qdmr (`power`, `rxOnly`, `admit` as `txAdmit`, `squelch`, per profile), AnyTone CPS (`power` with Turbo, `rxOnly` as PTT Prohibit, `txAdmit` as Busy Lock/TX Permit) and CPEditor (`power`, `rxOnly`, `txAdmit` as TX Policy), each with only the settings its radio has | [auto] without settings each target's files are unchanged (golden); [auto] each declared setting reaches its column or key; [manual] the GD-168 through qdmr and the DB25-D through CPEditor take an RX-only channel and a TX admit |
+
 ### M2–M10
 
 Each is broken into steps by the planning pass at its start, recorded here before
@@ -791,6 +806,7 @@ coding.
 | 9   | Deployment readiness: steps above (ADR-0042) | see steps 9a and 9b |
 | 10  | Codeplug editor: steps above (ADR-0045) | see steps 10a to 10e |
 | 11  | A run's codeplug: steps above (ADR-0046) | see steps 11a and 11b |
+| 12  | Radio-only settings: steps above (ADR-0047) | see steps 12a to 12c |
 
 ### 12.1 Backlog (unscheduled)
 
@@ -801,9 +817,8 @@ coding.
 - TGIF talkgroups; pool map view.
 - Local Authelia (or another OIDC provider) in `docker/dev` to exercise the real login
   path off the homelab.
-- Radio-only settings: targets declare channel and radio options the common IR lacks
-  (a CPS's own power names, scan options and the like), edited in the codeplug editor's
-  radio layer, in the `settings` ADR-0045 reserves (owner, 2026-12-15).
+- More radio-only channel settings beyond M12's four (scan options, VOX, APRS, talkaround
+  and the like), as targets need them (ADR-0047).
 
 ### 12.2 Definition of done (every step)
 
@@ -890,3 +905,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D44 | Seeing the codeplug in its other forms before generating | a view menu on the Codeplug card: raw (after expansion), common (after the transforms, the default) and each of the recipe's radios (fitted, and prepared by its target's new `prepare`); `?view=` on the card and the API | 0044 |
 | D45 | A codeplug editor | edits kept per recipe in layers, common (after the transforms) and per radio (after the fit, then fitted again), replayed over the pool; channel fields, hidden and added channels, a whole zone layout; unused edits kept and reported; a page of its own; part of a shared or copied recipe; a radio layer's `settings` reserved for radio-only options | 0045 (amended for 10a, 10b, 10c, 10c2, 10d and 10e, proposed) |
 | D46 | A finished generation's codeplug on its page | the run keeps its target-prepared codeplug's tables as `codeplug.json` beside its report, not in the ZIP, with the run's lifetime; `GET /api/generations/{id}/codeplug`; a Codeplug card on the run's page sharing the recipe card's tables | 0046 |
+| D47 | Radio-only channel settings | targets declare channel settings as parameter specs with today's values as defaults; values set for the radio, a zone or a channel in the radio layer, the narrower winning, read by the writer through its context; power in the radio's levels, RX only, TX admit and squelch first; edited in the editor's radio tabs; radio-wide options stay on the recipe page | 0047 |
