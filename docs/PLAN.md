@@ -602,7 +602,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 8   | Codeplug imports          | Done (manual checks pending) |
 | 9   | Deployment readiness      | In progress (9a done) |
 | 10  | Codeplug editor           | Done (10a–10e; [manual] checks pending) |
-| 11  | A run's codeplug          | Planned |
+| 11  | A run's codeplug          | In progress (11a done) |
 
 ### M0 Walking skeleton
 
@@ -773,7 +773,7 @@ Radio-only settings (§12.1) come after this.
 
 | Step | Delivers | Exit criteria |
 | ---- | -------- | ------------- |
-| 11a | Keeping the codeplug (ADR-0046, decisions 1 to 4): a generation prepares its fitted codeplug as its target writes it and keeps its tables as `codeplug.json` beside `report.json` (not in the ZIP), deleted with the run and by the purge; `GET /api/generations/{id}/codeplug` in the preview's shape, with the run's report entries; a Bruno request | [auto] a run's codeplug matches what it wrote (the DM-32UV's `channels.csv`, row for row); [auto] it stays as written after the pool and the recipe's edits change; [auto] another user's run, a run without the file and a deleted run are 404; [auto] deleting a run and the purge remove the file |
+| 11a (done) | Keeping the codeplug (ADR-0046, decisions 1 to 4): a generation prepares its fitted codeplug as its target writes it and keeps its tables as `codeplug.json` beside `report.json` (not in the ZIP), deleted with the run and by the purge; `GET /api/generations/{id}/codeplug` in the preview's shape, with the run's report entries; a Bruno request | [auto] a run's codeplug matches what it wrote (the DM-32UV's `channels.csv`, row for row); [auto] it stays as written after the pool and the recipe's edits change; [auto] another user's run, a run without the file and a deleted run are 404; [auto] deleting a run and the purge remove the file |
 | 11b | The run's page (ADR-0046, decision 5): a Codeplug card under the report with the recipe card's tables (zones with their channels, talkgroups, RX group lists, scan lists), folded, with the channel row budget; the tables shared by both cards; a note when the run kept none | [auto] the page shows the run's zones and channels and its counts; [auto] a run without the file shows the note; [auto] the recipe page's card renders as before; [manual] open a run of one of your recipes, change the pool, and see the run's page still show what was written |
 
 ### M2–M10

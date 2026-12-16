@@ -30,7 +30,8 @@ import java.util.zip.ZipOutputStream
 
 /**
  * Packs a run's files into its ZIP with `report.json` and `report.html` (PLAN.md §5.7). The
- * report is also kept beside the ZIP, so the run's page can show it without opening the ZIP.
+ * report is also kept beside the ZIP, so the run's page can show it without opening the ZIP, and
+ * so is the codeplug the run wrote, `codeplug.json`, which the ZIP leaves out (ADR-0046).
  */
 class ArtifactPackager(private val json: JsonMapper) {
 
@@ -62,8 +63,21 @@ class ArtifactPackager(private val json: JsonMapper) {
         return if (Files.isRegularFile(file)) json.readValue(Files.readAllBytes(file), GenerationReport::class.java) else null
     }
 
+    /** Keeps [codeplug] beside the ZIP in [dir]. */
+    fun writeCodeplug(dir: Path, codeplug: RunCodeplug) {
+        Files.createDirectories(dir)
+        Files.write(dir.resolve(CODEPLUG_JSON), json.writeValueAsBytes(codeplug))
+    }
+
+    /** The codeplug kept in [dir]; null for a run that kept none (an older, failed or expired one). */
+    fun readCodeplug(dir: Path): RunCodeplug? {
+        val file = dir.resolve(CODEPLUG_JSON)
+        return if (Files.isRegularFile(file)) json.readValue(Files.readAllBytes(file), RunCodeplug::class.java) else null
+    }
+
     companion object {
         const val REPORT_JSON = "report.json"
+        const val CODEPLUG_JSON = "codeplug.json"
         const val REPORT_HTML = "report.html"
 
         /** Rejects names a target might write that could leave the ZIP's root or clash with the report. */
