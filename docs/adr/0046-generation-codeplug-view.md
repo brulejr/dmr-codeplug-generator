@@ -88,4 +88,6 @@ As built:
 - **The report folds below it** (the owner's review of 11b): the run's Report card is a
   folding card too (`run-report`), shut at first, under the Codeplug card, with its entry
   count in its header.
+- **Counts once** (the owner's review of 11b): the Codeplug card shows no counts of its own;
+  the Run card above it has the run's. The API keeps its `counts`.
 

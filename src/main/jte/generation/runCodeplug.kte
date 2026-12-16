@@ -25,19 +25,15 @@
 @param preview: CodeplugPreview?
 @param budget: Int
 
-<%-- What a run wrote (ADR-0046), loaded into its Codeplug card when the card first opens. --%>
+<%-- What a run wrote (ADR-0046), loaded into its Codeplug card when the card first opens. Its counts are the Run
+     card's, above it, so they aren't repeated here. --%>
 @if(preview == null)
     <div class="card-body text-body-secondary small">This run kept no codeplug: it ran before runs kept theirs. Generate the
         recipe again to see one here.</div>
 @else
     <div class="card-body">
-        <p class="small text-body-secondary mb-2">What this run wrote, as the radio's files hold it: fitted to the radio and named
+        <p class="small text-body-secondary mb-0">What this run wrote, as the radio's files hold it: fitted to the radio and named
             as its target writes them. It stays as it was, whatever the pool and the recipe became since.</p>
-        <div class="d-flex flex-wrap gap-2">
-            @for(entry in preview.counts.entries)
-                <span class="badge bg-body-tertiary text-body border">${entry.key} <span class="fw-semibold">${entry.value}</span></span>
-            @endfor
-        </div>
     </div>
     @template.generation.codeplugTables(preview = preview, budget = budget, apiPath = "/api/generations/${run.id}/codeplug", report = false)
 @endif

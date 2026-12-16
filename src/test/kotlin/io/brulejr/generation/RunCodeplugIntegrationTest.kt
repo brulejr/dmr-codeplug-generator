@@ -127,7 +127,7 @@ class RunCodeplugIntegrationTest(
     }
 
     @Test
-    fun `the run's page has a Codeplug card with the run's zones, channels and counts, or a note when it kept none`() {
+    fun `the run's page has a Codeplug card with the run's zones and channels, or a note when it kept none`() {
         val runId = generate()
         val page = mockMvc.get("/generations/$runId") { with(alice) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
         page shouldContain "data-section=\"run-codeplug\""
@@ -141,7 +141,8 @@ class RunCodeplugIntegrationTest(
         card shouldContain "What this run wrote"
         card shouldContain "NH Testville"
         card shouldContain "Ridge"
-        card shouldContain "channels <span class=\"fw-semibold\">3</span>"
+        // The counts are the Run card's, not repeated in this one.
+        card shouldNotContain "badge bg-body-tertiary"
         // The run's page shows its report already; the card leaves it out.
         card shouldNotContain ">Report <"
         mockMvc.get("/generations/$runId/codeplug") { with(bob) }.andExpect { status { isNotFound() } }
