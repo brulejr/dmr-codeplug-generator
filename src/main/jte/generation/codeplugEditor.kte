@@ -37,25 +37,9 @@
             <h1>Edit codeplug
                 @if(editor != null && !editor.owned)<span class="badge text-bg-info align-middle fs-6">read-only</span>@endif
             </h1>
-            @if(editor != null && editor.radio)
-                <p class="lead-text">${editor.current.label} alone: its codeplug after the common edits and its fit, with this
-                    radio's edits laid over it. A value past the radio's limits is refused@if(editor.limitsText.isNotEmpty())
-                    (${editor.limitsText})@endif. The fit runs again after these edits, so a pool that grows can't break the radio.</p>
-            @else
-                <p class="lead-text">The codeplug after the transforms, with your edits laid over it for every radio of the recipe.
-                    Each radio's fit then shortens names and splits zones as it needs. Edits are kept by channel and replayed
-                    as the pool changes.</p>
-            @endif
+            <p class="lead-text">Hand edits to the recipe's codeplug, kept by channel and replayed as the pool changes: the
+                common layer's for every radio, and each radio's own on top of them.</p>
         </div>
-        @if(editor != null && editor.owned)
-            <div class="actions">
-                <button type="button" class="btn btn-outline-danger" hx-post="/recipes/${recipeId}/codeplug/edit/reset" hx-vals="${editor.layerVals}"
-                        hx-confirm="Remove every edit of ${if (editor.radio) "the " + editor.current.label + " layer" else "the common layer"}, the hidden channels included?"
-                        data-confirm-label="Reset">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i>Reset edits
-                </button>
-            </div>
-        @endif
     </div>
     @if(editor != null)
         @template.generation.codeplugEditorTabs(editor = editor)

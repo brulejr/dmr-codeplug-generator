@@ -354,7 +354,12 @@ Radio layers, as built:
   the mark follows a first edit or a last undo at once. The recipe's Codeplug card names the
   layers with edits, says which of them its view shows (a radio's view shows the common
   layer's and its own; raw shows none), and marks those views "(edited)" in its menu. A layer
-  holds edits exactly while it has a row, as an emptied one is deleted. A radio's page says what its edits apply to and
+  holds edits exactly while it has a row, as an emptied one is deleted.
+- **Reset is the layer's** (the owner's review of 10e). It sits under the tabs, beside what
+  the chosen layer is, named for it ("Reset Baofeng DM-32UV edits"), and shows only while that
+  layer holds edits. It resets that layer alone and comes back to it; the other layers keep
+  theirs. There is no reset of every layer: the tabs' marks show which ones to reset. The page
+  header now describes the layers in general. A radio's page says what its edits apply to and
   lists the radio's limits. Every request of the page carries the layer through one
   `hx-vals:inherited` on the sections, so no route or template builds it in. A refusal no
   cell shows (a zone or the whole codeplug past a limit) is listed on its row or on the Add
