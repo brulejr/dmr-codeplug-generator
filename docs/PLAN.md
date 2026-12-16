@@ -602,6 +602,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 8   | Codeplug imports          | Done (manual checks pending) |
 | 9   | Deployment readiness      | In progress (9a done) |
 | 10  | Codeplug editor           | Done (10a–10e; [manual] checks pending) |
+| 11  | A run's codeplug          | Planned |
 
 ### M0 Walking skeleton
 
@@ -763,6 +764,18 @@ own channel and radio options) come in a later milestone, in the radio layer's r
 | 10d (done; [manual] check pending) | Added channels (ADR-0045 amendment for 10d): FM and DMR channels that exist only in the recipe (`hand-<n>`), every field checked as the pool's hand-added records are, a DMR channel's talkgroup chosen among those the viewer sees; an Add a channel section in the editor, added rows with editable frequencies and Remove; `POST .../channels`, `DELETE .../added/{id}` | [auto] an added channel is in the views, its zone and the generated files; [auto] bad values and an unseen talkgroup are refused; [auto] removing it removes it everywhere, the layout included; [manual] an added channel imports into a radio's CPS |
 | 10e (done; [manual] check pending) | Radio layers (ADR-0045 amendment for 10e): each recipe target's edits applied after its fit, then the fit again; saved values checked against the radio's profile (name lengths, channels per zone, zone and channel counts); the editor's layer menu; a layer deleted with its target; the radio layer's `settings` reserved, unused | [auto] a radio edit shows in that radio's view and files only; [auto] a value past the radio's limits is refused, naming the limit; [auto] a grown pool is fitted again after the radio edits, with the fit's report; [auto] removing a target deletes its layer; [manual] give the DB25-D shorter names than the DM-32UV and check both radios |
 
+### M11 A run's codeplug
+
+Planning (ADR-0046), from the backlog at the owner's choice (2026-12-15): what a generation
+wrote, shown on the run's page in the Codeplug card's tables, rather than only in the ZIP's
+files. It is kept when the run writes it, as the pool, the recipe and its edits change after.
+Radio-only settings (§12.1) come after this.
+
+| Step | Delivers | Exit criteria |
+| ---- | -------- | ------------- |
+| 11a | Keeping the codeplug (ADR-0046, decisions 1 to 4): a generation prepares its fitted codeplug as its target writes it and keeps its tables as `codeplug.json` beside `report.json` (not in the ZIP), deleted with the run and by the purge; `GET /api/generations/{id}/codeplug` in the preview's shape, with the run's report entries; a Bruno request | [auto] a run's codeplug matches what it wrote (the DM-32UV's `channels.csv`, row for row); [auto] it stays as written after the pool and the recipe's edits change; [auto] another user's run, a run without the file and a deleted run are 404; [auto] deleting a run and the purge remove the file |
+| 11b | The run's page (ADR-0046, decision 5): a Codeplug card under the report with the recipe card's tables (zones with their channels, talkgroups, RX group lists, scan lists), folded, with the channel row budget; the tables shared by both cards; a note when the run kept none | [auto] the page shows the run's zones and channels and its counts; [auto] a run without the file shows the note; [auto] the recipe page's card renders as before; [manual] open a run of one of your recipes, change the pool, and see the run's page still show what was written |
+
 ### M2–M10
 
 Each is broken into steps by the planning pass at its start, recorded here before
@@ -777,6 +790,7 @@ coding.
 | 8   | Codeplug imports: steps above (ADR-0041) | see steps 8a to 8c |
 | 9   | Deployment readiness: steps above (ADR-0042) | see steps 9a and 9b |
 | 10  | Codeplug editor: steps above (ADR-0045) | see steps 10a to 10e |
+| 11  | A run's codeplug: steps above (ADR-0046) | see steps 11a and 11b |
 
 ### 12.1 Backlog (unscheduled)
 
@@ -790,8 +804,6 @@ coding.
 - Radio-only settings: targets declare channel and radio options the common IR lacks
   (a CPS's own power names, scan options and the like), edited in the codeplug editor's
   radio layer, in the `settings` ADR-0045 reserves (owner, 2026-12-15).
-- A finished generation's codeplug shown on its page, in the Codeplug card's tables, rather
-  than only in the ZIP's files (owner, 2026-12-15).
 
 ### 12.2 Definition of done (every step)
 
@@ -877,3 +889,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D43 | Repeated channel names in targets that link records by name (issue #50) | the DM-32UV and GD-168 CPS tell a repeated channel name apart by its zone's name (`Parrot NH BrkMtn`), the first keeping it plain; the DB25-D needs channel names unique only within a zone; `~2` only as a last resort | 0043 |
 | D44 | Seeing the codeplug in its other forms before generating | a view menu on the Codeplug card: raw (after expansion), common (after the transforms, the default) and each of the recipe's radios (fitted, and prepared by its target's new `prepare`); `?view=` on the card and the API | 0044 |
 | D45 | A codeplug editor | edits kept per recipe in layers, common (after the transforms) and per radio (after the fit, then fitted again), replayed over the pool; channel fields, hidden and added channels, a whole zone layout; unused edits kept and reported; a page of its own; part of a shared or copied recipe; a radio layer's `settings` reserved for radio-only options | 0045 (amended for 10a, 10b, 10c, 10c2, 10d and 10e, proposed) |
+| D46 | A finished generation's codeplug on its page | the run keeps its target-prepared codeplug's tables as `codeplug.json` beside its report, not in the ZIP, with the run's lifetime; `GET /api/generations/{id}/codeplug`; a Codeplug card on the run's page sharing the recipe card's tables | 0046 |
