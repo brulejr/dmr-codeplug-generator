@@ -188,7 +188,7 @@ class PluginSwitchIntegrationTest(
 
         switch(SuffixTransform.ID, false)
         generate(operator, recipe).andExpect { status { isConflict() } }.andReturn().response.contentAsString shouldContain "switched off"
-        val page = mockMvc.get("/recipes/$recipe") { with(operator) }.andReturn().response.contentAsString
+        val page = mockMvc.get("/recipes/$recipe/transforms") { with(operator) }.andReturn().response.contentAsString
         page shouldContain "Switched off by an admin"
         page shouldNotContain "<option value=\"${SuffixTransform.ID}\">"
         mockMvc.put("/api/recipes/$recipe/transforms") {

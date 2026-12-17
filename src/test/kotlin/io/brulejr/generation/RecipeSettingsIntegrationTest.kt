@@ -179,7 +179,7 @@ class RecipeSettingsIntegrationTest(
         saved["selection"]["modes"].toList() shouldBe emptyList()
         saved["expansion"]["power"].asString() shouldBe "MID"
         saved["expansion"]["bandwidth"].asString() shouldBe "NARROW"
-        mockMvc.get("/recipes/$id") { with(alice) }.andExpect {
+        mockMvc.get("/recipes/$id/selection") { with(alice) }.andExpect {
             content { string(org.hamcrest.Matchers.containsString("value=\"BrandMeister, TGIF\"")) }
             content { string(org.hamcrest.Matchers.containsString("<option value=\"MID\" selected>Medium</option>")) }
             content { string(org.hamcrest.Matchers.containsString("<option value=\"NARROW\" selected>Narrow (12.5 kHz)</option>")) }

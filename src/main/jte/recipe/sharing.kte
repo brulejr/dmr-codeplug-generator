@@ -27,7 +27,7 @@
 @param shareError: String? = null
 
 <%-- Who the owner's recipe is shared with (ADR-0039): they see it read-only and can copy it. --%>
-<div id="recipe-sharing" class="card mt-4">
+<div id="recipe-sharing" class="card">
     <div class="card-header"><i class="bi bi-people"></i>Sharing</div>
     <div class="card-body">
         <p class="small text-body-secondary">People you share this recipe with see it read-only, with a Codeplug built

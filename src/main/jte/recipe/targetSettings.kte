@@ -37,8 +37,15 @@
      private to the recipe's owner and go with the target or the recipe. --%>
 !{val base = "/recipes/" + recipeId}
 <div id="recipe-target-settings">
-@if(views.isNotEmpty())
-    <div class="card mt-4">
+@if(views.isEmpty())
+    <div class="card">
+        <div class="card-header"><i class="bi bi-gear"></i>Target settings</div>
+        <div class="card-body">
+            <p class="text-body-secondary small mb-0">None of this recipe's targets has settings or files of its own.</p>
+        </div>
+    </div>
+@else
+    <div class="card">
         <div class="card-header"><i class="bi bi-gear"></i>Target settings</div>
         <div class="card-body">
             @for(entry in views.withIndex())
