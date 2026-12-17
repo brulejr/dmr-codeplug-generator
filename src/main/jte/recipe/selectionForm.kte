@@ -62,17 +62,6 @@
             `)
         </div>
     </div>
-    <div class="save-bar" id="recipe-save-bar">
-        <div class="save-bar-status" aria-live="polite">
-            @if(justSaved)<span class="text-success" data-save-bar-saved><i class="bi bi-check-circle me-1"></i>Saved.</span>@endif
-            @if(errors.isNotEmpty())<span class="text-danger" data-save-bar-errors><i class="bi bi-exclamation-circle me-1"></i>Not saved: see the fields marked.</span>@endif
-            <span class="save-bar-count" data-save-bar-count></span>
-            <span class="save-bar-clean">No unsaved changes</span>
-        </div>
-        <div class="save-bar-actions">
-            <a class="btn btn-outline-secondary" href="${base}/selection" hx-get="${base}/selection/form" hx-target="#recipe-form"
-               hx-swap="outerHTML" hx-push-url="false" data-save-bar-action>Cancel</a>
-            <button type="submit" class="btn btn-primary" data-save-bar-action><i class="bi bi-check-lg me-1"></i>Save</button>
-        </div>
-    </div>
+    @template.ui.saveBar(id = "recipe-save-bar", justSaved = justSaved, failed = errors.isNotEmpty(), cancelHref = "${base}/selection",
+        cancelGet = "${base}/selection/form", cancelTarget = "#recipe-form")
 </form>

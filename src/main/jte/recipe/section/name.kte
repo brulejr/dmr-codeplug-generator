@@ -28,7 +28,7 @@
 <div data-field="name">
     <div class="field-head">
         <label for="recipe-name-field" class="form-label fw-semibold">Name <span class="text-danger">*</span></label>
-        @template.recipe.section.undo(tracked = saved != null)
+        @template.ui.fieldUndo(tracked = saved != null)
     </div>
     <input id="recipe-name-field" name="name" value="${form.name}" maxlength="100" required data-saved="${saved?.name}"
            class="form-control ${if (errors["name"] != null) "is-invalid" else ""}">

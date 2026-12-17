@@ -175,13 +175,51 @@ class RecipeViewController(
         return SELECTION_FORM
     }
 
-    /** The Transforms tab: the chain, with the Codeplug beside it (ADR-0048). */
+    /** The Transforms tab: the chain, with the Codeplug beside it (ADR-0048); [edit] opens that step's settings. */
     @GetMapping("/recipes/{id}/transforms")
-    fun transformsTab(authentication: Authentication, csrf: CsrfToken, @PathVariable id: Long, model: Model): String {
+    fun transformsTab(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestParam(required = false) edit: Int?,
+        model: Model,
+    ): String {
         val viewer = viewer(authentication)
         val recipe = ownRecipe(viewer, id) ?: return sharedView(authentication, csrf, viewer, id, null, model)
         transformsModel(authentication, csrf, recipe, model)
+        if (edit != null) editStep(recipe, edit, model)
         return TRANSFORMS
+    }
+
+    /** The chain with no step open: Cancel in a step's settings (ADR-0048). */
+    @GetMapping("/recipes/{id}/transforms/chain")
+    fun transformChain(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        model: Model,
+    ): String {
+        if (htmx == null) return "redirect:/recipes/$id/transforms"
+        transformsModel(authentication, csrf, recipeService.recipe(viewer(authentication), id), model)
+        return "recipe/transforms"
+    }
+
+    /** The chain with one step's settings open: its Edit (ADR-0048). */
+    @GetMapping("/recipes/{id}/transforms/{index}")
+    fun editTransform(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @PathVariable index: Int,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        model: Model,
+    ): String {
+        if (htmx == null) return "redirect:/recipes/$id/transforms?edit=$index"
+        val recipe = recipeService.recipe(viewer(authentication), id)
+        transformsModel(authentication, csrf, recipe, model)
+        editStep(recipe, index, model)
+        return "recipe/transforms"
     }
 
     /** The Targets tab: each target's settings and files (ADR-0048). */
@@ -279,6 +317,8 @@ class RecipeViewController(
         val recipe = recipeService.changeTransforms(viewer(authentication), id, op, index, addTransform)
         if (htmx == null) return redirect(null, response, "/recipes/$id/transforms")
         response.setHeader("HX-Trigger", CHAIN_CHANGED)
+        // Any step left open is closed: the address no longer names one.
+        response.setHeader("HX-Push-Url", "/recipes/$id/transforms")
         transformsModel(authentication, csrf, recipe, model)
         return "recipe/transforms"
     }
@@ -301,12 +341,17 @@ class RecipeViewController(
         val raw = ParameterForm.read(specs, request.parameterMap)
         val errors = recipeService.updateTransform(viewer, id, index, raw)
         if (htmx == null && errors.isEmpty()) return redirect(null, response, "/recipes/$id/transforms")
-        if (htmx != null && errors.isEmpty()) response.setHeader("HX-Trigger", CHAIN_CHANGED)
         transformsModel(authentication, csrf, recipeService.recipe(viewer, id), model)
+        if (errors.isEmpty()) {
+            // Saved: the step closes, its row showing the new settings, and the Codeplug reloads (ADR-0048).
+            response.setHeader("HX-Trigger", CHAIN_CHANGED)
+            response.setHeader("HX-Push-Url", "/recipes/$id/transforms")
+            model.addAttribute("message", "Transform saved")
+            return "recipe/transforms"
+        }
         model.addAttribute("editIndex", index)
         model.addAttribute("editValues", raw)
         model.addAttribute("editErrors", errors)
-        model.addAttribute("message", if (errors.isEmpty()) "Transform saved" else null)
         return if (htmx == null) TRANSFORMS else "recipe/transforms"
     }
 
@@ -468,6 +513,13 @@ class RecipeViewController(
         frameModel(authentication, csrf, recipe, model)
         model.addAttribute("choices", recipeService.transformChoices())
         model.addAttribute("offPlugins", recipeService.offPlugins())
+    }
+
+    /** Opens step [index]'s settings as saved, if it is a step with settings. */
+    private fun editStep(recipe: Recipe, index: Int, model: Model) {
+        val step = recipe.spec.transforms.getOrNull(index) ?: return
+        model.addAttribute("editIndex", index)
+        model.addAttribute("editValues", step.params)
     }
 
     private fun targetsModel(authentication: Authentication, csrf: CsrfToken, recipe: Recipe, model: Model) {

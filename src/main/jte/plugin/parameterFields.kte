@@ -25,10 +25,13 @@
 @param values: Map<String, String>
 @param errors: Map<String, String>
 @param idPrefix: String = "param"
+@param saved: Map<String, String>? = null
 
 <%-- A plugin's parameters as form fields, by type (§9). Errors are keyed params.<key>; the
      fields are named param.<key> and read back by ParameterForm.
-     Element ids start with idPrefix, so several forms can share a page. --%>
+     Element ids start with idPrefix, so several forms can share a page. With [saved], the values as saved, each field
+     is tracked (ADR-0048): its controls carry the saved value as they would show it (data-saved), so console.js can
+     mark it changed and undo it. --%>
 @for(spec in specs)
     !{val type = spec.type}
     !{val id = idPrefix + "-" + spec.key}
@@ -36,30 +39,47 @@
     !{val value = values[spec.key] ?: ""}
     !{val error = errors["params." + spec.key]}
     !{val invalid = if (error != null) "is-invalid" else ""}
-    <div class="mb-3">
+    !{val tracked = saved != null}
+    !{val savedText = if (saved == null) null else saved[spec.key] ?: ""}
+    <div class="mb-3" data-field="${if (tracked) spec.key else null}">
         @if(type is ParameterType.Bool)
             !{val on = (values[spec.key] ?: spec.default) == "true"}
-            <div class="form-check form-switch">
-                <input type="hidden" name="${name}" value="false">
-                <input id="${id}" class="form-check-input ${invalid}" type="checkbox" role="switch" name="${name}" value="true" checked="${on}">
-                <label for="${id}" class="form-check-label fw-semibold">${spec.label}</label>
-                @if(error != null)<div class="invalid-feedback">${spec.label} ${error}</div>@endif
+            !{val savedOn = if (saved == null) null else ((saved[spec.key] ?: spec.default) == "true").toString()}
+            <div class="field-check">
+                <div class="form-check form-switch mb-0">
+                    <input type="hidden" name="${name}" value="false">
+                    <input id="${id}" class="form-check-input ${invalid}" type="checkbox" role="switch" name="${name}" value="true" checked="${on}"
+                           data-saved="${savedOn}">
+                    <label for="${id}" class="form-check-label fw-semibold">${spec.label}</label>
+                    @if(error != null)<div class="invalid-feedback">${spec.label} ${error}</div>@endif
+                </div>
+                @template.ui.fieldUndo(tracked = tracked)
             </div>
         @elseif(type is ParameterType.Choice && type.multiple)
             !{val chosen = (values[spec.key] ?: spec.default ?: "").split(',').map { it.trim() }}
-            <div class="form-label fw-semibold">${spec.label}@if(spec.required) <span class="text-danger">*</span>@endif</div>
+            !{val savedChosen = (saved?.get(spec.key) ?: spec.default ?: "").split(',').map { it.trim() }}
+            <div class="field-head">
+                <div class="form-label fw-semibold">${spec.label}@if(spec.required) <span class="text-danger">*</span>@endif</div>
+                @template.ui.fieldUndo(tracked = tracked)
+            </div>
             @for(option in type.options)
                 <div class="form-check">
                     <input id="${id}-${option.value}" class="form-check-input ${invalid}" type="checkbox" name="${name}"
-                           value="${option.value}" checked="${option.value in chosen}">
+                           value="${option.value}" checked="${option.value in chosen}"
+                           data-saved="${if (saved == null) null else (option.value in savedChosen).toString()}">
                     <label for="${id}-${option.value}" class="form-check-label">${option.label}</label>
                 </div>
             @endfor
             @if(error != null)<div class="invalid-feedback d-block">${spec.label} ${error}</div>@endif
         @else
-            <label for="${id}" class="form-label fw-semibold">${spec.label}@if(spec.required) <span class="text-danger">*</span>@endif</label>
+            <div class="field-head">
+                <label for="${id}" class="form-label fw-semibold">${spec.label}@if(spec.required) <span class="text-danger">*</span>@endif</label>
+                @template.ui.fieldUndo(tracked = tracked)
+            </div>
             @if(type is ParameterType.Choice)
-                <select id="${id}" name="${name}" class="form-select ${invalid}">
+                <%-- The saved choice as the select shows it: an unknown value shows the empty option, or the first. --%>
+                !{val savedChoice = if (savedText == null) null else if (type.options.any { it.value == savedText }) savedText else if (!spec.required) "" else type.options.firstOrNull()?.value ?: ""}
+                <select id="${id}" name="${name}" class="form-select ${invalid}" data-saved="${savedChoice}">
                     @if(!spec.required)<option value="">${if (spec.default != null) "Default" else "None"}</option>@endif
                     @for(option in type.options)
                         <option value="${option.value}" selected="${option.value == value}">${option.label}</option>
@@ -67,21 +87,21 @@
                 </select>
             @elseif(type is ParameterType.Integer)
                 <input id="${id}" name="${name}" type="number" step="1" value="${value}" placeholder="${spec.default}"
-                       min="${type.min?.toString()}" max="${type.max?.toString()}" class="form-control ${invalid}">
+                       min="${type.min?.toString()}" max="${type.max?.toString()}" data-saved="${savedText}" class="form-control ${invalid}">
             @elseif(type is ParameterType.Decimal)
                 <input id="${id}" name="${name}" type="number" step="any" value="${value}" placeholder="${spec.default}"
-                       min="${type.min?.toString()}" max="${type.max?.toString()}" class="form-control ${invalid}">
+                       min="${type.min?.toString()}" max="${type.max?.toString()}" data-saved="${savedText}" class="form-control ${invalid}">
             @elseif(type is ParameterType.Distance)
                 <div class="input-group">
                     <input id="${id}" name="${name}" type="number" step="any" min="0" max="${type.maxKm.toString()}" value="${value}"
-                           placeholder="${spec.default}" class="form-control ${invalid}">
+                           placeholder="${spec.default}" data-saved="${savedText}" class="form-control ${invalid}">
                     <span class="input-group-text">km</span>
                 </div>
             @elseif(type is ParameterType.GeoPoint)
-                <input id="${id}" name="${name}" value="${value}" placeholder="${spec.default ?: "42.36,-71.06"}" class="form-control ${invalid}">
+                <input id="${id}" name="${name}" value="${value}" placeholder="${spec.default ?: "42.36,-71.06"}" data-saved="${savedText}" class="form-control ${invalid}">
             @elseif(type is ParameterType.Text)
                 <input id="${id}" name="${name}" value="${value}" placeholder="${spec.default}"
-                       maxlength="${type.maxLength?.toString()}" class="form-control ${invalid}">
+                       maxlength="${type.maxLength?.toString()}" data-saved="${savedText}" class="form-control ${invalid}">
             @endif
             @if(error != null)<div class="invalid-feedback">${spec.label} ${error}</div>@endif
         @endif

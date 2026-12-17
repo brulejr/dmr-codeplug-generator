@@ -19,6 +19,7 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
+@import io.brulejr.plugin.ParameterSummary
 @import io.brulejr.pluginapi.PluginDescriptor
 @import io.brulejr.recipe.Recipe
 @import io.brulejr.web.PageContext
@@ -32,7 +33,9 @@
 @param message: String? = null
 
 <%-- The recipe's transform chain (ADR-0029): steps run top to bottom on every generation, before the codeplug
-     is fitted to each radio. Each change is saved at once; a step's settings are checked when saved. --%>
+     is fitted to each radio. Adding, moving and removing a step are saved at once. Each step is a compact row with its
+     settings in one line; Edit opens that step's settings under its row (ADR-0048, decision 5), the others closed, in a
+     tracked form with the save bar. Leaving it with unsaved changes asks first (console.js). --%>
 !{val steps = recipe.spec.transforms}
 !{val byId = choices.associateBy { it.id }}
 !{val base = "/recipes/" + recipe.id + "/transforms"}
@@ -48,35 +51,49 @@
                     !{val index = entry.index}
                     !{val step = entry.value}
                     !{val plugin = byId[step.pluginId]}
-                    !{val editing = index == editIndex}
-                    <li class="border rounded p-3 mb-2" id="transform-${index}">
-                        <div class="d-flex align-items-center gap-2 mb-2">
+                    !{val name = plugin?.name ?: step.pluginId}
+                    !{val editable = plugin != null && plugin.parameters.isNotEmpty()}
+                    !{val editing = editable && index == editIndex}
+                    <li class="transform-row ${if (editing) "is-open" else ""}" id="transform-${index}">
+                        <div class="d-flex align-items-center gap-2">
                             <span class="badge text-bg-secondary">${index + 1}</span>
-                            <span class="fw-semibold flex-grow-1">${plugin?.name ?: step.pluginId}
-                                @if(plugin == null)<span class="badge text-bg-danger ms-1">not loaded</span>@elseif(step.pluginId in offPlugins)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">off</span>@endif</span>
+                            <div class="flex-grow-1 min-w-0">
+                                <div class="fw-semibold">${name}
+                                    @if(plugin == null)<span class="badge text-bg-danger ms-1">not loaded</span>@elseif(step.pluginId in offPlugins)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">off</span>@endif</div>
+                                @if(plugin == null)
+                                    <div class="small text-danger">Not loaded, so generating fails until it is removed.</div>
+                                @elseif(editable)
+                                    <div class="small text-body-secondary text-truncate" data-transform-summary>${ParameterSummary.of(plugin.parameters, step.params)}</div>
+                                @else
+                                    <div class="small text-body-secondary text-truncate">${plugin.description}</div>
+                                @endif
+                            </div>
+                            @if(editable && !editing)
+                                <a class="btn btn-sm btn-outline-primary" href="${base}?edit=${index}" hx-get="${base}/${index}"
+                                   hx-target="#recipe-transforms" hx-swap="outerHTML" hx-push-url="${base}?edit=${index}"
+                                   aria-label="Edit ${name}"><i class="bi bi-pencil me-1"></i>Edit</a>
+                            @endif
                             <form method="post" action="${base}" hx-post="${base}" hx-target="#recipe-transforms" hx-swap="outerHTML" class="d-flex gap-1">
                                 <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
                                 <input type="hidden" name="index" value="${index}">
                                 <button type="submit" name="op" value="up" class="btn btn-sm btn-outline-secondary" title="Move up"
-                                        aria-label="Move ${plugin?.name ?: step.pluginId} up" disabled="${index == 0}"><i class="bi bi-arrow-up"></i></button>
+                                        aria-label="Move ${name} up" disabled="${index == 0}"><i class="bi bi-arrow-up"></i></button>
                                 <button type="submit" name="op" value="down" class="btn btn-sm btn-outline-secondary" title="Move down"
-                                        aria-label="Move ${plugin?.name ?: step.pluginId} down" disabled="${index == steps.lastIndex}"><i class="bi bi-arrow-down"></i></button>
+                                        aria-label="Move ${name} down" disabled="${index == steps.lastIndex}"><i class="bi bi-arrow-down"></i></button>
                                 <button type="submit" name="op" value="remove" class="btn btn-sm btn-outline-danger" title="Remove"
-                                        aria-label="Remove ${plugin?.name ?: step.pluginId}"><i class="bi bi-x-lg"></i></button>
+                                        aria-label="Remove ${name}"><i class="bi bi-x-lg"></i></button>
                             </form>
                         </div>
-                        @if(plugin != null)
-                            <p class="small text-body-secondary mb-2">${plugin.description}</p>
-                            @if(plugin.parameters.isNotEmpty())
-                                <form method="post" action="${base}/${index}" hx-post="${base}/${index}" hx-target="#recipe-transforms" hx-swap="outerHTML">
-                                    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
-                                    @template.plugin.parameterFields(specs = plugin.parameters, values = if (editing) editValues else step.params,
-                                        errors = if (editing) editErrors else emptyMap(), idPrefix = "transform-" + index)
-                                    <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-check-lg me-1"></i>Save settings</button>
-                                </form>
-                            @endif
-                        @else
-                            <p class="small text-danger mb-0">This transform is not loaded, so generating fails until it is removed.</p>
+                        @if(editing && plugin != null)
+                            <form method="post" action="${base}/${index}" hx-post="${base}/${index}" hx-target="#recipe-transforms"
+                                  hx-swap="outerHTML" class="transform-editor" id="transform-editor" data-save-bar>
+                                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                                <p class="small text-body-secondary">${plugin.description}</p>
+                                @template.plugin.parameterFields(specs = plugin.parameters, values = editValues, errors = editErrors,
+                                    idPrefix = "transform-" + index, saved = step.params)
+                                @template.ui.saveBar(failed = editErrors.isNotEmpty(), cancelHref = base, cancelGet = "${base}/chain",
+                                    cancelTarget = "#recipe-transforms", cancelPush = base, cancelOnlyWhenChanged = false)
+                            </form>
                         @endif
                     </li>
                 @endfor

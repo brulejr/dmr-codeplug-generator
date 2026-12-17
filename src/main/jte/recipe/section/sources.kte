@@ -31,7 +31,7 @@
 <fieldset class="mb-3" data-field="sources" aria-labelledby="recipe-sources-label">
     <div class="field-head">
         <div class="form-label fw-semibold" id="recipe-sources-label">Sources</div>
-        @template.recipe.section.undo(tracked = tracked)
+        @template.ui.fieldUndo(tracked = tracked)
     </div>
     @for(listing in sources)
         <div class="form-check">
@@ -54,7 +54,7 @@
     <div class="col-sm-5" data-field="country">
         <div class="field-head">
             <label for="recipe-country" class="form-label fw-semibold">Country</label>
-            @template.recipe.section.undo(tracked = tracked)
+            @template.ui.fieldUndo(tracked = tracked)
         </div>
         <input id="recipe-country" name="country" value="${form.country ?: ""}" maxlength="100" placeholder="Any, or e.g. US"
                data-saved="${if (saved == null) null else saved.country ?: ""}"
@@ -64,7 +64,7 @@
     <div class="col-sm-7" data-field="regions">
         <div class="field-head">
             <label for="recipe-regions" class="form-label fw-semibold">Regions</label>
-            @template.recipe.section.undo(tracked = tracked)
+            @template.ui.fieldUndo(tracked = tracked)
         </div>
         <input id="recipe-regions" name="regions" value="${form.regions ?: ""}" placeholder="Any, or e.g. VT, NH"
                data-saved="${if (saved == null) null else saved.regions ?: ""}"
@@ -79,5 +79,5 @@
                checked="${form.includeSimplex}" data-saved="${saved?.includeSimplex?.toString()}">
         <label class="form-check-label" for="recipe-simplex">Simplex channels from these sources</label>
     </div>
-    @template.recipe.section.undo(tracked = tracked)
+    @template.ui.fieldUndo(tracked = tracked)
 </div>

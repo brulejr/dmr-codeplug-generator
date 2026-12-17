@@ -73,7 +73,10 @@ sticky`, saying "Unsaved changes" once a field changes. Save posts the form and 
 
 5. **Transforms one at a time.** The chain is a list of compact rows (number, name, a
    one-line summary of its settings, up, down, remove, Edit). Edit opens that step's
-   settings under its row, with the save bar; the others stay closed. The Codeplug card
+   settings under its row, with the save bar and its fields tracked as on Selection
+   (decision 3); the others stay closed. Cancel closes the step; a saved step closes too,
+   its row's summary showing the new settings. The open step is in the address
+   (`?edit=1`). The Codeplug card
    sits beside the list on wide screens (below it on narrow ones) and reloads on
    `recipe-chain-changed`, as now.
 

@@ -250,12 +250,20 @@
     if (first) first.focus();
   });
 
-  // A link out of a changed form asks first, through the confirm dialog below.
+  // Leaving a changed form asks first, through the confirm dialog below: a link from outside it (a tab, the sidebar,
+  // another step's Edit), or any request from outside it whose answer would replace it (moving or removing a step or a
+  // target). A request that already asks keeps its question, with a warning added.
   document.addEventListener('htmx:config:request', function (event) {
     var ctx = event.detail.ctx;
     var form = changedForm();
     var source = ctx.sourceElement;
-    if (!form || ctx.confirm || !source || form.contains(source) || !source.matches('a[href]')) return;
+    if (!form || !source || form.contains(source)) return;
+    var replaces = ctx.target && ctx.target.contains && ctx.target.contains(form);
+    if (!replaces && !source.matches('a[href]')) return;
+    if (ctx.confirm) {
+      ctx.confirm += ' Your unsaved changes will be lost.';
+      return;
+    }
     ctx.confirm = 'Leave without saving your changes?';
     ctx.leaving = true;
   });

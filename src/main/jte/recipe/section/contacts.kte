@@ -34,13 +34,13 @@
         <label class="form-check-label" for="recipe-contacts">Include RadioID's user list, so the radio shows callers' names</label>
         @if(errors["contactsEnabled"] != null)<div class="invalid-feedback">${errors["contactsEnabled"]}</div>@endif
     </div>
-    @template.recipe.section.undo(tracked = tracked)
+    @template.ui.fieldUndo(tracked = tracked)
 </div>
 <div class="row g-3">
     <div class="col-sm-6" data-field="contactCountries">
         <div class="field-head">
             <label for="recipe-contact-countries" class="form-label">Countries</label>
-            @template.recipe.section.undo(tracked = tracked)
+            @template.ui.fieldUndo(tracked = tracked)
         </div>
         <input id="recipe-contact-countries" name="contactCountries" value="${form.contactCountries ?: ""}"
                placeholder="Any, or e.g. US, Canada" data-saved="${if (saved == null) null else saved.contactCountries ?: ""}"
@@ -50,7 +50,7 @@
     <div class="col-sm-6" data-field="contactRegions">
         <div class="field-head">
             <label for="recipe-contact-regions" class="form-label">Regions</label>
-            @template.recipe.section.undo(tracked = tracked)
+            @template.ui.fieldUndo(tracked = tracked)
         </div>
         <input id="recipe-contact-regions" name="contactRegions" value="${form.contactRegions ?: ""}"
                placeholder="Any, or e.g. VT, New Hampshire" data-saved="${if (saved == null) null else saved.contactRegions ?: ""}"
@@ -60,7 +60,7 @@
     <div class="col-sm-6" data-field="contactLimit">
         <div class="field-head">
             <label for="recipe-contact-limit" class="form-label">At most</label>
-            @template.recipe.section.undo(tracked = tracked)
+            @template.ui.fieldUndo(tracked = tracked)
         </div>
         <input id="recipe-contact-limit" name="contactLimit" value="${form.contactLimit ?: ""}" inputmode="numeric"
                placeholder="Radio's maximum" data-saved="${if (saved == null) null else saved.contactLimit ?: ""}"

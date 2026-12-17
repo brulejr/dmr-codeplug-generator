@@ -209,7 +209,7 @@ class TransformChainIntegrationTest(
             content { string(org.hamcrest.Matchers.containsString("id=\"recipe-transforms\"")) }
             content { string(org.hamcrest.Matchers.containsString("<option value=\"transform-names\">Names</option>")) }
         }
-        change("add", add = "transform-names") shouldContain "DMR channel name"
+        change("add", add = "transform-names") shouldContain "aria-label=\"Edit Names\""
         change("add", add = "test-suffix")
         change("add", add = "transform-nowhere")
         transforms(alice, id).map { it["pluginId"].asString() } shouldContainExactly listOf("transform-names", "test-suffix")
@@ -227,7 +227,7 @@ class TransformChainIntegrationTest(
 
         change("up", index = 1)
         transforms(alice, id).map { it["pluginId"].asString() } shouldContainExactly listOf("test-suffix", "transform-names")
-        change("remove", index = 0) shouldNotContain "Suffix (test)</span>"
+        change("remove", index = 0) shouldNotContain "aria-label=\"Remove Suffix (test)\""
         transforms(alice, id).map { it["pluginId"].asString() } shouldContainExactly listOf("transform-names")
         transforms(alice, id)[0]["params"]["abbreviations"].asString() shouldBe "Wide=Wd"
 

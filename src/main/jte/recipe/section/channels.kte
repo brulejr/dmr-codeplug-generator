@@ -30,7 +30,7 @@
     <div class="col-sm-6" data-field="power">
         <div class="field-head">
             <label for="recipe-power" class="form-label fw-semibold">Power</label>
-            @template.recipe.section.undo(tracked = tracked)
+            @template.ui.fieldUndo(tracked = tracked)
         </div>
         <select id="recipe-power" name="power" data-saved="${if (saved == null) null else saved.power ?: "HIGH"}"
                 class="form-select ${if (errors["power"] != null) "is-invalid" else ""}">
@@ -43,7 +43,7 @@
     <div class="col-sm-6" data-field="bandwidth">
         <div class="field-head">
             <label for="recipe-bandwidth" class="form-label fw-semibold">FM bandwidth</label>
-            @template.recipe.section.undo(tracked = tracked)
+            @template.ui.fieldUndo(tracked = tracked)
         </div>
         <select id="recipe-bandwidth" name="bandwidth" data-saved="${if (saved == null) null else saved.bandwidth ?: "WIDE"}"
                 class="form-select ${if (errors["bandwidth"] != null) "is-invalid" else ""}">

@@ -29,7 +29,7 @@
     <div class="col-sm-7" data-field="networks">
         <div class="field-head">
             <label for="recipe-networks" class="form-label fw-semibold">Networks</label>
-            @template.recipe.section.undo(tracked = tracked)
+            @template.ui.fieldUndo(tracked = tracked)
         </div>
         <input id="recipe-networks" name="networks" value="${form.networks ?: ""}" placeholder="Any, or e.g. BrandMeister"
                data-saved="${if (saved == null) null else saved.networks ?: ""}"
@@ -39,7 +39,7 @@
     <div class="col-sm-5" data-field="modes">
         <div class="field-head">
             <div class="form-label fw-semibold">Modes</div>
-            @template.recipe.section.undo(tracked = tracked)
+            @template.ui.fieldUndo(tracked = tracked)
         </div>
         @for(mode in RecipeForm.MODES)
             <div class="form-check form-check-inline">
