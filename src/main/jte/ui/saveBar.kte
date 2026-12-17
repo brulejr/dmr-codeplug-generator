@@ -1,0 +1,48 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@param id: String? = null
+@param justSaved: Boolean = false
+@param failed: Boolean = false
+@param cancelHref: String
+@param cancelGet: String
+@param cancelTarget: String
+@param cancelPush: String = "false"
+@param cancelLabel: String = "Cancel"
+@param cancelOnlyWhenChanged: Boolean = true
+@param saveLabel: String = "Save"
+<%-- The end of a form marked data-save-bar (ADR-0048): what is unsaved, Cancel and Save, kept on screen at the bottom of
+     the window while the form runs past it. console.js counts the changes and turns Save (and Cancel, unless
+     [cancelOnlyWhenChanged] is false, as when Cancel also closes the form) off while there are none. Cancel fetches
+     [cancelGet] into [cancelTarget]; [cancelHref] is for a page without htmx. --%>
+<div class="save-bar" id="${id}">
+    <div class="save-bar-status" aria-live="polite">
+        @if(justSaved)<span class="text-success" data-save-bar-saved><i class="bi bi-check-circle me-1"></i>Saved.</span>@endif
+        @if(failed)<span class="text-danger" data-save-bar-errors><i class="bi bi-exclamation-circle me-1"></i>Not saved: see the fields marked.</span>@endif
+        <span class="save-bar-count" data-save-bar-count></span>
+        <span class="save-bar-clean">No unsaved changes</span>
+    </div>
+    <div class="save-bar-actions">
+        <a class="btn btn-outline-secondary" href="${cancelHref}" hx-get="${cancelGet}" hx-target="${cancelTarget}"
+           hx-swap="outerHTML" hx-push-url="${cancelPush}" data-save-bar-action="${cancelOnlyWhenChanged}">${cancelLabel}</a>
+        <button type="submit" class="btn btn-primary" data-save-bar-action><i class="bi bi-check-lg me-1"></i>${saveLabel}</button>
+    </div>
+</div>

@@ -159,7 +159,8 @@
     var dialog = document.getElementById('confirm');
     dialog.querySelector('.confirm-question').textContent = question;
     var ok = dialog.querySelector('[data-confirm-ok]');
-    ok.textContent = event.target.getAttribute('data-confirm-label') || 'Confirm';
+    ok.textContent = event.detail.ctx.leaving ? 'Leave'
+      : event.target.getAttribute('data-confirm-label') || 'Confirm';
     var modal = bootstrap.Modal.getOrCreateInstance(dialog);
     var answered = false;
     var confirmed = function () {
@@ -173,6 +174,104 @@
       if (!answered) event.detail.dropRequest();
     }, { once: true });
     modal.show();
+  });
+
+  // ---- unsaved changes (ADR-0048) ----
+  // A form with data-save-bar tracks its fields: each [data-field] group holds controls carrying their saved value in
+  // data-saved (or is marked data-dirty by the server, for a list changed by round trips). A changed group, its
+  // [data-panel], the form, its save bar and the current tab are marked; [data-field-undo] puts one group back.
+  // While a form is changed, leaving it by a link asks first, and closing the window through the browser's prompt.
+
+  function controlValue(el) { return el.type === 'checkbox' || el.type === 'radio' ? String(el.checked) : el.value; }
+
+  function groupChanged(group) {
+    if (group.hasAttribute('data-dirty')) return true;
+    return Array.prototype.some.call(group.querySelectorAll('[data-saved]'), function (el) {
+      return controlValue(el) !== el.getAttribute('data-saved');
+    });
+  }
+
+  function changedForm() { return document.querySelector('form[data-save-bar].is-dirty'); }
+
+  function refreshTabs() {
+    var changed = !!changedForm();
+    document.querySelectorAll('.nav-link.active[data-tab]').forEach(function (el) { el.classList.toggle('is-dirty', changed); });
+  }
+
+  function refreshForm(form) {
+    var count = 0;
+    form.querySelectorAll('[data-field]').forEach(function (group) {
+      var changed = groupChanged(group);
+      group.classList.toggle('is-dirty', changed);
+      if (changed) count++;
+    });
+    form.querySelectorAll('[data-panel]').forEach(function (panel) {
+      panel.classList.toggle('is-dirty', !!panel.querySelector('[data-field].is-dirty'));
+    });
+    form.classList.toggle('is-dirty', count > 0);
+    var label = form.querySelector('[data-save-bar-count]');
+    if (label) label.textContent = count === 0 ? '' : count === 1 ? '1 unsaved change' : count + ' unsaved changes';
+    if (count > 0) form.querySelectorAll('[data-save-bar-saved]').forEach(function (el) { el.remove(); });
+    form.querySelectorAll('[data-save-bar-action]').forEach(function (el) {
+      if (el.tagName === 'A') {
+        el.classList.toggle('disabled', count === 0);
+        el.setAttribute('aria-disabled', String(count === 0));
+      } else {
+        el.disabled = count === 0;
+      }
+    });
+    refreshTabs();
+  }
+
+  function refreshForms(root) {
+    if (!root.querySelectorAll) return;
+    var forms = Array.prototype.slice.call(root.querySelectorAll('form[data-save-bar]'));
+    if (root.matches && root.matches('form[data-save-bar]')) forms.push(root);
+    forms.forEach(refreshForm);
+  }
+
+  ['input', 'change'].forEach(function (type) {
+    document.addEventListener(type, function (event) {
+      var form = event.target.closest && event.target.closest('form[data-save-bar]');
+      if (form) refreshForm(form);
+    });
+  });
+
+  document.addEventListener('click', function (event) {
+    var undo = event.target.closest && event.target.closest('[data-field-undo]');
+    if (!undo) return;
+    var group = undo.closest('[data-field]');
+    group.querySelectorAll('[data-saved]').forEach(function (el) {
+      if (el.type === 'checkbox' || el.type === 'radio') el.checked = el.getAttribute('data-saved') === 'true';
+      else el.value = el.getAttribute('data-saved');
+    });
+    refreshForm(group.closest('form'));
+    var first = group.querySelector('[data-saved]');
+    if (first) first.focus();
+  });
+
+  // Leaving a changed form asks first, through the confirm dialog below: a link from outside it (a tab, the sidebar,
+  // another step's Edit), or any request from outside it whose answer would replace it (moving or removing a step or a
+  // target). A request that already asks keeps its question, with a warning added.
+  document.addEventListener('htmx:config:request', function (event) {
+    var ctx = event.detail.ctx;
+    var form = changedForm();
+    var source = ctx.sourceElement;
+    if (!form || !source || form.contains(source)) return;
+    var replaces = ctx.target && ctx.target.contains && ctx.target.contains(form);
+    if (!replaces && !source.matches('a[href]')) return;
+    if (ctx.confirm) {
+      ctx.confirm += ' Your unsaved changes will be lost.';
+      return;
+    }
+    ctx.confirm = 'Leave without saving your changes?';
+    ctx.leaving = true;
+  });
+
+  window.addEventListener('beforeunload', function (event) {
+    if (!changedForm()) return;
+    event.preventDefault();
+    event.returnValue = '';
   });
 
   // ---- the page, and every piece of content htmx adds later ----
@@ -205,6 +304,7 @@
 
   function prepare(root) {
     formatTimes(root);
+    refreshForms(root);
     if (root.querySelectorAll) restoreSections(root);
     if (root.querySelectorAll) {
       root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {

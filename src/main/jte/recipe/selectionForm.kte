@@ -1,0 +1,57 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.ingest.SourceListing
+@import io.brulejr.recipe.RecipeForm
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param recipeId: Long
+@param form: RecipeForm
+@param saved: RecipeForm
+@param errors: Map<String, String>
+@param sources: List<SourceListing>
+@param justSaved: Boolean = false
+<%-- The Sources tab's form (ADR-0048, amendment for 13f): the name, the sources and the DMR contacts in panels (the
+     filters are on the Filters tab, the targets on the Targets tab), ending in the save bar, which stays on screen. Each field
+     carries its saved value from [saved], so console.js marks a changed field, its panel, the save bar and the tab, and
+     can undo one field; Cancel fetches the form again as saved. Save answers with this form, on the tab. --%>
+!{val base = "/recipes/" + recipeId}
+<form id="recipe-form" method="post" action="${base}" hx-post="${base}" hx-target="#recipe-form" hx-swap="outerHTML"
+      data-save-bar>
+    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+    <div class="row g-3">
+        <div class="col-lg-6 vstack gap-3">
+            @template.recipe.section.panel(key = "name", icon = "bi-tag", title = "Name", content = @`
+                @template.recipe.section.name(form = form, saved = saved, errors = errors)
+            `)
+            @template.recipe.section.panel(key = "sources", icon = "bi-database", title = "Sources", content = @`
+                @template.recipe.section.sources(form = form, saved = saved, errors = errors, sources = sources)
+            `)
+        </div>
+        <div class="col-lg-6 vstack gap-3">
+            @template.recipe.section.panel(key = "contacts", icon = "bi-person-lines-fill", title = "DMR contacts", content = @`
+                @template.recipe.section.contacts(form = form, saved = saved, errors = errors)
+            `)
+        </div>
+    </div>
+    @template.ui.saveBar(id = "recipe-save-bar", justSaved = justSaved, failed = errors.isNotEmpty(), cancelHref = "${base}/selection",
+        cancelGet = "${base}/selection/form", cancelTarget = "#recipe-form")
+</form>

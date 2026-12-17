@@ -26,6 +26,7 @@ import io.brulejr.account.Account
 import io.brulejr.account.AccountService
 import io.brulejr.account.LoginIdentity
 import io.brulejr.recipe.CodeplugEdits
+import io.brulejr.recipe.RecipeService
 import io.brulejr.web.PageContext
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
@@ -53,9 +54,23 @@ class CodeplugEditViewController(
     private val codeplugEditService: CodeplugEditService,
     private val generationService: GenerationService,
     private val accountService: AccountService,
+    private val recipeService: RecipeService,
 ) {
 
+    /** The editor's old address: the Edits tab now (ADR-0048, amendment for 13f and 13g), with the same layer and zone. */
     @GetMapping("/recipes/{id}/codeplug/edit")
+    fun moved(
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestParam(defaultValue = "") zone: String,
+    ): String = "redirect:" + path(id, layer) + if (zone.isEmpty()) "" else (if (layer == CodeplugEdits.COMMON) "?" else "&") +
+        "zone=" + URLEncoder.encode(zone, Charsets.UTF_8)
+
+    /**
+     * The recipe's Edits tab (ADR-0048, amendment for 13f and 13g): the editor in the recipe's frame, after Targets. A
+     * viewer it is shared with sees it read-only, in the shared recipe's frame (ADR-0045).
+     */
+    @GetMapping("/recipes/{id}/edits")
     fun page(
         authentication: Authentication,
         csrf: CsrfToken,
@@ -64,12 +79,16 @@ class CodeplugEditViewController(
         @RequestParam(defaultValue = "") zone: String,
         model: Model,
     ): String {
+        val viewer = viewer(authentication)
+        val recipe = recipeService.readable(viewer, id)
         model.addAttribute("page", PageContext.of(authentication, csrf))
-        model.addAttribute("recipeId", id)
+        model.addAttribute("recipe", recipe)
+        model.addAttribute("headerTargets", recipeService.targetPreviews(recipe))
+        model.addAttribute("shared", if (recipe.ownerId == viewer.id) null else recipeService.shared(viewer, id))
         model.addAttribute("zone", zone)
         model.addAttribute("pageRows", pageRows())
         try {
-            val editor = codeplugEditService.editor(viewer(authentication), id, layer)
+            val editor = codeplugEditService.editor(viewer, id, layer)
             model.addAttribute("editor", editor)
             model.addAttribute("zone", editor.filter(zone))
             model.addAttribute("error", null)
@@ -466,9 +485,9 @@ class CodeplugEditViewController(
         return "generation/codeplugEditorChanged"
     }
 
-    /** The page's address for [layer]: the common layer's has no `layer`. */
+    /** The Edits tab's address for [layer]: the common layer's has no `layer`. */
     private fun path(id: Long, layer: String): String =
-        "/recipes/$id/codeplug/edit" + if (layer == CodeplugEdits.COMMON) "" else "?layer=" + URLEncoder.encode(layer, Charsets.UTF_8)
+        "/recipes/$id/edits" + if (layer == CodeplugEdits.COMMON) "" else "?layer=" + URLEncoder.encode(layer, Charsets.UTF_8)
 
     private fun pageRows(): Int = generationService.datafill().editorPageRows
 

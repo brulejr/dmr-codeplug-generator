@@ -268,6 +268,18 @@ class RecipeService(
         return RecipeResult(recipe(viewer, id), emptyMap())
     }
 
+    /**
+     * Adds, moves or removes one of the recipe's targets and saves it at once (ADR-0048, decision 6), with the rest of
+     * the recipe as it is. A removed target's settings, files and codeplug edits go with it, as on [update]. Returns the
+     * recipe unchanged with why, when the change is refused (such as removing the last target).
+     */
+    fun changeSavedTargets(viewer: Account, id: Long, op: String, index: Int?, added: String?): RecipeResult {
+        val form = RecipeForm.of(recipe(viewer, id))
+        val changed = changeTargets(form, op, index, added)
+        if (changed.targets == form.targets) return RecipeResult(recipe(viewer, id), emptyMap())
+        return update(viewer, id, changed)
+    }
+
     /** [recipe]'s hand edits to its codeplug in [layer] (ADR-0045); none when it has none. */
     fun codeplugEdits(recipe: Recipe, layer: String): CodeplugEdits = edits.edits(recipe.id, layer)
 

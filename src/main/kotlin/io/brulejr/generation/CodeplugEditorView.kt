@@ -93,7 +93,7 @@ data class CodeplugEditorView(
     val path: String get() = pathOf(layer)
 
     /** The page's address for layer [value]. */
-    fun pathOf(value: String): String = "/recipes/${recipe.id}/codeplug/edit" +
+    fun pathOf(value: String): String = "/recipes/${recipe.id}/edits" +
         if (value == CodeplugEdits.COMMON) "" else "?layer=" + URLEncoder.encode(value, Charsets.UTF_8)
 
     /** The `hx-vals` every request of the page carries, so it acts on this layer. */

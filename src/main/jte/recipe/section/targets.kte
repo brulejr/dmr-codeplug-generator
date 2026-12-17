@@ -1,0 +1,69 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.recipe.RecipeForm
+@import io.brulejr.recipe.TargetChoice
+@param form: RecipeForm
+@param errors: Map<String, String>
+@param targets: List<TargetChoice>
+@param targetsAction: String
+<%-- The new recipe's targets, in order. The buttons post the form to [targetsAction], which gives it back with the list
+     changed; nothing is saved until the recipe is created. A saved recipe's targets are on its Targets tab (targetList). --%>
+!{val targetLabels = targets.associate { it.value to it.label }}
+!{val offTargets = targets.filterNot { it.on }.map { it.value }.toSet()}
+<fieldset aria-labelledby="recipe-targets-label">
+    <div class="form-label fw-semibold" id="recipe-targets-label">Targets <span class="text-danger">*</span></div>
+    @if(form.targets.isNotEmpty())
+        <ol class="list-group list-group-numbered mb-2" id="recipe-targets">
+            @for(entry in form.targets.withIndex())
+                <li class="list-group-item d-flex align-items-center gap-2">
+                    <input type="hidden" name="targets" value="${entry.value}">
+                    <span class="flex-grow-1">${targetLabels[entry.value] ?: "${entry.value} (not loaded)"}@if(entry.value in offTargets)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">off</span>@endif</span>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Order">
+                        <button type="button" class="btn btn-outline-secondary" title="Move up" disabled="${entry.index == 0}"
+                                hx-post="${targetsAction}?op=up&index=${entry.index}" hx-target="#recipe-form" hx-swap="outerHTML">
+                            <i class="bi bi-arrow-up"></i></button>
+                        <button type="button" class="btn btn-outline-secondary" title="Move down" disabled="${entry.index == form.targets.lastIndex}"
+                                hx-post="${targetsAction}?op=down&index=${entry.index}" hx-target="#recipe-form" hx-swap="outerHTML">
+                            <i class="bi bi-arrow-down"></i></button>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-danger" title="Remove"
+                            hx-post="${targetsAction}?op=remove&index=${entry.index}" hx-target="#recipe-form" hx-swap="outerHTML">
+                        <i class="bi bi-x-lg"></i></button>
+                </li>
+            @endfor
+        </ol>
+    @endif
+    !{val addable = targets.filter { it.on && !form.targets.contains(it.value) }}
+    @if(addable.isNotEmpty())
+        <div class="input-group">
+            <select name="addTarget" class="form-select" aria-label="Target to add">
+                @for(target in addable)
+                    <option value="${target.value}">${target.label}</option>
+                @endfor
+            </select>
+            <button type="button" class="btn btn-outline-primary" hx-post="${targetsAction}?op=add" hx-target="#recipe-form" hx-swap="outerHTML">
+                <i class="bi bi-plus-lg me-1"></i>Add</button>
+        </div>
+    @endif
+    @if(errors["targets"] != null)<div class="text-danger small mt-1">${errors["targets"]}</div>@endif
+    <div class="form-text">Generate writes one codeplug per target, in this order.</div>
+</fieldset>

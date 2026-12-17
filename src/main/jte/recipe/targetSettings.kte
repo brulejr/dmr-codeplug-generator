@@ -26,18 +26,22 @@
 @param recipeId: Long
 @param views: List<TargetSettingsView>
 @param maxFileMb: Long
+@param selected: String? = null
 @param settingsTarget: String? = null
 @param settingsValues: Map<String, String> = emptyMap()
 @param settingsErrors: Map<String, String> = emptyMap()
+@param settingsSaved: Boolean = false
 @param fileErrors: Map<String, String> = emptyMap()
 @param message: String? = null
 
-<%-- Each target's own settings (ADR-0030): its plugin's values, and the files it needs, such as a
-     base codeplug. Values are checked when saved; a file replaces the one before it. Files are
-     private to the recipe's owner and go with the target or the recipe. --%>
+<%-- Each target's own settings (ADR-0030), one target at a time (ADR-0048, decision 6): a pill per target with settings
+     or files, marked when a required file is missing, chooses it ([selected], else the first). Its values are a tracked
+     form with the save bar; its files are uploaded and removed at once. Files are private to the recipe's owner and go
+     with the target or the recipe. --%>
 !{val base = "/recipes/" + recipeId}
+!{val view = views.firstOrNull { it.target == selected } ?: views.firstOrNull()}
 <div id="recipe-target-settings">
-@if(views.isEmpty())
+@if(view == null)
     <div class="card">
         <div class="card-header"><i class="bi bi-gear"></i>Target settings</div>
         <div class="card-body">
@@ -48,67 +52,78 @@
     <div class="card">
         <div class="card-header"><i class="bi bi-gear"></i>Target settings</div>
         <div class="card-body">
-            @for(entry in views.withIndex())
-                !{val view = entry.value}
-                !{val prefix = "target-" + entry.index}
-                !{val editing = view.target == settingsTarget}
-                <div class="border rounded p-3 mb-2" id="${prefix}">
-                    <div class="fw-semibold mb-2">${view.label}</div>
-                    @if(view.values.isNotEmpty())
-                        <form method="post" action="${base}/target-settings" hx-post="${base}/target-settings"
-                              hx-target="#recipe-target-settings" hx-swap="outerHTML" class="mb-3">
+            <ul class="nav nav-pills mb-3" id="target-pills" aria-label="Target">
+                @for(other in views)
+                    !{val missing = other.uploads.any { it.required && other.files[it.key] == null }}
+                    !{val current = other.target == view.target}
+                    <li class="nav-item">
+                        <a class="nav-link ${if (current) "active" else ""}" href="${base}/targets?target=${other.target}"
+                           hx-get="${base}/target-settings?target=${other.target}" hx-target="#recipe-target-settings" hx-swap="outerHTML"
+                           hx-push-url="${base}/targets?target=${other.target}" aria-current="${if (current) "true" else null}"
+                           data-target-pill="${other.target}">${other.label}@if(missing)<i class="bi bi-exclamation-circle-fill text-danger ms-1"
+                           title="A required file is missing"></i><span class="visually-hidden">, a required file is missing</span>@endif</a>
+                    </li>
+                @endfor
+            </ul>
+            !{val prefix = "target-" + views.indexOf(view)}
+            !{val editing = view.target == settingsTarget}
+            <div id="${prefix}">
+                @if(view.values.isNotEmpty())
+                    <form method="post" action="${base}/target-settings" hx-post="${base}/target-settings"
+                          hx-target="#recipe-target-settings" hx-swap="outerHTML" class="mb-4" id="target-settings-form" data-save-bar>
+                        <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                        <input type="hidden" name="target" value="${view.target}">
+                        @template.plugin.parameterFields(specs = view.values, values = if (editing && settingsErrors.isNotEmpty()) settingsValues else view.saved,
+                            errors = if (editing) settingsErrors else emptyMap(), idPrefix = prefix, saved = view.saved)
+                        @template.ui.saveBar(justSaved = editing && settingsSaved, failed = editing && settingsErrors.isNotEmpty(),
+                            cancelHref = "${base}/targets?target=${view.target}", cancelGet = "${base}/target-settings?target=${view.target}",
+                            cancelTarget = "#recipe-target-settings")
+                    </form>
+                @endif
+                @for(upload in view.uploads)
+                    !{val file = view.files[upload.key]}
+                    !{val accept = (upload.type as ParameterType.Upload).accept.joinToString(",")}
+                    !{val fileError = fileErrors[view.target + " " + upload.key]}
+                    !{val inputId = prefix + "-file-" + upload.key}
+                    <div class="mb-3">
+                        <label for="${inputId}" class="form-label fw-semibold mb-1">${upload.label}
+                            @if(upload.required)<span class="text-danger" title="required">*</span>@endif</label>
+                        @if(file != null)
+                            <div class="d-flex align-items-center gap-2 small mb-2">
+                                <i class="bi bi-file-earmark-check text-success"></i>
+                                <span class="flex-grow-1">${file.filename}
+                                    <span class="text-body-secondary">(${"%,d".format(file.size)} bytes,
+                                        uploaded @template.ui.time(instant = file.uploadedAt))</span></span>
+                                <form method="post" action="${base}/target-files/delete" hx-post="${base}/target-files/delete"
+                                      hx-target="#recipe-target-settings" hx-swap="outerHTML"
+                                      hx-confirm="Remove ${file.filename} from ${view.label}?">
+                                    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                                    <input type="hidden" name="target" value="${view.target}">
+                                    <input type="hidden" name="key" value="${upload.key}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove"
+                                            aria-label="Remove ${file.filename}"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </div>
+                        @elseif(upload.required)
+                            <p class="small text-danger mb-2">Not uploaded yet: this target cannot generate without it.</p>
+                        @endif
+                        <form method="post" action="${base}/target-files" enctype="multipart/form-data"
+                              hx-post="${base}/target-files" hx-target="#recipe-target-settings" hx-swap="outerHTML">
                             <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
                             <input type="hidden" name="target" value="${view.target}">
-                            @template.plugin.parameterFields(specs = view.values, values = if (editing) settingsValues else view.saved,
-                                errors = if (editing) settingsErrors else emptyMap(), idPrefix = prefix)
-                            <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-check-lg me-1"></i>Save settings</button>
+                            <input type="hidden" name="key" value="${upload.key}">
+                            <div class="input-group input-group-sm">
+                                <input id="${inputId}" type="file" name="file" accept="${accept}" required
+                                       class="form-control${if (fileError != null) " is-invalid" else ""}">
+                                <button type="submit" class="btn btn-outline-primary">
+                                    <span class="htmx-indicator spinner-border spinner-border-sm me-1" aria-hidden="true"></span>@if(file != null)Replace@else Upload@endif</button>
+                            </div>
+                            @if(fileError != null)<div class="invalid-feedback d-block">${fileError}</div>@endif
+                            <div class="form-text">@if(upload.help != null)${upload.help!!.trimEnd().trimEnd('.')}. @endifUp to ${maxFileMb} MB, kept privately with this recipe. Uploaded at once.</div>
                         </form>
-                    @endif
-                    @for(upload in view.uploads)
-                        !{val file = view.files[upload.key]}
-                        !{val accept = (upload.type as ParameterType.Upload).accept.joinToString(",")}
-                        !{val fileError = fileErrors[view.target + " " + upload.key]}
-                        !{val inputId = prefix + "-file-" + upload.key}
-                        <div class="mb-2">
-                            <label for="${inputId}" class="form-label fw-semibold mb-1">${upload.label}
-                                @if(upload.required)<span class="text-danger" title="required">*</span>@endif</label>
-                            @if(file != null)
-                                <div class="d-flex align-items-center gap-2 small mb-2">
-                                    <i class="bi bi-file-earmark-check text-success"></i>
-                                    <span class="flex-grow-1">${file.filename}
-                                        <span class="text-body-secondary">(${"%,d".format(file.size)} bytes,
-                                            uploaded @template.ui.time(instant = file.uploadedAt))</span></span>
-                                    <form method="post" action="${base}/target-files/delete" hx-post="${base}/target-files/delete"
-                                          hx-target="#recipe-target-settings" hx-swap="outerHTML"
-                                          hx-confirm="Remove ${file.filename} from ${view.label}?">
-                                        <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
-                                        <input type="hidden" name="target" value="${view.target}">
-                                        <input type="hidden" name="key" value="${upload.key}">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove"
-                                                aria-label="Remove ${file.filename}"><i class="bi bi-trash"></i></button>
-                                    </form>
-                                </div>
-                            @elseif(upload.required)
-                                <p class="small text-danger mb-2">Not uploaded yet: this target cannot generate without it.</p>
-                            @endif
-                            <form method="post" action="${base}/target-files" enctype="multipart/form-data"
-                                  hx-post="${base}/target-files" hx-target="#recipe-target-settings" hx-swap="outerHTML">
-                                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
-                                <input type="hidden" name="target" value="${view.target}">
-                                <input type="hidden" name="key" value="${upload.key}">
-                                <div class="input-group input-group-sm">
-                                    <input id="${inputId}" type="file" name="file" accept="${accept}" required
-                                           class="form-control${if (fileError != null) " is-invalid" else ""}">
-                                    <button type="submit" class="btn btn-outline-primary">
-                                        <span class="htmx-indicator spinner-border spinner-border-sm me-1" aria-hidden="true"></span>@if(file != null)Replace@else Upload@endif</button>
-                                </div>
-                                @if(fileError != null)<div class="invalid-feedback d-block">${fileError}</div>@endif
-                                <div class="form-text">@if(upload.help != null)${upload.help}. @endifUp to ${maxFileMb} MB, kept privately with this recipe.</div>
-                            </form>
-                        </div>
-                    @endfor
-                </div>
-            @endfor
+                    </div>
+                @endfor
+            </div>
         </div>
     </div>
 @endif

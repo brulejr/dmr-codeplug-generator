@@ -20,27 +20,28 @@
   SOFTWARE.
 --%>
 @import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.recipe.Recipe
+@import io.brulejr.recipe.RecipeTargetPreview
+@import io.brulejr.recipe.SharedRecipe
 @import io.brulejr.web.PageContext
 @param page: PageContext
-@param recipeId: Long
+@param recipe: Recipe
+@param headerTargets: List<RecipeTargetPreview>
+@param shared: SharedRecipe? = null
 @param editor: CodeplugEditorView?
 @param error: String?
 @param zone: String
 @param pageRows: Int
 
-<%-- The codeplug editor (ADR-0045): one layer of the recipe's edits at a time, chosen in its tabs: the common
-     layer, after the transforms, or a radio's, after that radio's fit. Every request of the page carries the layer. --%>
-@template.layout(title = "Edit codeplug", active = "recipes", page = page, content = @`
-    <div class="page-header">
-        <div>
-            <div class="small mb-1"><a href="/recipes/${recipeId}" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>${editor?.recipe?.name ?: "Recipe"}</a></div>
-            <h1>Edit codeplug
-                @if(editor != null && !editor.owned)<span class="badge text-bg-info align-middle fs-6">read-only</span>@endif
-            </h1>
-            <p class="lead-text">Hand edits to the recipe's codeplug, kept by channel and replayed as the pool changes: the
-                common layer's for every radio, and each radio's own on top of them.</p>
-        </div>
-    </div>
+<%-- The recipe's Edits tab (ADR-0048, amendment for 13f and 13g), the codeplug editor (ADR-0045): one layer of the
+     recipe's edits at a time, chosen in its layer tabs under the recipe's: the common layer, after the transforms, or a
+     radio's, after that radio's fit. Every request of the page carries the layer. A viewer the recipe is [shared] with
+     sees it read-only. --%>
+@template.recipe.frame(page = page, recipe = recipe, tab = "edits", targets = headerTargets, shared = shared, content = @`
+    <p class="text-body-secondary mb-3" id="recipe-edits-intro">
+        @if(editor != null && !editor.owned)<span class="badge text-bg-info me-1">read-only</span>@endif
+        The last step before generating: hand edits to the codeplug, kept by channel and replayed as the pool changes, the
+        common layer's for every radio and each radio's own on top of them.</p>
     @if(editor != null)
         @template.generation.codeplugEditorTabs(editor = editor)
     @endif
@@ -60,7 +61,7 @@
                             <li class="d-flex align-items-center gap-2 mb-1"><code>${id}</code>
                                 @if(editor.owned)
                                     <button type="button" class="btn btn-sm btn-outline-danger" aria-label="Delete the edits of ${id}"
-                                            hx-post="/recipes/${recipeId}/codeplug/edit/channels/${id}/forget">Delete</button>
+                                            hx-post="/recipes/${recipe.id}/codeplug/edit/channels/${id}/forget">Delete</button>
                                 @endif
                             </li>
                         @endfor
@@ -84,7 +85,7 @@
             </summary>
             <div class="card-body">
                 <%-- Loaded the first time the section opens: a large layout is a megabyte of inputs. --%>
-                <div id="editor-zones" hx-get="/recipes/${recipeId}/codeplug/edit/zones" hx-trigger="intersect once" hx-swap="outerHTML">
+                <div id="editor-zones" hx-get="/recipes/${recipe.id}/codeplug/edit/zones" hx-trigger="intersect once" hx-swap="outerHTML">
                     <span class="small text-body-secondary">Loading the zones...</span>
                 </div>
             </div>

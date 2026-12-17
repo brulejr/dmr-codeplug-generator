@@ -1,6 +1,6 @@
 # ADR-0048: The recipe page in tabs
 
-- Status: accepted (2026-12-17)
+- Status: accepted (2026-12-17); decisions 2 to 4 tuned by the owner at step 13b (2026-12-17)
 - Date: 2026-12-17
 
 ## Context
@@ -50,21 +50,33 @@ sticky`, saying "Unsaved changes" once a field changes. Save posts the form and 
    a target, share, unshare, upload, remove a file) keep saving at once, as now; a removal
    that loses something asks first.
 
-3. **A guard for unsaved changes**, the only new JavaScript, in `console.js`: a form with
-   `data-save-bar` is marked changed on input; while one is, leaving it (a tab, a sidebar
-   link, another step or target) asks through the app's confirm dialog, and closing the
-   window through the browser's own prompt. It is about twenty lines, shared by every tab.
+3. **Changes shown, field by field, and a guard for them**, the only new JavaScript, in
+   `console.js`, shared by every tab. Each field of a `data-save-bar` form carries its saved
+   value (`data-saved`), so the page knows what differs from what is saved:
+    - a changed field is marked (a bar down its side, its control tinted) and gets an
+      **Undo** that puts back its saved value; a list changed by round trips (the targets)
+      is marked by the server and its Undo asks for the saved list back;
+    - its panel says Changed, the save bar counts the unsaved changes (Save and Cancel are
+      off while there are none), and **the tab itself is marked** with a dot;
+    - while anything is changed, leaving by a link (a tab, a sidebar link, another step or
+      target) asks through the app's confirm dialog, and closing the window through the
+      browser's own prompt. The Back button is not guarded: htmx restores the page from its
+      history without a request.
 
-4. **Selection in sections.** The Recipe form, without its target list, becomes titled
-   sections in one form: Name; Sources and places (sources, hand-added records, country,
-   regions, simplex); Networks and modes; Channel defaults (power, FM bandwidth); DMR
-   contacts. Above it, the selection's counts (repeaters, simplex channels, talkgroups,
+4. **Selection in panels.** The Recipe form, without its target list, becomes one form of
+   separate panels (cards, in two columns on wide screens): Name; Sources and places
+   (sources, hand-added records, country, regions, simplex); Networks and modes; Channel
+   defaults (power, FM bandwidth); DMR contacts. The save bar ends the form, below every
+   panel, and stays on screen whichever panel is in view. Above it, the selection's counts (repeaters, simplex channels, talkgroups,
    contacts, what is left out), refreshed with each save. Saving no longer reloads the whole
    page; the header is refreshed out of band when the name changes.
 
 5. **Transforms one at a time.** The chain is a list of compact rows (number, name, a
    one-line summary of its settings, up, down, remove, Edit). Edit opens that step's
-   settings under its row, with the save bar; the others stay closed. The Codeplug card
+   settings under its row, with the save bar and its fields tracked as on Selection
+   (decision 3); the others stay closed. Cancel closes the step; a saved step closes too,
+   its row's summary showing the new settings. The open step is in the address
+   (`?edit=1`). The Codeplug card
    sits beside the list on wide screens (below it on narrow ones) and reloads on
    `recipe-chain-changed`, as now.
 
@@ -73,7 +85,8 @@ sticky`, saying "Unsaved changes" once a field changes. Save posts the form and 
    at once, like the chain; removing one whose files are uploaded asks first, and its files
    go with it as they do today. Below the list, one target's settings and files at a time,
    chosen by pills (one per target, marked when a required file is missing), the values in
-   a form with the save bar.
+   a form with the save bar and its fields tracked (decision 3). Uploading and removing a
+   file are saved at once. The chosen target is in the address (`?target=`).
 
 7. **The new-recipe form**: replaced by the amendment for step 13a below. (As first written
    it stayed unchanged; it was in fact a side column of the Recipes list, with the same
@@ -146,3 +159,42 @@ new-recipe page over moving the whole form to a page of its own:
 
 This keeps one form per thing: everything past the name and targets is edited where it will
 always be edited, the recipe's tabs.
+
+## Amendment: the Selection tab is named Sources (accepted 2026-12-17)
+
+At the owner's request the tab shown as **Selection** is labelled **Sources**, as is its card on
+the shared recipe page. Only the label changes: its address stays `/recipes/{id}/selection`, and
+the code and this record keep calling it the Selection tab.
+
+## Amendment for steps 13f and 13g: tabs in pipeline order (accepted 2026-12-17)
+
+The owner (2026-12-17) reads a recipe as a pipeline: from Sources to Targets through filtering,
+transforms and hand edits. The transforms (rules, run again on every pool change) and the
+codeplug's hand edits (kept on top of the result) are separate concerns, and the edits are the
+last step before generating. The tabs follow that order:
+
+| Tab        | URL                        | Holds                                                         |
+| ---------- | -------------------------- | ------------------------------------------------------------- |
+| Overview   | `/recipes/{id}`            | Generate, Generations, the Codeplug card                      |
+| Sources    | `/recipes/{id}/selection`  | name, sources and hand-added records, DMR contacts            |
+| Filters    | `/recipes/{id}/filters`    | places (country, regions, simplex), networks and modes, channel defaults |
+| Transforms | `/recipes/{id}/transforms` | the chain, with the Codeplug card beside it, read-only        |
+| Targets    | `/recipes/{id}/targets`    | unchanged                                                     |
+| Edits      | `/recipes/{id}/edits`      | the codeplug editor: its layers, zones, channels, radio settings |
+| Sharing    | `/recipes/{id}/sharing`    | unchanged                                                     |
+
+1. **Sources and Filters (13f).** The Selection form splits in two, each a form of its own with
+   the save bar and the selection counts above it. Each posts only its own fields and the
+   server keeps the rest as saved (`RecipeForm.withSources`, `withFilters`), so one tab's save
+   never resets the other's. Channel defaults (power, FM bandwidth) are neither sources nor
+   filters; they go on Filters, as the fields that shape what was chosen, rather than on
+   Transforms, whose steps save one at a time. The shared page splits the same way.
+2. **Edits (13g).** The codeplug editor becomes a tab, after Targets, since its radio layers
+   follow the targets, and as the last step before generating. Its layer tabs (Common, then one
+   per radio) sit under the recipe's tabs; the old address, `/recipes/{id}/codeplug/edit`,
+   redirects to it with its layer and zone, and the editor's own requests keep their
+   addresses. The Codeplug card on Transforms and Overview loses its Edit button, so edits are
+   made only on Edits; its note of the hand edits links to the tab, at the layer of the view
+   shown. The layer tabs already mark the layers holding edits, so the recipe's tab carries no
+   count, which would have to be looked up for every tab. A shared recipe's viewer has the
+   Edits tab read-only, as the editor already serves it to them (ADR-0045).

@@ -73,15 +73,27 @@ class CodeplugEditorPageIntegrationTest(
     private val ridge = ids.getValue("Ridge")
 
     @Test
-    fun `the page lists every channel with editable cells, and the Codeplug card links to it`() {
+    fun `the Edits tab lists every channel with editable cells, and the Codeplug card has no Edit`() {
         val page = page(alice)
         page shouldContain "id=\"row-$ridge\""
         page shouldContain "id=\"row-${ids.getValue("TG 9990")}\""
         page shouldContain "name=\"f.name\""
         page shouldContain "hx-post=\"/recipes/$recipe/codeplug/edit/channels/$ridge?zone="
         page shouldContain "/pool/repeaters/"
+        // The editor is the recipe's Edits tab, after Targets (ADR-0048, amendment for 13f and 13g).
+        page shouldContain Regex("data-tab=\"edits\"\\s+aria-current=\"page\">")
+        page shouldContain "id=\"recipe-header\""
+        page shouldContain Regex("data-tab=\"targets\".*data-tab=\"edits\".*data-tab=\"sharing\"", RegexOption.DOT_MATCHES_ALL)
         mockMvc.get("/recipes/$recipe/codeplug") { with(alice); header("HX-Request", "true") }
-            .andReturn().response.contentAsString shouldContain "href=\"/recipes/$recipe/codeplug/edit\""
+            .andReturn().response.contentAsString shouldNotContain "pencil-square me-1\"></i>Edit</a>"
+    }
+
+    @Test
+    fun `the old address redirects to the Edits tab, keeping the layer and zone`() {
+        mockMvc.get("/recipes/$recipe/codeplug/edit") { with(alice) }.andExpect { redirectedUrl("/recipes/$recipe/edits") }
+        mockMvc.get("/recipes/$recipe/codeplug/edit") { with(alice); param("layer", "target-dm32uv-cps/dm32uv"); param("zone", "z 1") }
+            .andExpect { redirectedUrl("/recipes/$recipe/edits?layer=target-dm32uv-cps%2Fdm32uv&zone=z+1") }
+        mockMvc.get("/recipes/$recipe/codeplug/edit") { with(alice); param("zone", "z") }.andExpect { redirectedUrl("/recipes/$recipe/edits?zone=z") }
     }
 
     @Test
@@ -196,7 +208,7 @@ class CodeplugEditorPageIntegrationTest(
         zoneName(home) shouldNotBe "Hills"
 
         // Undoing the channel edits keeps the zones.
-        post("/recipes/$recipe/codeplug/edit/channels/undo").getHeader("HX-Redirect") shouldBe "/recipes/$recipe/codeplug/edit"
+        post("/recipes/$recipe/codeplug/edit/channels/undo").getHeader("HX-Redirect") shouldBe "/recipes/$recipe/edits"
         edits()["channels"].isEmpty shouldBe true
         edits()["zones"].isNull shouldBe false
     }
@@ -207,7 +219,7 @@ class CodeplugEditorPageIntegrationTest(
         val many = source(header + (1..12).joinToString("") { "repeater,Peak $it,N${it % 10}CALL,146.${600 + it * 15},146.${it * 15},FM,,100.0,100.0,Testville,NH,US,,\n" })
         val big = recipe(many)
 
-        val page = mockMvc.get("/recipes/$big/codeplug/edit") { with(alice) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
+        val page = mockMvc.get("/recipes/$big/edits") { with(alice) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
         Regex("<tr id=\"row-").findAll(page).count() shouldBe 10
         page shouldContain "hx-get=\"/recipes/$big/codeplug/edit/rows?zone=&offset=10\""
         page shouldContain "hx-trigger=\"revealed\""
@@ -235,11 +247,11 @@ class CodeplugEditorPageIntegrationTest(
         }.andExpect { status { isOk() } }
         page(alice) shouldContain "<code>ch-0-fm</code>"
 
-        post("/recipes/$recipe/codeplug/edit/channels/ch-0-fm/forget").getHeader("HX-Redirect") shouldBe "/recipes/$recipe/codeplug/edit"
+        post("/recipes/$recipe/codeplug/edit/channels/ch-0-fm/forget").getHeader("HX-Redirect") shouldBe "/recipes/$recipe/edits"
         edits()["hidden"].isEmpty shouldBe true
         page(alice) shouldContain "Reset common edits"
 
-        post("/recipes/$recipe/codeplug/edit/reset").getHeader("HX-Redirect") shouldBe "/recipes/$recipe/codeplug/edit"
+        post("/recipes/$recipe/codeplug/edit/reset").getHeader("HX-Redirect") shouldBe "/recipes/$recipe/edits"
         edits()["channels"].isEmpty shouldBe true
     }
 
@@ -316,16 +328,16 @@ class CodeplugEditorPageIntegrationTest(
             mockMvc.post(path) { with(bob); with(csrf()); header("HX-Request", "true") }.andExpect { status { isNotFound() } }
         }
         edits()["channels"][ridge]["name"].asString() shouldBe "Ridge Top"
-        mockMvc.get("/recipes/$recipe/codeplug/edit") { with(login("eve-$tag")) }.andExpect { status { isNotFound() } }
+        mockMvc.get("/recipes/$recipe/edits") { with(login("eve-$tag")) }.andExpect { status { isNotFound() } }
     }
 
     @Test
     fun `the layer tabs open a radio's layer, whose requests carry it and save to it alone`() {
         val radio = "target-dm32uv-cps/dm32uv"
-        val radioPath = "/recipes/$recipe/codeplug/edit?layer=target-dm32uv-cps%2Fdm32uv"
+        val radioPath = "/recipes/$recipe/edits?layer=target-dm32uv-cps%2Fdm32uv"
         page(alice) shouldContain "href=\"$radioPath\""
 
-        val page = mockMvc.get("/recipes/$recipe/codeplug/edit") { with(alice); param("layer", radio) }
+        val page = mockMvc.get("/recipes/$recipe/edits") { with(alice); param("layer", radio) }
             .andExpect { status { isOk() } }.andReturn().response.contentAsString
         page shouldContain "aria-current=\"page\""
         page shouldNotContain "badge text-bg-warning ms-1\">edited"
@@ -359,7 +371,7 @@ class CodeplugEditorPageIntegrationTest(
         edits()["channels"][ridge]["power"].asString() shouldBe "low"
         post("/recipes/$recipe/codeplug/edit/channels/$ridge", "layer" to radio, "f.name" to "Ridge DM")
 
-        // The Codeplug card's radio view edits that radio's layer, and the card tells of the edits.
+        // The Codeplug card tells of the edits, and its radio view leads to that radio's layer on Edits.
         val card = mockMvc.get("/recipes/$recipe/codeplug") { with(alice); header("HX-Request", "true"); param("view", radio) }
             .andReturn().response.contentAsString
         card shouldContain "href=\"$radioPath\""
@@ -374,7 +386,7 @@ class CodeplugEditorPageIntegrationTest(
     fun `radio settings save by htmx at each level, come back marked with undo, and show in the radio views`() {
         val radio = "target-dm32uv-cps/dm32uv"
         page(alice) shouldNotContain "Radio settings"
-        mockMvc.get("/recipes/$recipe/codeplug/edit") { with(alice); param("layer", radio) }
+        mockMvc.get("/recipes/$recipe/edits") { with(alice); param("layer", radio) }
             .andExpect { status { isOk() } }.andReturn().response.contentAsString shouldContain "Radio settings"
 
         // The radio's own value: the zones and grid come back, the radio's section and its status out of band.
@@ -424,7 +436,7 @@ class CodeplugEditorPageIntegrationTest(
     private infix fun String.shouldContainStart(prefix: String) = startsWith(prefix) shouldBe true
 
     private fun page(login: OidcLoginRequestPostProcessor): String =
-        mockMvc.get("/recipes/$recipe/codeplug/edit") { with(login) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
+        mockMvc.get("/recipes/$recipe/edits") { with(login) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
 
     private fun cell(channelId: String, vararg fields: Pair<String, String>): MockHttpServletResponse =
         mockMvc.post("/recipes/$recipe/codeplug/edit/channels/$channelId") {

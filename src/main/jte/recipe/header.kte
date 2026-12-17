@@ -1,0 +1,54 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.recipe.Recipe
+@import io.brulejr.recipe.RecipeTargetPreview
+@import io.brulejr.recipe.SharedRecipe
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param recipe: Recipe
+@param targets: List<RecipeTargetPreview>
+@param oob: Boolean = false
+@param shared: SharedRecipe? = null
+<%-- The recipe page's header (ADR-0048): the name, the targets and Delete. A saved Selection sends it again out of band.
+     For a recipe [shared] with the viewer (decision 8): who shared it, and Copy rather than Delete. --%>
+!{val base = "/recipes/" + recipe.id}
+<div class="page-header" id="recipe-header" hx-swap-oob="${if (oob) "outerHTML:#recipe-header" else null}">
+    <div>
+        <div class="small mb-1"><a href="/recipes" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Recipes</a></div>
+        <h1 id="recipe-name">${recipe.name}@if(shared != null) <span class="badge text-bg-info align-middle fs-6" title="Shared with you read-only">shared by ${shared.ownerName}</span>@endif</h1>
+        <ul class="lead-text mb-0 ps-3" id="recipe-targets-list">@for(target in targets)<li>${target.label}</li>@endfor</ul>
+    </div>
+    <div class="actions">
+        @if(shared != null)
+        <form method="post" action="${base}/copy" hx-post="${base}/copy">
+            <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-copy me-1"></i>Copy to my recipes</button>
+        </form>
+        @else
+        <form method="post" action="${base}/delete" hx-post="${base}/delete"
+              hx-confirm="Delete the recipe ${recipe.name}? Its generations are kept." data-confirm-label="Delete">
+            <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+            <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+        </form>
+        @endif
+    </div>
+</div>

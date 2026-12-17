@@ -19,52 +19,60 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
-@import io.brulejr.recipe.RecipeForm
 @import io.brulejr.recipe.TargetChoice
-@param form: RecipeForm
-@param errors: Map<String, String>
-@param targets: List<TargetChoice>
-@param targetsAction: String
-@param submitLabel: String
-<%-- A recipe form's ordered target list. Its buttons post the form to [targetsAction], which gives the form back
-     (`#recipe-form`) with the list changed; nothing is saved until the form is. --%>
-!{val targetLabels = targets.associate { it.value to it.label }}
-!{val offTargets = targets.filterNot { it.on }.map { it.value }.toSet()}
-<fieldset class="mb-3">
-    <legend class="form-label fw-semibold fs-6">Targets <span class="text-danger">*</span></legend>
-    @if(form.targets.isNotEmpty())
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param recipeId: Long
+@param targets: List<String>
+@param choices: List<TargetChoice>
+@param losing: Set<String>
+@param error: String? = null
+<%-- The recipe's targets, in order (ADR-0048, decision 6): adding, moving and removing one are saved at once. Removing
+     one that would take uploaded files or codeplug edits with it ([losing]) asks first; the last one cannot go. --%>
+!{val base = "/recipes/" + recipeId + "/targets"}
+!{val labels = choices.associate { it.value to it.label }}
+!{val off = choices.filterNot { it.on }.map { it.value }.toSet()}
+<div class="card mb-3" id="recipe-target-list">
+    <div class="card-header"><i class="bi bi-broadcast"></i>Targets</div>
+    <div class="card-body">
         <ol class="list-group list-group-numbered mb-2" id="recipe-targets">
-            @for(entry in form.targets.withIndex())
+            @for(entry in targets.withIndex())
+                !{val label = labels[entry.value] ?: "${entry.value} (not loaded)"}
                 <li class="list-group-item d-flex align-items-center gap-2">
-                    <input type="hidden" name="targets" value="${entry.value}">
-                    <span class="flex-grow-1">${targetLabels[entry.value] ?: "${entry.value} (not loaded)"}@if(entry.value in offTargets)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">off</span>@endif</span>
-                    <div class="btn-group btn-group-sm" role="group" aria-label="Order">
-                        <button type="button" class="btn btn-outline-secondary" title="Move up" disabled="${entry.index == 0}"
-                                hx-post="${targetsAction}?op=up&index=${entry.index}" hx-target="#recipe-form" hx-swap="outerHTML">
-                            <i class="bi bi-arrow-up"></i></button>
-                        <button type="button" class="btn btn-outline-secondary" title="Move down" disabled="${entry.index == form.targets.lastIndex}"
-                                hx-post="${targetsAction}?op=down&index=${entry.index}" hx-target="#recipe-form" hx-swap="outerHTML">
-                            <i class="bi bi-arrow-down"></i></button>
-                    </div>
-                    <button type="button" class="btn btn-sm btn-outline-danger" title="Remove"
-                            hx-post="${targetsAction}?op=remove&index=${entry.index}" hx-target="#recipe-form" hx-swap="outerHTML">
-                        <i class="bi bi-x-lg"></i></button>
+                    <span class="flex-grow-1">${label}@if(entry.value in off)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">off</span>@endif</span>
+                    <form method="post" action="${base}" hx-post="${base}" hx-target="#recipe-targets-tab" hx-swap="outerHTML">
+                        <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                        <input type="hidden" name="index" value="${entry.index}">
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Order">
+                            <button type="submit" name="op" value="up" class="btn btn-outline-secondary" title="Move up"
+                                    aria-label="Move ${label} up" disabled="${entry.index == 0}"><i class="bi bi-arrow-up"></i></button>
+                            <button type="submit" name="op" value="down" class="btn btn-outline-secondary" title="Move down"
+                                    aria-label="Move ${label} down" disabled="${entry.index == targets.lastIndex}"><i class="bi bi-arrow-down"></i></button>
+                        </div>
+                    </form>
+                    <form method="post" action="${base}" hx-post="${base}" hx-target="#recipe-targets-tab" hx-swap="outerHTML"
+                          hx-confirm="${if (entry.value in losing) "Remove $label? Its uploaded files and codeplug edits go with it." else null}"
+                          data-confirm-label="Remove">
+                        <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                        <input type="hidden" name="index" value="${entry.index}">
+                        <button type="submit" name="op" value="remove" class="btn btn-sm btn-outline-danger" title="Remove"
+                                aria-label="Remove ${label}" disabled="${targets.size == 1}"><i class="bi bi-x-lg"></i></button>
+                    </form>
                 </li>
             @endfor
         </ol>
-    @endif
-    !{val addable = targets.filter { it.on && !form.targets.contains(it.value) }}
-    @if(addable.isNotEmpty())
-        <div class="input-group">
-            <select name="addTarget" class="form-select" aria-label="Target to add">
-                @for(target in addable)
-                    <option value="${target.value}">${target.label}</option>
-                @endfor
-            </select>
-            <button type="button" class="btn btn-outline-primary" hx-post="${targetsAction}?op=add" hx-target="#recipe-form" hx-swap="outerHTML">
-                <i class="bi bi-plus-lg me-1"></i>Add</button>
-        </div>
-    @endif
-    @if(errors["targets"] != null)<div class="text-danger small mt-1">${errors["targets"]}</div>@endif
-    <div class="form-text">Generate writes one codeplug per target, in this order. Changes here are kept when you ${submitLabel.lowercase()}.</div>
-</fieldset>
+        !{val addable = choices.filter { it.on && it.value !in targets }}
+        @if(addable.isNotEmpty())
+            <form method="post" action="${base}" hx-post="${base}" hx-target="#recipe-targets-tab" hx-swap="outerHTML" class="input-group">
+                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                <input type="hidden" name="op" value="add">
+                <select name="addTarget" class="form-select" aria-label="Target to add">
+                    @for(target in addable)<option value="${target.value}">${target.label}</option>@endfor
+                </select>
+                <button type="submit" class="btn btn-outline-primary"><i class="bi bi-plus-lg me-1"></i>Add</button>
+            </form>
+        @endif
+        @if(error != null)<div class="text-danger small mt-2">${error}</div>@endif
+        <div class="form-text">Generate writes one codeplug per target, in this order. Changes here are saved at once.</div>
+    </div>
+</div>

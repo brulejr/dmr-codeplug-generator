@@ -57,9 +57,11 @@ class RecipeTabsIntegrationTest(
     /** Each tab, by the label on its link, and a mark only its own content carries. */
     private val tabs = mapOf(
         "overview" to Tab("", "Overview", "id=\"recipe-target-runs\""),
-        "selection" to Tab("/selection", "Selection", "id=\"recipe-form\""),
+        "selection" to Tab("/selection", "Sources", "id=\"recipe-form\""),
+        "filters" to Tab("/filters", "Filters", "id=\"recipe-filters-form\""),
         "transforms" to Tab("/transforms", "Transforms", "id=\"recipe-transforms\""),
         "targets" to Tab("/targets", "Targets", "id=\"recipe-target-settings\""),
+        "edits" to Tab("/edits", "Edits", "id=\"recipe-edits-intro\""),
         "sharing" to Tab("/sharing", "Sharing", "id=\"recipe-sharing\""),
     )
 
@@ -92,7 +94,7 @@ class RecipeTabsIntegrationTest(
             html shouldContain "Base-file radio"
             // Every tab's link is there; only this one is current.
             tabs.values.forEach { other -> html shouldContain "href=\"/recipes/$id${other.path}\" data-tab=\"" }
-            Regex("aria-current=\"page\"").findAll(html).count() shouldBe 1
+            Regex("data-tab=\"[a-z]+\"\\s+aria-current=\"page\"").findAll(html).count() shouldBe 1
             html shouldContain Regex("data-tab=\"$key\"\\s+aria-current=\"page\">")
             tabs.forEach { (otherKey, other) -> if (otherKey == key) html shouldContain other.mark else html shouldNotContain other.mark }
         }
@@ -111,9 +113,11 @@ class RecipeTabsIntegrationTest(
                 html shouldNotContain "codeplug-preview"
             }
         }
-        // The Selection, Targets and Sharing tabs don't select from the pool: no counts.
-        page(alice, "/recipes/$id/selection") shouldNotContain "repeaters and"
+        // Overview and Selection give the selection's counts; Targets and Sharing don't select from the pool.
         page(alice, "/recipes/$id") shouldContain "repeaters and"
+        page(alice, "/recipes/$id/selection") shouldContain "id=\"recipe-selection-counts\""
+        page(alice, "/recipes/$id/targets") shouldNotContain "recipe-selection-counts"
+        page(alice, "/recipes/$id/sharing") shouldNotContain "recipe-selection-counts"
     }
 
     @Test
@@ -131,14 +135,15 @@ class RecipeTabsIntegrationTest(
         val alice = user()
         val id = recipe(alice)
 
-        // The Selection form: saved, back to Selection; refused, the form again.
+        // The Selection form: saved, the form again saying so (step 13b), or back to Selection without htmx; refused,
+        // the form again.
         mockMvc.post("/recipes/$id") {
             with(alice)
             with(csrf())
             header("HX-Request", "true")
             param("name", "Renamed ${UUID.randomUUID()}")
             param("targets", generic)
-        }.andExpect { header { string("HX-Redirect", "/recipes/$id/selection") } }
+        }.andExpect { status { isOk() } }.andReturn().response.contentAsString shouldContain "data-save-bar-saved"
         mockMvc.post("/recipes/$id") {
             with(alice)
             with(csrf())
@@ -154,16 +159,14 @@ class RecipeTabsIntegrationTest(
         refused shouldContain Regex("data-tab=\"selection\"\\s+aria-current=\"page\">")
         refused shouldContain "is-invalid"
 
-        // The target list's buttons give the form back.
+        // The target list, on Targets (step 13d): saved at once, answering with the tab's content.
         mockMvc.post("/recipes/$id/targets") {
             with(alice)
             with(csrf())
             header("HX-Request", "true")
-            param("name", "Kept")
-            param("targets", generic)
-            param("op", "add")
-            param("addTarget", baseTarget)
-        }.andReturn().response.contentAsString shouldContain "id=\"recipe-form\""
+            param("op", "remove")
+            param("index", "1")
+        }.andReturn().response.contentAsString shouldContain "id=\"recipe-targets-tab\""
 
         // Transforms.
         mockMvc.post("/recipes/$id/transforms") {
@@ -179,19 +182,18 @@ class RecipeTabsIntegrationTest(
         }.andExpect { redirectedUrl("/recipes/$id/transforms") }
 
         // Targets, with the base-file target back on the recipe.
-        mockMvc.post("/recipes/$id") {
+        mockMvc.post("/recipes/$id/targets") {
             with(alice)
             with(csrf())
-            param("name", "Targets again")
-            param("targets", generic)
-            param("targets", baseTarget)
-        }.andExpect { redirectedUrl("/recipes/$id/selection") }
+            param("op", "add")
+            param("addTarget", baseTarget)
+        }.andExpect { redirectedUrl("/recipes/$id/targets") }
         mockMvc.post("/recipes/$id/target-settings") {
             with(alice)
             with(csrf())
             param("target", baseTarget)
             param("param.label", "UPPER")
-        }.andExpect { redirectedUrl("/recipes/$id/targets") }
+        }.andExpect { redirectedUrl("/recipes/$id/targets?target=$baseTarget") }
         val badLabel = mockMvc.post("/recipes/$id/target-settings") {
             with(alice)
             with(csrf())
@@ -205,7 +207,7 @@ class RecipeTabsIntegrationTest(
             with(csrf())
             param("target", baseTarget)
             param("key", "base")
-        }.andExpect { redirectedUrl("/recipes/$id/targets") }
+        }.andExpect { redirectedUrl("/recipes/$id/targets?target=$baseTarget") }
 
         // Sharing answers with its card.
         mockMvc.post("/recipes/$id/shares") {
@@ -350,6 +352,28 @@ class RecipeTabsIntegrationTest(
             it shouldContain "value=\"$baseTarget\""
             it shouldNotContain "name=\"sourceIds\""
         }
+    }
+
+    @Test
+    fun `a setting's help ends in one full stop`() {
+        val alice = user()
+        val id = recipe(alice)
+
+        // qdmr's mic gain help ends in a full stop of its own; the page adds none after it.
+        val html = page(alice, "/recipes/$id/targets?target=$generic")
+        html shouldContain "Unset, 3.</div>"
+        html shouldNotContain "..</div>"
+        // So does a file's: the GD-168's base export help ends in one too.
+        val gd168 = "target-anytone-cps/gd168"
+        val withFile = json.readTree(
+            mockMvc.post("/api/recipes") {
+                with(alice); with(csrf()); contentType = MediaType.APPLICATION_JSON
+                content = """{"name": "Help ${UUID.randomUUID()}", "targets": ["$gd168"]}"""
+            }.andReturn().response.contentAsString,
+        )["id"].asLong()
+        val files = page(alice, "/recipes/$withFile/targets?target=$gd168")
+        files shouldContain "replace their own. Up to"
+        files shouldNotContain Regex("\\.\\. Up to")
     }
 
     @Test
