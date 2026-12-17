@@ -24,6 +24,7 @@ package io.brulejr.web
 
 import io.brulejr.TestcontainersConfiguration
 import io.brulejr.security.TestLogins
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
@@ -83,6 +84,14 @@ class ConsolePagesIntegrationTest(
             page shouldContain "/assets/console.js"
             page shouldContain "name=\"csrf-token\""
         }
+    }
+
+    @Test
+    fun `the sidebar shows the application version from the build info`() {
+        val version = AppVersion.current
+        version shouldNotBe null
+        val page = mockMvc.get("/") { with(user()) }.andReturn().response.contentAsString
+        page shouldContain "class=\"d-block console-version\" title=\"Application version\">v$version</span>"
     }
 
     @Test

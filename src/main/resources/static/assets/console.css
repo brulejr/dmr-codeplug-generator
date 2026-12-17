@@ -73,6 +73,7 @@ body {
   border-bottom: 1px solid rgba(148, 163, 184, .12);
 }
 .console-brand-sub { color: #64748b; }
+.console-version { color: #64748b; font-size: .7rem; line-height: 1.2; }
 .console-logo {
   display: inline-grid;
   place-items: center;
