@@ -191,6 +191,8 @@ class PluginSwitchIntegrationTest(
         val page = mockMvc.get("/recipes/$recipe/transforms") { with(operator) }.andReturn().response.contentAsString
         page shouldContain "Switched off by an admin"
         page shouldNotContain "<option value=\"${SuffixTransform.ID}\">"
+        // The Recipes list says so too.
+        mockMvc.get("/recipes") { with(operator) }.andReturn().response.contentAsString shouldContain "Suffix (test) off</span>"
         mockMvc.put("/api/recipes/$recipe/transforms") {
             with(operator)
             with(csrf())

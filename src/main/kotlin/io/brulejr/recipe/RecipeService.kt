@@ -60,6 +60,67 @@ class RecipeService(
 
     fun recipes(viewer: Account): List<Recipe> = repository.recipes(viewer.id!!)
 
+    /**
+     * The viewer's recipes as the Recipes list shows them (ADR-0048, amendment for 13a): each target
+     * with the required files it lacks and whether it is switched off, a two-line summary of what the
+     * recipe selects and how it shapes it, and its sharing, edits and latest run. One query, and no
+     * selection from the pool.
+     */
+    fun listings(viewer: Account): List<RecipeListingView> {
+        val labels = targets().associate { it.value to it.label }
+        return repository.listings(viewer.id!!).map { listing ->
+            val recipe = listing.recipe
+            RecipeListingView(
+                recipe = recipe,
+                targets = recipe.targets.map { target ->
+                    RecipeListingTarget(
+                        label = labels[target.value] ?: target.value,
+                        loaded = labels.containsKey(target.value),
+                        on = pluginService.isEnabled(target.targetPluginId),
+                        missingFiles = specs(target).filter { it.type is ParameterType.Upload && it.required }
+                            .filterNot { "${target.value} ${it.key}" in listing.files }.map { it.label },
+                    )
+                },
+                selects = summary(recipe),
+                offTransforms = recipe.spec.transforms.map { it.pluginId }.distinct()
+                    .filterNot(pluginService::isEnabled).map { pluginService.descriptor(it)?.name ?: it },
+                shareCount = listing.shareCount,
+                edited = listing.edited,
+                lastRun = listing.lastRun,
+            )
+        }
+    }
+
+    /** Where a recipe selects from and how it shapes it, a line each, from its spec alone. */
+    private fun summary(recipe: Recipe): List<String> {
+        val selection = recipe.spec.selection
+        val where = buildList {
+            add(
+                when {
+                    selection.regions.isNotEmpty() -> selection.regions.joinToString(", ") { Places.shortRegion(it) ?: it }
+                    selection.country != null -> selection.country
+                    else -> "Everywhere"
+                },
+            )
+            if (selection.sourceIds.isNotEmpty()) add("${selection.sourceIds.size} source${if (selection.sourceIds.size == 1) "" else "s"}")
+            if (selection.networks.isNotEmpty()) add(selection.networks.joinToString(", "))
+            if (selection.modes.size == 1) add("${selection.modes.single()} only")
+            if (!selection.includeSimplex) add("no simplex")
+        }
+        val contacts = recipe.spec.contacts
+        val shape = buildList {
+            val steps = recipe.spec.transforms
+            add(if (steps.isEmpty()) "No transforms" else steps.joinToString(" → ") { pluginService.descriptor(it.pluginId)?.name ?: it.pluginId })
+            if (contacts.enabled) {
+                add(
+                    "contacts " + (if (contacts.countries.isEmpty()) "everywhere" else contacts.countries.joinToString(", ")) +
+                        (contacts.limit?.let { " (max ${"%,d".format(it)})" } ?: ""),
+                )
+            }
+        }
+        return listOf(where.joinToString(" · "), shape.joinToString(" · "))
+    }
+
     /** @throws NoSuchElementException if it is not the viewer's */
     fun recipe(viewer: Account, id: Long): Recipe = repository.recipe(viewer.id!!, id) ?: throw NoSuchElementException("no recipe $id")
 

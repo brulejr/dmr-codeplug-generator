@@ -129,5 +129,20 @@ new-recipe page over moving the whole form to a page of its own:
    page's header list each target as a bullet rather than joined by commas; the shared recipe
    page's header too.
 
+5. **More in the Recipes list** (the owner asked, 2026-12-17, as the table was sparse). Each of
+   the owner's recipes shows, from one query (`RecipeRepository.listings`, reading the share,
+   edit, file and run tables beside the recipe, as the admin pages count across features,
+   ADR-0036), and never a selection from the pool:
+    - under its name, badges for how many people it is **shared** with, **edited** when its
+      codeplug has hand edits, and each of its transforms **switched off** by an admin;
+    - on each target's bullet, **not loaded** or **off**, and each **required file not
+      uploaded** yet, the reasons a generation would fail;
+    - **Selects**, two lines built from the recipe alone: where (regions, else the country,
+      else Everywhere; the sources when chosen, networks, one mode, no simplex) and how (the
+      transform chain by name; contacts with their countries and limit);
+    - **Last generated**: the latest run's outcome and time, linking to the run, or Never.
+
+   The Shared with me table stays as it was, the targets as bullets aside.
+
 This keeps one form per thing: everything past the name and targets is edited where it will
 always be edited, the recipe's tabs.

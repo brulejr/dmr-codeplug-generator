@@ -38,6 +38,7 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
 
@@ -51,6 +52,7 @@ class RecipeTabsIntegrationTest(
 ) {
     private val baseTarget = "${BaseFileTarget.ID}/${BaseFileTarget.PROFILE}"
     private val generic = "target-qdmr/qdmr-generic"
+    private val dm32uv = "target-dm32uv-cps/dm32uv"
 
     /** Each tab, by the label on its link, and a mark only its own content carries. */
     private val tabs = mapOf(
@@ -215,15 +217,69 @@ class RecipeTabsIntegrationTest(
     }
 
     @Test
-    fun `the list has New recipe and no form, with each recipe's targets as bullets`() {
+    fun `the list has New recipe and no form, with what each recipe is and how it last went`() {
         val alice = user()
-        val name = "Listed ${UUID.randomUUID()}"
-        recipe(alice, name)
+        mockMvc.post("/profile") { with(alice); with(csrf()); param("callsign", "N0CALL"); param("dmrId", "1234567") }
+        val bare = "Bare ${UUID.randomUUID()}"
+        recipe(alice, bare)
+        val busy = "Busy ${UUID.randomUUID()}"
+        val id = json.readTree(
+            mockMvc.post("/api/recipes") {
+                with(alice)
+                with(csrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"name": "$busy", "targets": ["$generic", "$baseTarget", "$dm32uv"], "regions": "VT, NH",
+                    "networks": "BrandMeister", "modes": ["DMR"], "includeSimplex": false, "contactsEnabled": true, "contactCountries": "US",
+                    "contactLimit": "5000"}"""
+            }.andExpect { status { isCreated() } }.andReturn().response.contentAsString,
+        )["id"].asLong()
+        mockMvc.put("/api/recipes/$id/transforms") {
+            with(alice); with(csrf()); contentType = MediaType.APPLICATION_JSON
+            content = """[{"pluginId": "transform-names", "params": {}}]"""
+        }.andExpect { status { isOk() } }
+        val bob = "bob-${UUID.randomUUID()}"
+        page(TestLogins.operator(bob), "/recipes")
+        mockMvc.put("/api/recipes/$id/shares/user-$bob") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
+        mockMvc.put("/api/recipes/$id/codeplug/edits/settings/radio") {
+            with(alice); with(csrf()); param("layer", dm32uv)
+            contentType = MediaType.APPLICATION_JSON; content = """{"squelch": "5"}"""
+        }.andExpect { status { isOk() } }
+        val run = mockMvc.post("/recipes/$id/generations") { with(alice); with(csrf()); header("HX-Request", "true"); param("target", generic) }
+            .andReturn().response.getHeader("HX-Redirect")!!.substringAfterLast('/').toLong()
+        val status = finished(alice, run)
 
         val list = page(alice, "/recipes")
         list shouldContain "href=\"/recipes/new\""
         list shouldNotContain "id=\"recipe-form\""
-        list shouldContain Regex("$name</a></td>\\s*<td><ul class=\"mb-0 ps-3\"><li>[^<]*Any radio qdmr supports</li><li>[^<]*Base-file radio</li></ul></td>")
+        val bareRow = row(list, bare)
+        bareRow shouldContain Regex("<li>[^<]*Any radio qdmr supports\\s*</li>")
+        bareRow shouldContain "No Base file uploaded"
+        bareRow shouldContain "Everywhere"
+        bareRow shouldContain "Zones → Names → Scan lists → Order"
+        bareRow shouldContain "Never"
+        bareRow shouldNotContain "bi-people"
+        bareRow shouldNotContain "edited</span>"
+
+        val busyRow = row(list, busy)
+        busyRow shouldContain "VT, NH · BrandMeister · DMR only · no simplex"
+        busyRow shouldContain "Names · contacts US (max 5,000)"
+        busyRow shouldContain "<i class=\"bi bi-people me-1\"></i>1</span>"
+        busyRow shouldContain "edited</span>"
+        busyRow shouldContain "href=\"/generations/$run\""
+        // Whatever the run's outcome (an empty pool may fail it), the list says which.
+        busyRow shouldContain if (status == "SUCCEEDED") "bi-check-circle-fill" else "bi-x-circle-fill me-1\"></i>Failed"
+    }
+
+    /** The list's row for the recipe named [name]. */
+    private fun row(list: String, name: String): String = list.substringAfter(">$name</a>").substringBefore("</tr>")
+
+    private fun finished(login: OidcLoginRequestPostProcessor, runId: Long): String {
+        repeat(100) {
+            val status = json.readTree(mockMvc.get("/api/generations/$runId") { with(login) }.andReturn().response.contentAsString)["status"].asString()
+            if (status !in setOf("QUEUED", "RUNNING")) return status
+            Thread.sleep(100)
+        }
+        error("generation $runId did not finish")
     }
 
     @Test

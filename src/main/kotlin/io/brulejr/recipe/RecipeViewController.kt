@@ -54,7 +54,7 @@ class RecipeViewController(
     fun recipes(authentication: Authentication, csrf: CsrfToken, model: Model): String {
         val viewer = viewer(authentication)
         model.addAttribute("page", PageContext.of(authentication, csrf))
-        model.addAttribute("recipes", recipeService.recipes(viewer))
+        model.addAttribute("recipes", recipeService.listings(viewer))
         model.addAttribute("shared", recipeService.sharedWithMe(viewer))
         model.addAttribute("targetLabels", recipeService.targets().associate { it.value to it.label })
         return "recipe/recipes"

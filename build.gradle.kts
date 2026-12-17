@@ -119,3 +119,10 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
         systemProperty("spring.profiles.active", "dev")
     }
 }
+
+// The tests keep recipe files under build/test-recipe-files. Each run starts with an empty
+// database, so recipe ids repeat across runs: an earlier run's files must not pass for this one's.
+tasks.named<Test>("test") {
+    val recipeFiles = layout.buildDirectory.dir("test-recipe-files")
+    doFirst { recipeFiles.get().asFile.deleteRecursively() }
+}

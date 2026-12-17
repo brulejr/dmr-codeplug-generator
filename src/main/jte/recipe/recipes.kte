@@ -19,11 +19,11 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
-@import io.brulejr.recipe.Recipe
+@import io.brulejr.recipe.RecipeListingView
 @import io.brulejr.recipe.SharedRecipe
 @import io.brulejr.web.PageContext
 @param page: PageContext
-@param recipes: List<Recipe>
+@param recipes: List<RecipeListingView>
 @param shared: List<SharedRecipe> = emptyList()
 @param targetLabels: Map<String, String>
 
@@ -43,12 +43,45 @@
             <div class="card">
                 <div class="table-responsive">
                     <table class="table table-hover table-striped">
-                        <thead><tr><th>Name</th><th>Targets</th><th>Updated</th></tr></thead>
+                        <thead><tr><th>Name</th><th>Targets</th><th>Selects</th><th>Last generated</th><th>Updated</th></tr></thead>
                         <tbody>
-                        @for(recipe in recipes)
+                        @for(row in recipes)
+                            !{val recipe = row.recipe}
                             <tr data-href="/recipes/${recipe.id}">
-                                <td><a class="fw-semibold text-decoration-none" href="/recipes/${recipe.id}">${recipe.name}</a></td>
-                                <td><ul class="mb-0 ps-3">@for(target in recipe.targets)<li>${targetLabels[target.value] ?: target.value}</li>@endfor</ul></td>
+                                <td>
+                                    <a class="fw-semibold text-decoration-none" href="/recipes/${recipe.id}">${recipe.name}</a>
+                                    @if(row.shareCount > 0 || row.edited || row.offTransforms.isNotEmpty())
+                                        <div class="d-flex flex-wrap gap-1 mt-1">
+                                            @if(row.shareCount > 0)<span class="badge text-bg-secondary" title="Shared with ${row.shareCount} ${if (row.shareCount == 1) "person" else "people"}"><i class="bi bi-people me-1"></i>${row.shareCount}</span>@endif
+                                            @if(row.edited)<span class="badge text-bg-info" title="Its codeplug has hand edits"><i class="bi bi-pencil-square me-1"></i>edited</span>@endif
+                                            @for(name in row.offTransforms)<span class="badge text-bg-warning" title="Transform switched off by an admin: generating fails until it is removed">${name} off</span>@endfor
+                                        </div>
+                                    @endif
+                                </td>
+                                <td>
+                                    <ul class="mb-0 ps-3">
+                                        @for(target in row.targets)
+                                            <li>${target.label}@if(!target.loaded)<span class="badge text-bg-danger ms-1">not loaded</span>@elseif(!target.on)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">off</span>@endif
+                                                @for(missing in target.missingFiles)<span class="d-block small text-warning-emphasis"><i class="bi bi-exclamation-triangle me-1"></i>No ${missing} uploaded</span>@endfor
+                                            </li>
+                                        @endfor
+                                    </ul>
+                                </td>
+                                <td class="small">
+                                    <div>${row.selects.first()}</div>
+                                    <div class="text-body-secondary">${row.selects.last()}</div>
+                                </td>
+                                <td class="small text-nowrap">
+                                    !{val run = row.lastRun}
+                                    @if(run == null)
+                                        <span class="text-body-secondary">Never</span>
+                                    @else
+                                        <a href="/generations/${run.id}" class="text-decoration-none ${if (run.failed) "text-danger" else if (run.succeeded) "text-success" else "text-body-secondary"}"
+                                           title="${run.status.lowercase().replaceFirstChar { it.uppercase() }}">
+                                            @if(run.failed)<i class="bi bi-x-circle-fill me-1"></i>Failed @elseif(run.succeeded)<i class="bi bi-check-circle-fill me-1"></i>@else<i class="bi bi-hourglass-split me-1"></i>Running @endif@template.ui.time(instant = run.at, relative = true)
+                                        </a>
+                                    @endif
+                                </td>
                                 <td class="small text-nowrap text-body-secondary">@template.ui.time(instant = recipe.updatedAt, relative = true)</td>
                             </tr>
                         @endfor
