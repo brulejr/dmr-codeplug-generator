@@ -27,6 +27,7 @@
 @param preview: CodeplugPreview?
 @param error: String?
 @param budget: Int
+@param editable: Boolean = true
 
 <%-- The recipe's codeplug in one of its views (ADR-0032, ADR-0044), swapped into the Codeplug card's #codeplug-preview. --%>
 <div class="card-body pb-0 d-flex gap-2">
@@ -38,9 +39,11 @@
             <option value="${option.value}" selected="${option.value == view.value}">${option.label}@if(option.edited) (edited)@endif</option>
         @endfor
     </select>
-    <%-- A radio's view edits that radio's layer; raw and common edit the common one. --%>
+    <%-- A radio's view edits that radio's layer; raw and common edit the common one. Only the owner edits. --%>
+    @if(editable)
     <a href="/recipes/${recipeId}/codeplug/edit${if (view.radio) "?layer=" + java.net.URLEncoder.encode(view.value, Charsets.UTF_8) else ""}"
        class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-pencil-square me-1"></i>Edit</a>
+    @endif
 </div>
 <%-- Hand edits of the codeplug (ADR-0045): which layers hold some, and which of them this view shows (a radio's
      view shows the common layer's and its own), so they aren't a surprise in the views or the files. --%>

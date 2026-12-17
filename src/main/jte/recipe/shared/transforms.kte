@@ -1,0 +1,59 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.recipe.RecipeTargetPreview
+@import io.brulejr.recipe.SharedRecipe
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param shared: SharedRecipe
+@param headerTargets: List<RecipeTargetPreview>
+@param copyError: String? = null
+@param transformNames: Map<String, String>
+<%-- A shared recipe's Transforms tab (ADR-0048, decision 8): the chain with each step's settings, read-only, and the
+     Codeplug beside it. --%>
+!{val recipe = shared.recipe}
+@template.recipe.frame(page = page, recipe = recipe, tab = "transforms", targets = headerTargets, shared = shared, copyError = copyError, content = @`
+    <div class="row g-4">
+        <div class="col-xl-5">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-shuffle"></i>Transforms</div>
+                <div class="card-body">
+                    @if(recipe.spec.transforms.isEmpty())
+                        <p class="small text-body-secondary mb-0">No transforms: channels keep the names and order the pool gives them, in one zone.</p>
+                    @else
+                        <ol class="list-unstyled mb-0" id="shared-recipe-transforms">
+                            @for(entry in recipe.spec.transforms.withIndex())
+                                <li class="border rounded p-3 mb-2 d-flex gap-2">
+                                    <span class="badge text-bg-secondary align-self-start">${entry.index + 1}</span>
+                                    <span><span class="fw-semibold d-block">${transformNames[entry.value.pluginId] ?: entry.value.pluginId}</span>
+                                        <span class="small text-body-secondary">@if(entry.value.params.isEmpty())Default settings@else${entry.value.params.entries.joinToString(", ") { it.key + ": " + it.value }}@endif</span></span>
+                                </li>
+                            @endfor
+                        </ol>
+                    @endif
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-7">
+            @template.recipe.codeplugCard(recipeId = recipe.id)
+        </div>
+    </div>
+`)

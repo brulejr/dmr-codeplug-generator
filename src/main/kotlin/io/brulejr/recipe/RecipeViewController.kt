@@ -154,7 +154,7 @@ class RecipeViewController(
         model: Model,
     ): String {
         val viewer = viewer(authentication)
-        val recipe = ownRecipe(viewer, id) ?: return sharedView(authentication, csrf, viewer, id, null, model)
+        val recipe = ownRecipe(viewer, id) ?: return sharedView(authentication, csrf, viewer, id, null, model, "selection")
         selectionModel(authentication, csrf, viewer, recipe, RecipeForm.of(recipe), emptyMap(), model)
         model.addAttribute("preview", recipeService.preview(viewer, recipe))
         model.addAttribute("created", created == true)
@@ -187,7 +187,7 @@ class RecipeViewController(
         model: Model,
     ): String {
         val viewer = viewer(authentication)
-        val recipe = ownRecipe(viewer, id) ?: return sharedView(authentication, csrf, viewer, id, null, model)
+        val recipe = ownRecipe(viewer, id) ?: return sharedView(authentication, csrf, viewer, id, null, model, "transforms")
         transformsModel(authentication, csrf, recipe, model)
         if (edit != null) editStep(recipe, edit, model)
         return TRANSFORMS
@@ -234,7 +234,7 @@ class RecipeViewController(
         model: Model,
     ): String {
         val viewer = viewer(authentication)
-        val recipe = ownRecipe(viewer, id) ?: return sharedView(authentication, csrf, viewer, id, null, model)
+        val recipe = ownRecipe(viewer, id) ?: return sharedView(authentication, csrf, viewer, id, null, model, "targets")
         targetsModel(authentication, csrf, recipe, model)
         model.addAttribute("selected", target)
         return TARGETS
@@ -260,7 +260,9 @@ class RecipeViewController(
     @GetMapping("/recipes/{id}/sharing")
     fun sharingTab(authentication: Authentication, csrf: CsrfToken, @PathVariable id: Long, model: Model): String {
         val viewer = viewer(authentication)
-        val recipe = ownRecipe(viewer, id) ?: return sharedView(authentication, csrf, viewer, id, null, model)
+        // A recipe shared with the viewer has no Sharing tab (ADR-0048, decision 8): its Overview instead.
+        val recipe = ownRecipe(viewer, id) ?: return recipeService.shared(viewer, id)?.let { "redirect:/recipes/$id" }
+            ?: throw NoSuchElementException("no recipe $id")
         sharingModel(authentication, csrf, recipe, recipeService.shares(viewer, id), null, model)
         return SHARING
     }
@@ -482,20 +484,38 @@ class RecipeViewController(
         return "recipe/sharing"
     }
 
-    /** A recipe someone shared with the viewer, read-only, with its Codeplug built from the viewer's pool. */
-    private fun sharedView(authentication: Authentication, csrf: CsrfToken, viewer: Account, id: Long, copyError: String?, model: Model): String {
+    /**
+     * A recipe someone shared with the viewer, on its [tab] read-only (ADR-0039, ADR-0048 decision 8), its counts and
+     * Codeplug built from the viewer's own pool.
+     */
+    private fun sharedView(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        viewer: Account,
+        id: Long,
+        copyError: String?,
+        model: Model,
+        tab: String = "overview",
+    ): String {
         val shared = recipeService.shared(viewer, id) ?: throw NoSuchElementException("no recipe $id")
         val recipe = shared.recipe
-        val visible = recipeService.sources(viewer).associate { it.source.id to it.source.name }
-        val selected = recipe.spec.selection.sourceIds
         model.addAttribute("page", PageContext.of(authentication, csrf))
         model.addAttribute("shared", shared)
-        model.addAttribute("preview", recipeService.preview(viewer, recipe))
-        model.addAttribute("sourceNames", selected.mapNotNull { visible[it] })
-        model.addAttribute("unseenSources", selected.count { it !in visible })
-        model.addAttribute("transformNames", recipeService.transformChoices().associate { it.id to it.name })
+        model.addAttribute("headerTargets", recipeService.targetPreviews(recipe))
         model.addAttribute("copyError", copyError)
-        return "recipe/shared"
+        when (tab) {
+            "selection" -> {
+                val visible = recipeService.sources(viewer).associate { it.source.id to it.source.name }
+                val selected = recipe.spec.selection.sourceIds
+                model.addAttribute("preview", recipeService.preview(viewer, recipe))
+                model.addAttribute("sourceNames", selected.mapNotNull { visible[it] })
+                model.addAttribute("unseenSources", selected.count { it !in visible })
+            }
+            "transforms" -> model.addAttribute("transformNames", recipeService.transformChoices().associate { it.id to it.name })
+            "targets" -> model.addAttribute("views", recipeService.targetSettings(recipe))
+            else -> model.addAttribute("preview", recipeService.preview(viewer, recipe))
+        }
+        return "recipe/shared/" + (if (tab in SHARED_TABS) tab else "overview")
     }
 
     private fun newModel(authentication: Authentication, csrf: CsrfToken, model: Model, form: RecipeForm, errors: Map<String, String>) {
@@ -586,6 +606,8 @@ class RecipeViewController(
     private fun viewer(authentication: Authentication): Account = accountService.currentAccount(LoginIdentity.of(authentication))
 
     private companion object {
+        val SHARED_TABS = setOf("overview", "selection", "transforms", "targets")
+
         const val NEW_RECIPE = "recipe/newRecipe"
         const val OVERVIEW = "recipe/tab/overview"
         const val SELECTION = "recipe/tab/selection"

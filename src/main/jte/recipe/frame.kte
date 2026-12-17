@@ -21,15 +21,19 @@
 --%>
 @import io.brulejr.recipe.Recipe
 @import io.brulejr.recipe.RecipeTargetPreview
+@import io.brulejr.recipe.SharedRecipe
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param recipe: Recipe
 @param tab: String
 @param targets: List<RecipeTargetPreview>
 @param content: gg.jte.Content
+@param shared: SharedRecipe? = null
+@param copyError: String? = null
 <%-- The recipe page's header and tabs (ADR-0048): each tab is its own URL, a plain link the layout boosts, so
      changing tab is an htmx swap with the URL pushed. Only the current tab is rendered. console.js marks the current tab
-     while a form on it has unsaved changes. --%>
+     while a form on it has unsaved changes. A recipe [shared] with the viewer has the same tabs read-only, without
+     Sharing (decision 8). --%>
 !{val base = "/recipes/" + recipe.id}
 !{val tabs = listOf(
     Triple("overview", base, "bi-play-circle") to "Overview",
@@ -39,9 +43,12 @@
     Triple("sharing", "$base/sharing", "bi-people") to "Sharing",
 )}
 @template.layout(title = recipe.name, active = "recipes", page = page, content = @`
-    @template.recipe.header(page = page, recipe = recipe, targets = targets)
+    @template.recipe.header(page = page, recipe = recipe, targets = targets, shared = shared)
+    @if(copyError != null)
+        <div class="alert alert-danger" role="alert" id="recipe-copy-error">${copyError}</div>
+    @endif
     <ul class="nav nav-tabs mb-4" id="recipe-tabs" aria-label="Recipe">
-        @for(entry in tabs)
+        @for(entry in tabs.filter { shared == null || it.first.first != "sharing" })
             !{val (key, href, icon) = entry.first}
             <li class="nav-item">
                 <a class="nav-link ${if (key == tab) "active" else ""}" href="${href}" data-tab="${key}"

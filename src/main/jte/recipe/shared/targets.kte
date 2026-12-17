@@ -1,0 +1,64 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.recipe.TargetSettingsView
+@import io.brulejr.recipe.RecipeTargetPreview
+@import io.brulejr.recipe.SharedRecipe
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param shared: SharedRecipe
+@param headerTargets: List<RecipeTargetPreview>
+@param copyError: String? = null
+@param views: List<TargetSettingsView>
+<%-- A shared recipe's Targets tab (ADR-0048, decision 8): its targets in order, each with its settings' values,
+     read-only. The owner's uploaded files are private (ADR-0039): only whether a target takes one is said. --%>
+!{val recipe = shared.recipe}
+!{val byTarget = views.associateBy { it.target }}
+@template.recipe.frame(page = page, recipe = recipe, tab = "targets", targets = headerTargets, shared = shared, copyError = copyError, content = @`
+    <div class="row">
+        <div class="col-xl-8">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-broadcast"></i>Targets</div>
+                <ol class="list-group list-group-flush list-group-numbered" id="shared-recipe-targets">
+                    @for(target in headerTargets)
+                        !{val view = byTarget[target.value]}
+                        <li class="list-group-item">
+                            <span class="fw-semibold">${target.label}</span>
+                            @if(!target.loaded)<span class="badge text-bg-danger ms-1">not loaded</span>@elseif(!target.on)<span class="badge text-bg-warning ms-1">off</span>@endif
+                            @if(view != null && view.values.isNotEmpty())
+                                <dl class="row small mb-0 mt-2">
+                                    @for(spec in view.values)
+                                        <dt class="col-sm-5 fw-normal text-body-secondary">${spec.label}</dt>
+                                        <dd class="col-sm-7 mb-1">${view.saved[spec.key] ?: (spec.default?.let { "Default ($it)" } ?: "Unset")}</dd>
+                                    @endfor
+                                </dl>
+                            @endif
+                            @if(view != null && view.uploads.isNotEmpty())
+                                <p class="small text-body-secondary mb-0 mt-2"><i class="bi bi-lock me-1"></i>Takes ${view.uploads.joinToString(", ") { it.label.lowercase() }}:
+                                    the owner's file stays theirs, so a copy needs your own.</p>
+                            @endif
+                        </li>
+                    @endfor
+                </ol>
+            </div>
+        </div>
+    </div>
+`)

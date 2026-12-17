@@ -105,9 +105,13 @@ class RecipeShareIntegrationTest(
         seen["counts"]["repeaters"].asInt() shouldBe 1
         seen.toString() shouldContain "Openton $tag"
         seen.toString() shouldNotContain "Secretville"
-        val page = mockMvc.get("/recipes/$recipe") { with(bob) }.andReturn().response.contentAsString
-        page shouldContain "Open $tag"
-        page shouldContain "and 1 you cannot see"
+        // The shared page's tabs (ADR-0048, decision 8): the sources on Selection, the targets without the owner's file.
+        val page = listOf("", "/selection", "/transforms", "/targets")
+            .joinToString("") { mockMvc.get("/recipes/$recipe$it") { with(bob) }.andReturn().response.contentAsString }
+        mockMvc.get("/recipes/$recipe/selection") { with(bob) }.andReturn().response.contentAsString.let {
+            it shouldContain "Open $tag"
+            it shouldContain "and 1 you cannot see"
+        }
         page shouldNotContain "Private $tag"
         page shouldNotContain "Secretville"
         page shouldNotContain "made-up-base.txt"
