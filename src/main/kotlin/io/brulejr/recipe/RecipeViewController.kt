@@ -49,10 +49,22 @@ class RecipeViewController(
     private val accountService: AccountService,
 ) {
 
+    /** The viewer's recipes and those shared with them; a new one starts from New recipe (ADR-0048). */
     @GetMapping("/recipes")
     fun recipes(authentication: Authentication, csrf: CsrfToken, model: Model): String {
-        recipesModel(authentication, csrf, model, RecipeForm.NEW.copy(targets = listOfNotNull(recipeService.targets().firstOrNull()?.value)), emptyMap())
+        val viewer = viewer(authentication)
+        model.addAttribute("page", PageContext.of(authentication, csrf))
+        model.addAttribute("recipes", recipeService.recipes(viewer))
+        model.addAttribute("shared", recipeService.sharedWithMe(viewer))
+        model.addAttribute("targetLabels", recipeService.targets().associate { it.value to it.label })
         return "recipe/recipes"
+    }
+
+    /** The new-recipe page: a name and targets, the first target offered to start with. */
+    @GetMapping("/recipes/new")
+    fun newRecipe(authentication: Authentication, csrf: CsrfToken, model: Model): String {
+        newModel(authentication, csrf, model, RecipeForm(targets = listOfNotNull(recipeService.targets().firstOrNull { it.on }?.value)), emptyMap())
+        return NEW_RECIPE
     }
 
     @PostMapping("/recipes")
@@ -64,10 +76,12 @@ class RecipeViewController(
         response: HttpServletResponse,
         model: Model,
     ): String {
-        val result = recipeService.create(viewer(authentication), form)
-        result.recipe?.let { return redirect(htmx, response, "/recipes/${it.id}") }
-        recipesModel(authentication, csrf, model, form, result.errors)
-        return if (htmx == null) "recipe/recipes" else "recipe/recipeForm"
+        // Only the name and targets come from the form; the selection starts from the defaults and is
+        // chosen next, on the new recipe's Selection tab.
+        val result = recipeService.create(viewer(authentication), RecipeForm.NEW.copy(name = form.name, targets = form.targets))
+        result.recipe?.let { return redirect(htmx, response, "/recipes/${it.id}/selection?created=true") }
+        newModel(authentication, csrf, model, form, result.errors)
+        return if (htmx == null) NEW_RECIPE else "recipe/newRecipeForm"
     }
 
     /** The new-recipe form with a target added, removed or moved; nothing is saved yet. */
@@ -81,8 +95,8 @@ class RecipeViewController(
         @RequestParam(required = false) addTarget: String?,
         model: Model,
     ): String {
-        recipesModel(authentication, csrf, model, recipeService.changeTargets(form, op, index, addTarget), emptyMap())
-        return "recipe/recipeForm"
+        newModel(authentication, csrf, model, recipeService.changeTargets(form, op, index, addTarget), emptyMap())
+        return "recipe/newRecipeForm"
     }
 
     /** A recipe's form with a target added, removed or moved; saved only with the form. */
@@ -125,10 +139,17 @@ class RecipeViewController(
 
     /** The Selection tab: the recipe's name, targets and what it selects (ADR-0048). */
     @GetMapping("/recipes/{id}/selection")
-    fun selectionTab(authentication: Authentication, csrf: CsrfToken, @PathVariable id: Long, model: Model): String {
+    fun selectionTab(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestParam(required = false) created: Boolean?,
+        model: Model,
+    ): String {
         val viewer = viewer(authentication)
         val recipe = ownRecipe(viewer, id) ?: return sharedView(authentication, csrf, viewer, id, null, model)
         selectionModel(authentication, csrf, viewer, recipe, RecipeForm.of(recipe), emptyMap(), model)
+        model.addAttribute("created", created == true)
         return SELECTION
     }
 
@@ -371,20 +392,11 @@ class RecipeViewController(
         return "recipe/shared"
     }
 
-    private fun recipesModel(authentication: Authentication, csrf: CsrfToken, model: Model, form: RecipeForm, errors: Map<String, String>) {
-        val viewer = viewer(authentication)
-        val targets = recipeService.targets()
+    private fun newModel(authentication: Authentication, csrf: CsrfToken, model: Model, form: RecipeForm, errors: Map<String, String>) {
         model.addAttribute("page", PageContext.of(authentication, csrf))
-        model.addAttribute("recipes", recipeService.recipes(viewer))
-        model.addAttribute("shared", recipeService.sharedWithMe(viewer))
-        model.addAttribute("targetLabels", targets.associate { it.value to it.label })
-        model.addAttribute("targets", targets)
-        model.addAttribute("sources", recipeService.sources(viewer))
+        model.addAttribute("targets", recipeService.targets())
         model.addAttribute("form", form)
         model.addAttribute("errors", errors)
-        model.addAttribute("action", "/recipes")
-        model.addAttribute("targetsAction", "/recipes/targets")
-        model.addAttribute("submitLabel", "Create")
     }
 
     private fun ownRecipe(viewer: Account, id: Long): Recipe? = runCatching { recipeService.recipe(viewer, id) }.getOrNull()
@@ -459,6 +471,7 @@ class RecipeViewController(
     private fun viewer(authentication: Authentication): Account = accountService.currentAccount(LoginIdentity.of(authentication))
 
     private companion object {
+        const val NEW_RECIPE = "recipe/newRecipe"
         const val OVERVIEW = "recipe/tab/overview"
         const val SELECTION = "recipe/tab/selection"
         const val TRANSFORMS = "recipe/tab/transforms"

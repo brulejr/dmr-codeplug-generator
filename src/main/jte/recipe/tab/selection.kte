@@ -33,8 +33,14 @@
 @param targets: List<TargetChoice>
 @param sources: List<SourceListing>
 @param targetsAction: String
+@param created: Boolean = false
 <%-- The recipe's Selection tab (ADR-0048): its name, targets and what it selects from the pool. --%>
 @template.recipe.frame(page = page, recipe = recipe, tab = "selection", targets = headerTargets, content = @`
+    @if(created)
+        <div class="alert alert-success" role="alert" id="recipe-created">
+            <i class="bi bi-check-circle me-1"></i>Created. Now choose what it selects from your pool, then save.
+        </div>
+    @endif
     <div class="row">
         <div class="col-xl-8">
             <div class="card">

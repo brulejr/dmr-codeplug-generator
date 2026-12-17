@@ -19,21 +19,13 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
-@import io.brulejr.ingest.SourceListing
 @import io.brulejr.recipe.Recipe
 @import io.brulejr.recipe.SharedRecipe
-@import io.brulejr.recipe.RecipeForm
-@import io.brulejr.recipe.TargetChoice
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param recipes: List<Recipe>
 @param shared: List<SharedRecipe> = emptyList()
 @param targetLabels: Map<String, String>
-@param form: RecipeForm
-@param errors: Map<String, String>
-@param targets: List<TargetChoice>
-@param sources: List<SourceListing>
-@param targetsAction: String
 
 @template.layout(title = "Recipes", active = "recipes", page = page, content = @`
     <div class="page-header">
@@ -42,9 +34,12 @@
             <p class="lead-text">What goes into a codeplug and which radio software it is written for. Generate one
                 from its recipe's page.</p>
         </div>
+        <div class="actions">
+            <a href="/recipes/new" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>New recipe</a>
+        </div>
     </div>
     <div class="row g-4">
-        <div class="col-xl-8">
+        <div class="col-12">
             <div class="card">
                 <div class="table-responsive">
                     <table class="table table-hover table-striped">
@@ -53,7 +48,7 @@
                         @for(recipe in recipes)
                             <tr data-href="/recipes/${recipe.id}">
                                 <td><a class="fw-semibold text-decoration-none" href="/recipes/${recipe.id}">${recipe.name}</a></td>
-                                <td>${recipe.targets.joinToString(", ") { targetLabels[it.value] ?: it.value }}</td>
+                                <td><ul class="mb-0 ps-3">@for(target in recipe.targets)<li>${targetLabels[target.value] ?: target.value}</li>@endfor</ul></td>
                                 <td class="small text-nowrap text-body-secondary">@template.ui.time(instant = recipe.updatedAt, relative = true)</td>
                             </tr>
                         @endfor
@@ -61,7 +56,7 @@
                     </table>
                 </div>
                 @if(recipes.isEmpty())
-                    @template.ui.empty(icon = "bi-journal-text", heading = "No recipes yet", text = "Create one beside this list.")
+                    @template.ui.empty(icon = "bi-journal-text", heading = "No recipes yet", text = "Create one with New recipe.")
                 @endif
             </div>
             <div class="card mt-4" id="shared-recipes">
@@ -79,22 +74,13 @@
                                 <tr data-href="/recipes/${item.recipe.id}">
                                     <td><a class="fw-semibold text-decoration-none" href="/recipes/${item.recipe.id}">${item.recipe.name}</a></td>
                                     <td>${item.ownerName}</td>
-                                    <td>${item.recipe.targets.joinToString(", ") { targetLabels[it.value] ?: it.value }}</td>
+                                    <td><ul class="mb-0 ps-3">@for(target in item.recipe.targets)<li>${targetLabels[target.value] ?: target.value}</li>@endfor</ul></td>
                                 </tr>
                             @endfor
                             </tbody>
                         </table>
                     </div>
                 @endif
-            </div>
-        </div>
-        <div class="col-xl-4">
-            <div class="card">
-                <div class="card-header"><i class="bi bi-plus-lg"></i>New recipe</div>
-                <div class="card-body">
-                    @template.recipe.recipeForm(page = page, action = "/recipes", targetsAction = targetsAction, submitLabel = "Create",
-                        form = form, errors = errors, targets = targets, sources = sources)
-                </div>
             </div>
         </div>
     </div>

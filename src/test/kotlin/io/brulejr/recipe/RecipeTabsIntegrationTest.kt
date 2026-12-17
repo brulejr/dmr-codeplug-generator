@@ -41,7 +41,7 @@ import org.springframework.test.web.servlet.post
 import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
 
-/** Step 13a: the recipe page in tabs, each its own URL (ADR-0048). */
+/** Step 13a: the recipe page in tabs, each its own URL, and the short new-recipe page (ADR-0048). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration::class, BaseFileTargetConfiguration::class)
@@ -212,6 +212,88 @@ class RecipeTabsIntegrationTest(
             header("HX-Request", "true")
             param("username", "nobody-${UUID.randomUUID()}")
         }.andExpect { status { isOk() } }.andReturn().response.contentAsString shouldContain "id=\"recipe-sharing\""
+    }
+
+    @Test
+    fun `the list has New recipe and no form, with each recipe's targets as bullets`() {
+        val alice = user()
+        val name = "Listed ${UUID.randomUUID()}"
+        recipe(alice, name)
+
+        val list = page(alice, "/recipes")
+        list shouldContain "href=\"/recipes/new\""
+        list shouldNotContain "id=\"recipe-form\""
+        list shouldContain Regex("$name</a></td>\\s*<td><ul class=\"mb-0 ps-3\"><li>[^<]*Any radio qdmr supports</li><li>[^<]*Base-file radio</li></ul></td>")
+    }
+
+    @Test
+    fun `the recipe's header lists its targets as bullets`() {
+        val alice = user()
+        val id = recipe(alice)
+
+        page(alice, "/recipes/$id/sharing") shouldContain
+            Regex("<ul class=\"lead-text mb-0 ps-3\" id=\"recipe-targets-list\"><li>[^<]*Any radio qdmr supports</li><li>[^<]*Base-file radio</li></ul>")
+    }
+
+    @Test
+    fun `New recipe asks only for a name and targets, then opens Selection`() {
+        val alice = user()
+
+        val form = page(alice, "/recipes/new")
+        form shouldContain "name=\"name\""
+        form shouldContain "name=\"targets\" value=\""
+        form shouldNotContain "name=\"sourceIds\""
+        form shouldNotContain "name=\"country\""
+        form shouldContain "href=\"/recipes\" class=\"btn btn-outline-secondary\">Cancel</a>"
+
+        val name = "New ${UUID.randomUUID()}"
+        val to = mockMvc.post("/recipes") {
+            with(alice)
+            with(csrf())
+            header("HX-Request", "true")
+            param("name", name)
+            param("targets", generic)
+        }.andExpect { status { isOk() } }.andReturn().response.getHeader("HX-Redirect")!!
+        to shouldContain Regex("^/recipes/\\d+/selection\\?created=true$")
+        val id = to.substringAfter("/recipes/").substringBefore('/').toLong()
+
+        // The rest starts from a new recipe's defaults.
+        val spec = json.readTree(mockMvc.get("/api/recipes/$id") { with(alice) }.andReturn().response.contentAsString)["spec"]
+        spec["selection"]["includeManual"].asBoolean() shouldBe true
+        spec["selection"]["includeSimplex"].asBoolean() shouldBe true
+
+        val selection = page(alice, to)
+        selection shouldContain "id=\"recipe-created\""
+        selection shouldContain Regex("data-tab=\"selection\"\\s+aria-current=\"page\">")
+        page(alice, "/recipes/$id/selection") shouldNotContain "id=\"recipe-created\""
+
+        // A missing name gives the form back; nothing is created.
+        val before = page(alice, "/recipes")
+        val refused = mockMvc.post("/recipes") {
+            with(alice)
+            with(csrf())
+            header("HX-Request", "true")
+            param("name", "")
+            param("targets", generic)
+        }.andExpect { status { isOk() } }.andReturn().response
+        refused.getHeader("HX-Redirect") shouldBe null
+        refused.contentAsString shouldContain "is-invalid"
+        refused.contentAsString shouldNotContain "name=\"sourceIds\""
+        Regex("data-href=").findAll(page(alice, "/recipes")).count() shouldBe Regex("data-href=").findAll(before).count()
+
+        // The target buttons give the short form back.
+        mockMvc.post("/recipes/targets") {
+            with(alice)
+            with(csrf())
+            header("HX-Request", "true")
+            param("name", "Draft")
+            param("targets", generic)
+            param("op", "add")
+            param("addTarget", baseTarget)
+        }.andReturn().response.contentAsString.let {
+            it shouldContain "value=\"$baseTarget\""
+            it shouldNotContain "name=\"sourceIds\""
+        }
     }
 
     @Test

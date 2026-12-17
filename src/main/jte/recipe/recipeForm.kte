@@ -34,8 +34,6 @@
 @param saved: Boolean = false
 
 <%-- A recipe's name, targets and selection; posted to [action]. The target buttons post the form to [targetsAction], which gives it back with the list changed. --%>
-!{val targetLabels = targets.associate { it.value to it.label }}
-!{val offTargets = targets.filterNot { it.on }.map { it.value }.toSet()}
 <form id="recipe-form" method="post" action="${action}" hx-post="${action}" hx-target="#recipe-form" hx-swap="outerHTML">
     <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
     @if(saved)
@@ -48,44 +46,7 @@
         @if(errors["name"] != null)<div class="invalid-feedback">${errors["name"]}</div>@endif
         <div class="form-text">Also the name of the codeplug's zone.</div>
     </div>
-    <fieldset class="mb-3">
-        <legend class="form-label fw-semibold fs-6">Targets <span class="text-danger">*</span></legend>
-        @if(form.targets.isNotEmpty())
-            <ol class="list-group list-group-numbered mb-2" id="recipe-targets">
-                @for(entry in form.targets.withIndex())
-                    <li class="list-group-item d-flex align-items-center gap-2">
-                        <input type="hidden" name="targets" value="${entry.value}">
-                        <span class="flex-grow-1">${targetLabels[entry.value] ?: "${entry.value} (not loaded)"}@if(entry.value in offTargets)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">off</span>@endif</span>
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Order">
-                            <button type="button" class="btn btn-outline-secondary" title="Move up" disabled="${entry.index == 0}"
-                                    hx-post="${targetsAction}?op=up&index=${entry.index}" hx-target="#recipe-form" hx-swap="outerHTML">
-                                <i class="bi bi-arrow-up"></i></button>
-                            <button type="button" class="btn btn-outline-secondary" title="Move down" disabled="${entry.index == form.targets.lastIndex}"
-                                    hx-post="${targetsAction}?op=down&index=${entry.index}" hx-target="#recipe-form" hx-swap="outerHTML">
-                                <i class="bi bi-arrow-down"></i></button>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-outline-danger" title="Remove"
-                                hx-post="${targetsAction}?op=remove&index=${entry.index}" hx-target="#recipe-form" hx-swap="outerHTML">
-                            <i class="bi bi-x-lg"></i></button>
-                    </li>
-                @endfor
-            </ol>
-        @endif
-        !{val addable = targets.filter { it.on && !form.targets.contains(it.value) }}
-        @if(addable.isNotEmpty())
-            <div class="input-group">
-                <select name="addTarget" class="form-select" aria-label="Target to add">
-                    @for(target in addable)
-                        <option value="${target.value}">${target.label}</option>
-                    @endfor
-                </select>
-                <button type="button" class="btn btn-outline-primary" hx-post="${targetsAction}?op=add" hx-target="#recipe-form" hx-swap="outerHTML">
-                    <i class="bi bi-plus-lg me-1"></i>Add</button>
-            </div>
-        @endif
-        @if(errors["targets"] != null)<div class="text-danger small mt-1">${errors["targets"]}</div>@endif
-        <div class="form-text">Generate writes one codeplug per target, in this order. Changes here are kept when you ${submitLabel.lowercase()}.</div>
-    </fieldset>
+    @template.recipe.targetList(form = form, errors = errors, targets = targets, targetsAction = targetsAction, submitLabel = submitLabel)
     <fieldset class="mb-3">
         <legend class="form-label fw-semibold fs-6">Sources</legend>
         @for(listing in sources)

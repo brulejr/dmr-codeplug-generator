@@ -39,7 +39,7 @@
         <div>
             <div class="small mb-1"><a href="/recipes" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Recipes</a></div>
             <h1>${recipe.name} <span class="badge text-bg-info align-middle fs-6" title="Shared with you read-only">shared by ${shared.ownerName}</span></h1>
-            <p class="lead-text">${preview.targets.joinToString(", ") { it.label }}.</p>
+            <ul class="lead-text mb-0 ps-3" id="recipe-targets-list">@for(target in preview.targets)<li>${target.label}</li>@endfor</ul>
         </div>
         <div class="actions">
             <form method="post" action="/recipes/${recipe.id}/copy" hx-post="/recipes/${recipe.id}/copy">

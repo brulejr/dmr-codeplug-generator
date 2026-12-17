@@ -75,9 +75,9 @@ sticky`, saying "Unsaved changes" once a field changes. Save posts the form and 
    chosen by pills (one per target, marked when a required file is missing), the values in
    a form with the save bar.
 
-7. **The new-recipe form is unchanged.** It is a full page already, not a side panel, and
-   keeps its target list, since a recipe needs a target to exist. Its fields come from the
-   same section templates as the Selection tab.
+7. **The new-recipe form**: replaced by the amendment for step 13a below. (As first written
+   it stayed unchanged; it was in fact a side column of the Recipes list, with the same
+   problems as the recipe page's cards.)
 
 8. **The shared recipe page takes the same tabs**, read-only: Overview, Selection,
    Transforms and Targets as summaries without forms, no Sharing tab, and Copy in the
@@ -109,3 +109,25 @@ sticky`, saying "Unsaved changes" once a field changes. Save posts the form and 
   column and its long page.
 - **A dialog**: the owner ruled it out; it also stacks the `hx-confirm` dialog on a modal,
   which Bootstrap handles badly.
+
+## Amendment for step 13a (accepted 2026-12-17)
+
+The owner asked (2026-12-17) for the Recipes list to get the same treatment, and chose a short
+new-recipe page over moving the whole form to a page of its own:
+
+1. **The Recipes list** takes the page's whole width, with a **New recipe** button in the page
+   header; the side column with the form is gone.
+2. **`GET /recipes/new`** asks only what a recipe needs to exist: its **name and targets** (the
+   first switched-on target to start with), with Create and Cancel. The target list is the same
+   template as the Selection form's (`targetList.kte`) and its buttons still post to
+   `/recipes/targets`.
+3. **Create** saves the name and targets over a new recipe's defaults (every source, hand-added
+   records and simplex included, both modes) and opens the new recipe's **Selection** tab with
+   "Created" and a prompt to choose what it selects. Landing on Selection rather than Overview
+   also spares a Codeplug built from the whole pool before anything is chosen.
+4. **Targets as bullets.** The Recipes list's Targets columns (own and shared) and the recipe
+   page's header list each target as a bullet rather than joined by commas; the shared recipe
+   page's header too.
+
+This keeps one form per thing: everything past the name and targets is edited where it will
+always be edited, the recipe's tabs.

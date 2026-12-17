@@ -214,7 +214,7 @@ class PluginSwitchIntegrationTest(
             contentType = MediaType.APPLICATION_JSON
             content = """{"name": "New $tag", "targets": ["${TwoContactTarget.ID}/two-contacts"], "sourceIds": [$source]}"""
         }.andExpect { status { isBadRequest() } }.andReturn().response.contentAsString shouldContain "switched off"
-        mockMvc.get("/recipes") { with(operator) }.andReturn().response.contentAsString shouldNotContain "<option value=\"${TwoContactTarget.ID}/two-contacts\">"
+        mockMvc.get("/recipes/new") { with(operator) }.andReturn().response.contentAsString shouldNotContain "<option value=\"${TwoContactTarget.ID}/two-contacts\">"
 
         switch(TwoContactTarget.ID, true)
         spec(operator, recipe) shouldBe before
