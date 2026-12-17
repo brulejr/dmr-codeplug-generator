@@ -204,7 +204,7 @@ class TransformChainIntegrationTest(
             add?.let { param("addTransform", it) }
         }.andExpect { status { isOk() } }.andReturn().response.contentAsString
 
-        mockMvc.get("/recipes/$id") { with(alice) }.andExpect {
+        mockMvc.get("/recipes/$id/transforms") { with(alice) }.andExpect {
             status { isOk() }
             content { string(org.hamcrest.Matchers.containsString("id=\"recipe-transforms\"")) }
             content { string(org.hamcrest.Matchers.containsString("<option value=\"transform-names\">Names</option>")) }

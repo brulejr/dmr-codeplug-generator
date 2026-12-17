@@ -1,0 +1,48 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.recipe.RecipeForm
+@import io.brulejr.recipe.TargetChoice
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param form: RecipeForm
+@param errors: Map<String, String>
+@param targets: List<TargetChoice>
+<%-- The new-recipe form (ADR-0048, amended): only what a recipe needs to exist, its name and targets. The rest is
+     chosen on the new recipe's tabs, starting with Selection. --%>
+<form id="recipe-form" method="post" action="/recipes" hx-post="/recipes" hx-target="#recipe-form" hx-swap="outerHTML">
+    <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+    <div class="mb-3">
+        <label for="recipe-name" class="form-label fw-semibold">Name <span class="text-danger">*</span></label>
+        <input id="recipe-name" name="name" value="${form.name}" maxlength="100" required autofocus
+               class="form-control ${if (errors["name"] != null) "is-invalid" else ""}">
+        @if(errors["name"] != null)<div class="invalid-feedback">${errors["name"]}</div>@endif
+        <div class="form-text">Also the name of the codeplug's zone.</div>
+    </div>
+    @template.recipe.targetList(form = form, errors = errors, targets = targets, targetsAction = "/recipes/targets", submitLabel = "Create")
+    @for(error in errors.filterKeys { it != "name" && it != "targets" }.values)
+        <div class="alert alert-danger py-2">${error}</div>
+    @endfor
+    <div class="d-flex gap-2 border-top pt-3">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Create</button>
+        <a href="/recipes" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>

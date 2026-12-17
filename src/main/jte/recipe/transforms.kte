@@ -36,7 +36,7 @@
 !{val steps = recipe.spec.transforms}
 !{val byId = choices.associateBy { it.id }}
 !{val base = "/recipes/" + recipe.id + "/transforms"}
-<div id="recipe-transforms" class="card mt-4">
+<div id="recipe-transforms" class="card">
     <div class="card-header"><i class="bi bi-shuffle"></i>Transforms</div>
     <div class="card-body">
         @if(steps.isEmpty())

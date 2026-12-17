@@ -1,0 +1,120 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.pluginapi.place.Places
+@import io.brulejr.recipe.Recipe
+@import io.brulejr.recipe.RecipePreview
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param recipe: Recipe
+@param preview: RecipePreview
+@param profileReady: Boolean
+@param copied: List<String>? = null
+<%-- The recipe's Overview tab (ADR-0048): Generate, its generations and the Codeplug. --%>
+@template.recipe.frame(page = page, recipe = recipe, tab = "overview", targets = preview.targets, content = @`
+    @if(copied != null)
+        <div class="alert alert-success" role="alert" id="recipe-copied">
+            <i class="bi bi-check-circle me-1"></i>Copied: this recipe is yours now.
+            @if(copied.isNotEmpty())
+                The copy left out:
+                <ul class="mb-0 mt-1">@for(line in copied)<li>${line}</li>@endfor</ul>
+            @endif
+        </div>
+    @endif
+    <div class="card">
+        <div class="card-header"><i class="bi bi-cpu"></i>Generate</div>
+        <div class="card-body">
+            <p>Selects <strong>${preview.repeaters}</strong> repeaters and <strong>${preview.simplex}</strong> simplex
+                channels from your pool now, with ${preview.talkgroups} talkgroups.</p>
+            @if(preview.contacts != null)
+                !{val contacts = preview.contacts!!}
+                <p class="small mb-2"><i class="bi bi-person-lines-fill me-1"></i>Contacts from
+                    ${if (contacts.countries.isEmpty()) "every country" else contacts.countries.joinToString(", ")}@if(contacts.regions.isNotEmpty())
+                    (${contacts.regions.joinToString(", ") { Places.shortRegion(it)!! }})@endif,
+                    each radio's share shown below.
+                    !{val downloadedAt = contacts.cache?.downloadedAt}
+                    @if(contacts.cache == null)
+                        <span class="text-danger">The contact source is not loaded.</span>
+                    @elseif(downloadedAt != null)
+                        <span class="text-body-secondary">List downloaded @template.ui.time(instant = downloadedAt, relative = true).</span>
+                    @else
+                        <span class="text-body-secondary">Not downloaded yet: the first generation fetches it.</span>
+                    @endif
+                </p>
+            @endif
+            @if(preview.leftOut.isNotEmpty())
+                <details class="mb-3 small">
+                    <summary class="text-warning-emphasis">${preview.leftOut.size} left out or cut down</summary>
+                    <ul class="mt-2 mb-0">
+                        @for(line in preview.leftOut)<li>${line}</li>@endfor
+                    </ul>
+                </details>
+            @endif
+            <div id="generate-message">
+                @if(!profileReady)
+                    @template.generation.refused(message = "Set your callsign and DMR ID in your profile first: the codeplug needs them.", needsProfile = true)
+                @endif
+            </div>
+            <ul class="list-group mb-3" id="recipe-target-runs">
+                @for(target in preview.targets)
+                    <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                        <span class="flex-grow-1">
+                            <span class="fw-semibold">${target.label}</span>
+                            @if(!target.loaded)<span class="badge text-bg-danger ms-1">not loaded</span>@elseif(!target.on)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">off</span>@endif
+                            @if(target.contactCap != null)
+                                <span class="small text-body-secondary d-block">Up to ${"%,d".format(target.contactCap)} contacts@if(target.contactsCappedByDevice), the radio's limit@endif</span>
+                            @elseif(preview.contacts != null)
+                                <span class="small text-body-secondary d-block">Every matching contact</span>
+                            @endif
+                        </span>
+                        @if(preview.targets.size > 1)
+                            <form method="post" action="/recipes/${recipe.id}/generations" hx-post="/recipes/${recipe.id}/generations"
+                                  hx-target="#generate-message">
+                                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                                <input type="hidden" name="target" value="${target.value}">
+                                <button type="submit" class="btn btn-sm btn-outline-primary" title="Generate for ${target.label} only"
+                                        disabled="${!target.loaded || !target.on}"><i class="bi bi-play-fill me-1"></i>This one</button>
+                            </form>
+                        @endif
+                    </li>
+                @endfor
+            </ul>
+            <form method="post" action="/recipes/${recipe.id}/generations" hx-post="/recipes/${recipe.id}/generations"
+                  hx-target="#generate-message">
+                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
+                <button type="submit" class="btn btn-primary">
+                    <span class="htmx-indicator spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                    <i class="bi bi-play-fill me-1"></i>@if(preview.targets.size > 1)Generate all ${preview.targets.size}@else Generate@endif</button>
+            </form>
+            <details class="mt-3 border-top pt-3" id="recipe-generations">
+                <summary class="fw-semibold"><i class="bi bi-clock-history me-1"></i>Generations</summary>
+                <div class="mt-2">
+                    <div hx-get="/recipes/${recipe.id}/generations" hx-trigger="load" hx-swap="outerHTML">
+                        <div class="text-body-secondary small">Loading...</div>
+                    </div>
+                </div>
+            </details>
+        </div>
+    </div>
+    <div class="mt-4">
+        @template.recipe.codeplugCard(recipeId = recipe.id)
+    </div>
+`)

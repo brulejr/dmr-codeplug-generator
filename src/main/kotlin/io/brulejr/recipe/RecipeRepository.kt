@@ -34,6 +34,37 @@ class RecipeRepository(private val jdbc: JdbcClient, private val json: JsonMappe
         jdbc.sql("$SELECT WHERE r.owner_id = :owner ORDER BY lower(r.name), r.id")
             .param("owner", ownerId).query { rs, _ -> recipe(rs) }.list()
 
+    /**
+     * The owner's recipes for the Recipes list, by name, each with its share count, whether its
+     * codeplug has edits, its latest run and its uploaded files, in one query (ADR-0048, amendment
+     * for 13a), as the admin pages count across features (ADR-0036).
+     */
+    fun listings(ownerId: Long): List<RecipeListing> =
+        jdbc.sql(
+            """
+            SELECT r.*, (SELECT coalesce(json_agg(json_build_array(t.target_plugin_id, t.device_profile_id) ORDER BY t.position), '[]')
+                         FROM recipe_target t WHERE t.recipe_id = r.id) AS targets,
+                (SELECT count(*) FROM recipe_share s WHERE s.recipe_id = r.id) AS share_count,
+                EXISTS (SELECT 1 FROM recipe_codeplug_edit e WHERE e.recipe_id = r.id) AS edited,
+                (SELECT coalesce(json_agg(f.target || ' ' || f.param_key), '[]') FROM recipe_file f WHERE f.recipe_id = r.id) AS files,
+                lr.id AS last_run_id, lr.status AS last_run_status, lr.at AS last_run_at
+            FROM recipe r
+            LEFT JOIN LATERAL (SELECT g.id, g.status, coalesce(g.finished_at, g.started_at) AS at FROM generation_run g
+                               WHERE g.recipe_id = r.id AND g.owner_id = r.owner_id ORDER BY g.id DESC LIMIT 1) lr ON true
+            WHERE r.owner_id = :owner ORDER BY lower(r.name), r.id
+            """,
+        ).param("owner", ownerId).query { rs, _ ->
+            RecipeListing(
+                recipe = recipe(rs),
+                shareCount = rs.getInt("share_count"),
+                edited = rs.getBoolean("edited"),
+                lastRun = rs.getObject("last_run_id")?.let {
+                    RecipeLastRun((it as Number).toLong(), rs.getString("last_run_status"), rs.getTimestamp("last_run_at").toInstant())
+                },
+                files = json.readTree(rs.getString("files")).toList().map { it.asString() }.toSet(),
+            )
+        }.list()
+
     fun recipe(ownerId: Long, id: Long): Recipe? =
         jdbc.sql("$SELECT WHERE r.owner_id = :owner AND r.id = :id")
             .param("owner", ownerId).param("id", id).query { rs, _ -> recipe(rs) }.optional().orElse(null)

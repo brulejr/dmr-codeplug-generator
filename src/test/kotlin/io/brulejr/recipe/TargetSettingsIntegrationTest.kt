@@ -188,7 +188,7 @@ class TargetSettingsIntegrationTest(
         val dave = user()
         val id = recipe(dave, "\"$target\", \"$generic\"")
 
-        val page = mockMvc.get("/recipes/$id") { with(dave) }.andReturn().response.contentAsString
+        val page = mockMvc.get("/recipes/$id/targets") { with(dave) }.andReturn().response.contentAsString
         page shouldContain "Target settings"
         page shouldContain "Not uploaded yet"
 

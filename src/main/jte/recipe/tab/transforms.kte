@@ -1,0 +1,45 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.pluginapi.PluginDescriptor
+@import io.brulejr.recipe.Recipe
+@import io.brulejr.recipe.RecipeTargetPreview
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param recipe: Recipe
+@param headerTargets: List<RecipeTargetPreview>
+@param choices: List<PluginDescriptor>
+@param offPlugins: Set<String> = emptySet()
+@param editIndex: Int? = null
+@param editValues: Map<String, String> = emptyMap()
+@param editErrors: Map<String, String> = emptyMap()
+<%-- The recipe's Transforms tab (ADR-0048): the chain, with the Codeplug beside it, reloaded as the chain changes. --%>
+@template.recipe.frame(page = page, recipe = recipe, tab = "transforms", targets = headerTargets, content = @`
+    <div class="row g-4">
+        <div class="col-xl-5">
+            @template.recipe.transforms(page = page, recipe = recipe, choices = choices, offPlugins = offPlugins, editIndex = editIndex,
+                editValues = editValues, editErrors = editErrors)
+        </div>
+        <div class="col-xl-7">
+            @template.recipe.codeplugCard(recipeId = recipe.id)
+        </div>
+    </div>
+`)
