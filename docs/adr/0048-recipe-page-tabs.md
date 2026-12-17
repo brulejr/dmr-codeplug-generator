@@ -1,6 +1,6 @@
 # ADR-0048: The recipe page in tabs
 
-- Status: proposed
+- Status: accepted (2026-12-17)
 - Date: 2026-12-17
 
 ## Context
@@ -28,23 +28,23 @@ goes with that choice.
 1. **Tabs, each its own URL.** The recipe page becomes five tabs under a common header
    (the name, the targets, Delete):
 
-   | Tab | URL | Holds |
-   | --- | --- | ----- |
-   | Overview | `/recipes/{id}` | Generate, Generations, the Codeplug card |
-   | Selection | `/recipes/{id}/selection` | name, sources and places, networks and modes, channel defaults, contacts |
-   | Transforms | `/recipes/{id}/transforms` | the chain, with the Codeplug card beside it |
-   | Targets | `/recipes/{id}/targets` | the target list, then one target's settings and files |
-   | Sharing | `/recipes/{id}/sharing` | who it is shared with |
+    | Tab        | URL                        | Holds                                                                    |
+    | ---------- | -------------------------- | ------------------------------------------------------------------------ |
+    | Overview   | `/recipes/{id}`            | Generate, Generations, the Codeplug card                                 |
+    | Selection  | `/recipes/{id}/selection`  | name, sources and places, networks and modes, channel defaults, contacts |
+    | Transforms | `/recipes/{id}/transforms` | the chain, with the Codeplug card beside it                              |
+    | Targets    | `/recipes/{id}/targets`    | the target list, then one target's settings and files                    |
+    | Sharing    | `/recipes/{id}/sharing`    | who it is shared with                                                    |
 
-   The tab bar is a `nav nav-tabs` of plain links, drawn by the server with the current tab
-   marked, as the codeplug editor's layer tabs are. The layout already boosts links
-   (`hx-boost` on the body), so a tab change is an htmx swap with the URL pushed, the Back
-   button works and a tab can be bookmarked, with no tab code of our own. Each GET renders
-   only its own tab, so the Codeplug is built only on Overview and Transforms.
+    The tab bar is a `nav nav-tabs` of plain links, drawn by the server with the current tab
+    marked, as the codeplug editor's layer tabs are. The layout already boosts links
+    (`hx-boost` on the body), so a tab change is an htmx swap with the URL pushed, the Back
+    button works and a tab can be bookmarked, with no tab code of our own. Each GET renders
+    only its own tab, so the Codeplug is built only on Overview and Transforms.
 
 2. **One way of saving.** A tab holds at most one form with fields to save at a time, and
    that form ends in a **save bar**: Cancel and Save, kept on screen with `position:
-   sticky`, saying "Unsaved changes" once a field changes. Save posts the form and the
+sticky`, saying "Unsaved changes" once a field changes. Save posts the form and the
    response replaces it, staying on the tab, with "Saved" in the bar or the errors by their
    fields. Cancel fetches the form again. List actions (add, remove, reorder a transform or
    a target, share, unshare, upload, remove a file) keep saving at once, as now; a removal
