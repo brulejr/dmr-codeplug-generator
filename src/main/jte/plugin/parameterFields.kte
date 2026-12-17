@@ -106,7 +106,8 @@
             @if(error != null)<div class="invalid-feedback">${spec.label} ${error}</div>@endif
         @endif
         !{val shownDefault = if (type is ParameterType.Choice) spec.default?.split(',')?.map { v -> type.options.firstOrNull { it.value == v.trim() }?.label ?: v }?.joinToString(", ") else spec.default}
-        !{val note = listOfNotNull(spec.help, shownDefault?.takeIf { type !is ParameterType.Bool }?.let { "Default: $it" }).joinToString(". ")}
+        !{val note = listOfNotNull(spec.help, shownDefault?.takeIf { type !is ParameterType.Bool }?.let { "Default: $it" })
+            .map { it.trimEnd().trimEnd('.') }.filter { it.isNotEmpty() }.joinToString(". ")}
         @if(note.isNotEmpty())
             <div class="form-text">${note}.</div>
         @endif

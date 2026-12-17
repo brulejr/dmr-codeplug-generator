@@ -353,6 +353,28 @@ class RecipeTabsIntegrationTest(
     }
 
     @Test
+    fun `a setting's help ends in one full stop`() {
+        val alice = user()
+        val id = recipe(alice)
+
+        // qdmr's mic gain help ends in a full stop of its own; the page adds none after it.
+        val html = page(alice, "/recipes/$id/targets?target=$generic")
+        html shouldContain "Unset, 3.</div>"
+        html shouldNotContain "..</div>"
+        // So does a file's: the GD-168's base export help ends in one too.
+        val gd168 = "target-anytone-cps/gd168"
+        val withFile = json.readTree(
+            mockMvc.post("/api/recipes") {
+                with(alice); with(csrf()); contentType = MediaType.APPLICATION_JSON
+                content = """{"name": "Help ${UUID.randomUUID()}", "targets": ["$gd168"]}"""
+            }.andReturn().response.contentAsString,
+        )["id"].asLong()
+        val files = page(alice, "/recipes/$withFile/targets?target=$gd168")
+        files shouldContain "replace their own. Up to"
+        files shouldNotContain Regex("\\.\\. Up to")
+    }
+
+    @Test
     fun `another user's recipe is not found on any tab`() {
         val alice = user()
         val mallory = user()
