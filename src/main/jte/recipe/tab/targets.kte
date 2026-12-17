@@ -21,23 +21,26 @@
 --%>
 @import io.brulejr.recipe.Recipe
 @import io.brulejr.recipe.RecipeTargetPreview
+@import io.brulejr.recipe.TargetChoice
 @import io.brulejr.recipe.TargetSettingsView
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param recipe: Recipe
 @param headerTargets: List<RecipeTargetPreview>
+@param targetValues: List<String>
+@param choices: List<TargetChoice>
+@param losing: Set<String>
 @param views: List<TargetSettingsView>
 @param maxFileMb: Long
+@param selected: String? = null
 @param settingsTarget: String? = null
 @param settingsValues: Map<String, String> = emptyMap()
 @param settingsErrors: Map<String, String> = emptyMap()
+@param settingsSaved: Boolean = false
 @param fileErrors: Map<String, String> = emptyMap()
-<%-- The recipe's Targets tab (ADR-0048): each target's own settings and files (ADR-0030). --%>
+<%-- The recipe's Targets tab (ADR-0048): its targets, then one target's own settings and files (ADR-0030). --%>
 @template.recipe.frame(page = page, recipe = recipe, tab = "targets", targets = headerTargets, content = @`
-    <div class="row">
-        <div class="col-xl-8">
-            @template.recipe.targetSettings(page = page, recipeId = recipe.id, views = views, maxFileMb = maxFileMb,
-                settingsTarget = settingsTarget, settingsValues = settingsValues, settingsErrors = settingsErrors, fileErrors = fileErrors)
-        </div>
-    </div>
+    @template.recipe.targetsPane(page = page, recipeId = recipe.id, targetValues = targetValues, choices = choices, losing = losing,
+        views = views, maxFileMb = maxFileMb, selected = selected, settingsTarget = settingsTarget, settingsValues = settingsValues,
+        settingsErrors = settingsErrors, settingsSaved = settingsSaved, fileErrors = fileErrors)
 `)

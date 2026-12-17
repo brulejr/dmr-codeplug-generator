@@ -157,16 +157,14 @@ class RecipeTabsIntegrationTest(
         refused shouldContain Regex("data-tab=\"selection\"\\s+aria-current=\"page\">")
         refused shouldContain "is-invalid"
 
-        // The target list's buttons give the form back.
+        // The target list, on Targets (step 13d): saved at once, answering with the tab's content.
         mockMvc.post("/recipes/$id/targets") {
             with(alice)
             with(csrf())
             header("HX-Request", "true")
-            param("name", "Kept")
-            param("targets", generic)
-            param("op", "add")
-            param("addTarget", baseTarget)
-        }.andReturn().response.contentAsString shouldContain "id=\"recipe-form\""
+            param("op", "remove")
+            param("index", "1")
+        }.andReturn().response.contentAsString shouldContain "id=\"recipe-targets-tab\""
 
         // Transforms.
         mockMvc.post("/recipes/$id/transforms") {
@@ -182,19 +180,18 @@ class RecipeTabsIntegrationTest(
         }.andExpect { redirectedUrl("/recipes/$id/transforms") }
 
         // Targets, with the base-file target back on the recipe.
-        mockMvc.post("/recipes/$id") {
+        mockMvc.post("/recipes/$id/targets") {
             with(alice)
             with(csrf())
-            param("name", "Targets again")
-            param("targets", generic)
-            param("targets", baseTarget)
-        }.andExpect { redirectedUrl("/recipes/$id/selection") }
+            param("op", "add")
+            param("addTarget", baseTarget)
+        }.andExpect { redirectedUrl("/recipes/$id/targets") }
         mockMvc.post("/recipes/$id/target-settings") {
             with(alice)
             with(csrf())
             param("target", baseTarget)
             param("param.label", "UPPER")
-        }.andExpect { redirectedUrl("/recipes/$id/targets") }
+        }.andExpect { redirectedUrl("/recipes/$id/targets?target=$baseTarget") }
         val badLabel = mockMvc.post("/recipes/$id/target-settings") {
             with(alice)
             with(csrf())
@@ -208,7 +205,7 @@ class RecipeTabsIntegrationTest(
             with(csrf())
             param("target", baseTarget)
             param("key", "base")
-        }.andExpect { redirectedUrl("/recipes/$id/targets") }
+        }.andExpect { redirectedUrl("/recipes/$id/targets?target=$baseTarget") }
 
         // Sharing answers with its card.
         mockMvc.post("/recipes/$id/shares") {

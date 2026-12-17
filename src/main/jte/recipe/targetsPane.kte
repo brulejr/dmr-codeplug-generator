@@ -1,0 +1,48 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.recipe.TargetChoice
+@import io.brulejr.recipe.TargetSettingsView
+@import io.brulejr.web.PageContext
+@param page: PageContext
+@param recipeId: Long
+@param targetValues: List<String>
+@param choices: List<TargetChoice>
+@param losing: Set<String>
+@param targetError: String? = null
+@param views: List<TargetSettingsView>
+@param maxFileMb: Long
+@param selected: String? = null
+@param settingsTarget: String? = null
+@param settingsValues: Map<String, String> = emptyMap()
+@param settingsErrors: Map<String, String> = emptyMap()
+@param settingsSaved: Boolean = false
+@param fileErrors: Map<String, String> = emptyMap()
+<%-- The Targets tab's content (ADR-0048, decision 6): the target list, then one target's settings and files. A change
+     to the list answers with all of it. --%>
+<div id="recipe-targets-tab" class="row">
+    <div class="col-xl-8">
+        @template.recipe.targetList(page = page, recipeId = recipeId, targets = targetValues, choices = choices, losing = losing, error = targetError)
+        @template.recipe.targetSettings(page = page, recipeId = recipeId, views = views, maxFileMb = maxFileMb, selected = selected,
+            settingsTarget = settingsTarget, settingsValues = settingsValues, settingsErrors = settingsErrors,
+            settingsSaved = settingsSaved, fileErrors = fileErrors)
+    </div>
+</div>

@@ -85,7 +85,8 @@ sticky`, saying "Unsaved changes" once a field changes. Save posts the form and 
    at once, like the chain; removing one whose files are uploaded asks first, and its files
    go with it as they do today. Below the list, one target's settings and files at a time,
    chosen by pills (one per target, marked when a required file is missing), the values in
-   a form with the save bar.
+   a form with the save bar and its fields tracked (decision 3). Uploading and removing a
+   file are saved at once. The chosen target is in the address (`?target=`).
 
 7. **The new-recipe form**: replaced by the amendment for step 13a below. (As first written
    it stayed unchanged; it was in fact a side column of the Recipes list, with the same

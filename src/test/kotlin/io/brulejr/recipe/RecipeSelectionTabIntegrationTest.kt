@@ -48,7 +48,6 @@ class RecipeSelectionTabIntegrationTest(
     @Autowired private val mockMvc: MockMvc,
     @Autowired private val json: JsonMapper,
 ) {
-    private val baseTarget = "${BaseFileTarget.ID}/${BaseFileTarget.PROFILE}"
     private val generic = "target-qdmr/qdmr-generic"
 
     private fun user(): OidcLoginRequestPostProcessor = TestLogins.operator("user-${UUID.randomUUID()}")
@@ -83,7 +82,10 @@ class RecipeSelectionTabIntegrationTest(
         val id = recipe(alice, name)
 
         val html = page(alice, "/recipes/$id/selection")
-        listOf("name", "places", "channels", "networks", "contacts", "targets").forEach { html shouldContain "data-panel=\"$it\"" }
+        listOf("name", "places", "channels", "networks", "contacts").forEach { html shouldContain "data-panel=\"$it\"" }
+        // The targets are on their own tab (step 13d).
+        html shouldNotContain "data-panel=\"targets\""
+        html shouldNotContain "name=\"targets\""
         html shouldContain Regex("<form id=\"recipe-form\"[^>]*data-save-bar")
         html shouldContain "id=\"recipe-save-bar\""
         // Each field carries its saved value, for marking it changed and undoing it.
@@ -92,17 +94,15 @@ class RecipeSelectionTabIntegrationTest(
         html shouldContain Regex("id=\"recipe-simplex\"\\s+checked\\s+data-saved=\"true\"")
         html shouldContain "data-field-undo"
         html shouldContain "class=\"tab-changed\""
-        // Nothing changed yet: the target list isn't marked.
-        html shouldNotContain Regex("data-field=\"targets\"[^>]*data-dirty")
     }
 
     @Test
-    fun `a save stays on the tab, says Saved, and sends the new counts and header`() {
+    fun `a save stays on the tab, says Saved, and sends the new counts and header, keeping the targets`() {
         val alice = user()
         val id = recipe(alice, "Before ${UUID.randomUUID()}")
         val renamed = "After ${UUID.randomUUID()}"
 
-        val html = save(alice, id, "name" to renamed, "targets" to generic, "targets" to baseTarget, "includeSimplex" to "true")
+        val html = save(alice, id, "name" to renamed, "includeSimplex" to "true")
         html shouldContain "id=\"recipe-form\""
         html shouldContain "data-save-bar-saved"
         // The saved values are the form's new baseline.
@@ -110,7 +110,7 @@ class RecipeSelectionTabIntegrationTest(
         html shouldContain "hx-swap-oob=\"outerHTML:#recipe-selection-counts\""
         html shouldContain "hx-swap-oob=\"outerHTML:#recipe-header\""
         html shouldContain "<h1 id=\"recipe-name\">$renamed</h1>"
-        html shouldContain "Base-file radio"
+        html shouldContain "Any radio qdmr supports"
         page(alice, "/recipes/$id/selection") shouldContain "<h1 id=\"recipe-name\">$renamed</h1>"
     }
 
@@ -120,7 +120,7 @@ class RecipeSelectionTabIntegrationTest(
         val name = "Kept ${UUID.randomUUID()}"
         val id = recipe(alice, name)
 
-        val html = save(alice, id, "name" to "Changed", "targets" to generic, "contactLimit" to "lots")
+        val html = save(alice, id, "name" to "Changed", "contactLimit" to "lots")
         html shouldContain Regex("name=\"contactLimit\"[^>]*class=\"form-control is-invalid\"")
         html shouldContain "data-save-bar-errors"
         html shouldNotContain "data-save-bar-saved"
@@ -144,44 +144,12 @@ class RecipeSelectionTabIntegrationTest(
     }
 
     @Test
-    fun `a changed target list is marked, and its Undo gives the saved list back`() {
-        val alice = user()
-        val id = recipe(alice, "Targets ${UUID.randomUUID()}")
-
-        val added = mockMvc.post("/recipes/$id/targets") {
-            with(alice)
-            with(csrf())
-            header("HX-Request", "true")
-            param("name", "Typed")
-            param("targets", generic)
-            param("op", "add")
-            param("addTarget", baseTarget)
-        }.andExpect { status { isOk() } }.andReturn().response.contentAsString
-        added shouldContain Regex("data-field=\"targets\"[^>]*data-dirty")
-        added shouldContain "name=\"targets\" value=\"$baseTarget\""
-
-        val undone = mockMvc.post("/recipes/$id/targets") {
-            with(alice)
-            with(csrf())
-            header("HX-Request", "true")
-            param("name", "Typed")
-            param("targets", generic)
-            param("targets", baseTarget)
-            param("op", "reset")
-        }.andExpect { status { isOk() } }.andReturn().response.contentAsString
-        undone shouldNotContain Regex("data-field=\"targets\"[^>]*data-dirty")
-        undone shouldNotContain "name=\"targets\" value=\"$baseTarget\""
-        // Undo puts back only the list: the typed name stays.
-        undone shouldContain "name=\"name\" value=\"Typed\""
-    }
-
-    @Test
     fun `the new-recipe form uses the name and target sections, untracked`() {
         // A new recipe asks only its name and targets (ADR-0048, amendment for 13a); the rest is chosen on Selection.
         val html = page(user(), "/recipes/new")
         html shouldContain "id=\"recipe-form\""
         html shouldContain "data-field=\"name\""
-        html shouldContain "data-field=\"targets\""
+        html shouldContain "id=\"recipe-targets-label\""
         listOf("Sources and places", "Networks and modes", "Channel defaults", "DMR contacts").forEach { html shouldNotContain it }
         html shouldNotContain "data-saved="
         html shouldNotContain "data-save-bar"

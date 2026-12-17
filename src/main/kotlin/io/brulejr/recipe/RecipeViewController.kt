@@ -100,25 +100,27 @@ class RecipeViewController(
     }
 
     /**
-     * A recipe's Selection form with a target added, removed or moved, or with the saved list back (`op=reset`, the
-     * list's Undo); saved only with the form.
+     * Adds, moves or removes one of a recipe's targets, saved at once (ADR-0048, decision 6); for htmx, the Targets tab's
+     * content again with the header out of band.
      */
     @PostMapping("/recipes/{id}/targets")
     fun changeTargets(
         authentication: Authentication,
         csrf: CsrfToken,
         @PathVariable id: Long,
-        @ModelAttribute form: RecipeForm,
         @RequestParam op: String,
         @RequestParam(required = false) index: Int?,
         @RequestParam(required = false) addTarget: String?,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
         model: Model,
     ): String {
         val viewer = viewer(authentication)
-        val recipe = recipeService.recipe(viewer, id)
-        val changed = if (op == "reset") form.copy(targets = RecipeForm.of(recipe).targets) else recipeService.changeTargets(form, op, index, addTarget)
-        selectionModel(authentication, csrf, viewer, recipe, changed, emptyMap(), model)
-        return SELECTION_FORM
+        val result = recipeService.changeSavedTargets(viewer, id, op, index, addTarget)
+        if (htmx == null) return redirect(null, response, "/recipes/$id/targets")
+        targetsModel(authentication, csrf, result.recipe ?: recipeService.recipe(viewer, id), model)
+        model.addAttribute("targetError", result.errors["targets"])
+        return "recipe/targetsChanged"
     }
 
     /**
@@ -222,13 +224,36 @@ class RecipeViewController(
         return "recipe/transforms"
     }
 
-    /** The Targets tab: each target's settings and files (ADR-0048). */
+    /** The Targets tab: the target list, then one target's settings and files, [target] or the first (ADR-0048). */
     @GetMapping("/recipes/{id}/targets")
-    fun targetsTab(authentication: Authentication, csrf: CsrfToken, @PathVariable id: Long, model: Model): String {
+    fun targetsTab(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestParam(required = false) target: String?,
+        model: Model,
+    ): String {
         val viewer = viewer(authentication)
         val recipe = ownRecipe(viewer, id) ?: return sharedView(authentication, csrf, viewer, id, null, model)
         targetsModel(authentication, csrf, recipe, model)
+        model.addAttribute("selected", target)
         return TARGETS
+    }
+
+    /** One target's settings and files, as saved: its pill, and Cancel in its settings (ADR-0048). */
+    @GetMapping("/recipes/{id}/target-settings")
+    fun targetSettings(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestParam target: String,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        model: Model,
+    ): String {
+        if (htmx == null) return "redirect:/recipes/$id/targets?target=$target"
+        targetsModel(authentication, csrf, recipeService.recipe(viewer(authentication), id), model)
+        model.addAttribute("selected", target)
+        return "recipe/targetSettings"
     }
 
     /** The Sharing tab: who the recipe is shared with (ADR-0048). */
@@ -285,7 +310,8 @@ class RecipeViewController(
         model: Model,
     ): String {
         val viewer = viewer(authentication)
-        val result = recipeService.update(viewer, id, form)
+        // The Selection form has no targets: they are on the Targets tab, saved there (ADR-0048, decision 6).
+        val result = recipeService.update(viewer, id, form.copy(targets = recipeService.recipe(viewer, id).targets.map { it.value }))
         val saved = result.recipe
         if (saved != null) {
             if (htmx == null) return redirect(null, response, "/recipes/$id/selection")
@@ -372,10 +398,12 @@ class RecipeViewController(
             ?: throw NoSuchElementException("no settings for $target")
         val raw = ParameterForm.read(view.values, request.parameterMap)
         val errors = recipeService.saveTargetSettings(viewer, id, target, raw)
-        if (htmx == null && errors.isEmpty()) return redirect(null, response, "/recipes/$id/targets")
+        if (htmx == null && errors.isEmpty()) return redirect(null, response, "/recipes/$id/targets?target=$target")
+        model.addAttribute("selected", target)
         model.addAttribute("settingsTarget", target)
         model.addAttribute("settingsValues", raw)
         model.addAttribute("settingsErrors", errors)
+        model.addAttribute("settingsSaved", errors.isEmpty())
         model.addAttribute("message", if (errors.isEmpty()) "Settings saved" else null)
         return settingsView(authentication, csrf, viewer, id, htmx, model)
     }
@@ -402,7 +430,8 @@ class RecipeViewController(
         } catch (e: IllegalArgumentException) {
             e.message?.replaceFirstChar { it.uppercase() } + "."
         }
-        if (htmx == null && error == null) return redirect(null, response, "/recipes/$id/targets")
+        if (htmx == null && error == null) return redirect(null, response, "/recipes/$id/targets?target=$target")
+        model.addAttribute("selected", target)
         model.addAttribute("fileErrors", if (error == null) emptyMap() else mapOf("$target $key" to error))
         model.addAttribute("message", if (error == null) "File uploaded" else null)
         return settingsView(authentication, csrf, viewer, id, htmx, model)
@@ -421,7 +450,8 @@ class RecipeViewController(
     ): String {
         val viewer = viewer(authentication)
         recipeService.deleteTargetFile(viewer, id, target, key)
-        if (htmx == null) return redirect(null, response, "/recipes/$id/targets")
+        if (htmx == null) return redirect(null, response, "/recipes/$id/targets?target=$target")
+        model.addAttribute("selected", target)
         model.addAttribute("message", "File removed")
         return settingsView(authentication, csrf, viewer, id, htmx, model)
     }
@@ -505,7 +535,6 @@ class RecipeViewController(
         model.addAttribute("form", form)
         model.addAttribute("saved", RecipeForm.of(recipe))
         model.addAttribute("errors", errors)
-        model.addAttribute("targets", recipeService.targets())
         model.addAttribute("sources", recipeService.sources(viewer))
     }
 
@@ -525,6 +554,10 @@ class RecipeViewController(
     private fun targetsModel(authentication: Authentication, csrf: CsrfToken, recipe: Recipe, model: Model) {
         frameModel(authentication, csrf, recipe, model)
         model.addAttribute("recipeId", recipe.id)
+        model.addAttribute("targetValues", recipe.targets.map { it.value })
+        model.addAttribute("choices", recipeService.targets())
+        // Targets whose removal would take uploaded files or codeplug edits with it: removing one asks first.
+        model.addAttribute("losing", recipeService.files(recipe).map { it.target }.toSet() + recipeService.editedCodeplugLayers(recipe))
         model.addAttribute("views", recipeService.targetSettings(recipe))
         model.addAttribute("maxFileMb", recipeService.datafill().maxFileSize.toMegabytes())
     }

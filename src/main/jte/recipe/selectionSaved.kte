@@ -24,18 +24,16 @@
 @import io.brulejr.recipe.RecipeForm
 @import io.brulejr.recipe.RecipePreview
 @import io.brulejr.recipe.RecipeTargetPreview
-@import io.brulejr.recipe.TargetChoice
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param recipe: Recipe
 @param headerTargets: List<RecipeTargetPreview>
 @param preview: RecipePreview
 @param form: RecipeForm
-@param targets: List<TargetChoice>
 @param sources: List<SourceListing>
 <%-- A saved Selection, for htmx (ADR-0048): the form as saved, saying so, with the counts and the header (a new name,
      new targets) out of band. --%>
-@template.recipe.selectionForm(page = page, recipeId = recipe.id, form = form, saved = form, errors = mapOf(),
-    targets = targets, sources = sources, justSaved = true)
+@template.recipe.selectionForm(page = page, recipeId = recipe.id, form = form, saved = form, errors = mapOf(), sources = sources,
+    justSaved = true)
 @template.recipe.selectionCounts(preview = preview, oob = true)
 @template.recipe.header(page = page, recipe = recipe, targets = headerTargets, oob = true)
