@@ -59,6 +59,31 @@ data class RecipeForm(
 
     fun contactRegionList(): List<String> = list(contactRegions)
 
+    /**
+     * This form, as saved, with the Sources tab's fields from [posted]: the name, the sources and the contacts (ADR-0048,
+     * amendment for 13f). Each tab posts only its own fields, so the rest stay as saved.
+     */
+    fun withSources(posted: RecipeForm): RecipeForm = copy(
+        name = posted.name,
+        sourceIds = posted.sourceIds,
+        includeManual = posted.includeManual,
+        contactsEnabled = posted.contactsEnabled,
+        contactCountries = posted.contactCountries,
+        contactRegions = posted.contactRegions,
+        contactLimit = posted.contactLimit,
+    )
+
+    /** This form, as saved, with the Filters tab's fields from [posted]: places, networks and modes, channel defaults. */
+    fun withFilters(posted: RecipeForm): RecipeForm = copy(
+        country = posted.country,
+        regions = posted.regions,
+        includeSimplex = posted.includeSimplex,
+        networks = posted.networks,
+        modes = posted.modes,
+        power = posted.power,
+        bandwidth = posted.bandwidth,
+    )
+
     private fun list(text: String?): List<String> = text.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
 
     companion object {

@@ -76,13 +76,16 @@ class RecipeSelectionTabIntegrationTest(
         }.andExpect { status { isOk() } }.andReturn().response.contentAsString
 
     @Test
-    fun `the Selection tab is panels of tracked fields with a save bar`() {
+    fun `the Sources tab is panels of tracked fields with a save bar`() {
         val alice = user()
         val name = "Panels ${UUID.randomUUID()}"
         val id = recipe(alice, name)
 
         val html = page(alice, "/recipes/$id/selection")
-        listOf("name", "places", "channels", "networks", "contacts").forEach { html shouldContain "data-panel=\"$it\"" }
+        listOf("name", "sources", "contacts").forEach { html shouldContain "data-panel=\"$it\"" }
+        // The filters are on their own tab (step 13f).
+        listOf("places", "networks", "channels").forEach { html shouldNotContain "data-panel=\"$it\"" }
+        html shouldNotContain "name=\"regions\""
         // The targets are on their own tab (step 13d).
         html shouldNotContain "data-panel=\"targets\""
         html shouldNotContain "name=\"targets\""
@@ -90,8 +93,6 @@ class RecipeSelectionTabIntegrationTest(
         html shouldContain "id=\"recipe-save-bar\""
         // Each field carries its saved value, for marking it changed and undoing it.
         html shouldContain Regex("name=\"name\" value=\"$name\"[^>]*data-saved=\"$name\"")
-        html shouldContain Regex("name=\"networks\" value=\"BrandMeister\"[^>]*data-saved=\"BrandMeister\"")
-        html shouldContain Regex("id=\"recipe-simplex\"\\s+checked\\s+data-saved=\"true\"")
         html shouldContain "data-field-undo"
         html shouldContain "class=\"tab-changed\""
     }
@@ -102,7 +103,7 @@ class RecipeSelectionTabIntegrationTest(
         val id = recipe(alice, "Before ${UUID.randomUUID()}")
         val renamed = "After ${UUID.randomUUID()}"
 
-        val html = save(alice, id, "name" to renamed, "includeSimplex" to "true")
+        val html = save(alice, id, "name" to renamed)
         html shouldContain "id=\"recipe-form\""
         html shouldContain "data-save-bar-saved"
         // The saved values are the form's new baseline.
@@ -145,12 +146,12 @@ class RecipeSelectionTabIntegrationTest(
 
     @Test
     fun `the new-recipe form uses the name and target sections, untracked`() {
-        // A new recipe asks only its name and targets (ADR-0048, amendment for 13a); the rest is chosen on Selection.
+        // A new recipe asks only its name and targets (ADR-0048, amendment for 13a); the rest is chosen on its tabs.
         val html = page(user(), "/recipes/new")
         html shouldContain "id=\"recipe-form\""
         html shouldContain "data-field=\"name\""
         html shouldContain "id=\"recipe-targets-label\""
-        listOf("Sources and places", "Networks and modes", "Channel defaults", "DMR contacts").forEach { html shouldNotContain it }
+        html shouldNotContain "data-panel="
         html shouldNotContain "data-saved="
         html shouldNotContain "data-save-bar"
         Regex("data-field-undo").findAll(html).count() shouldBe 0

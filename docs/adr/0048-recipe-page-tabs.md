@@ -165,3 +165,33 @@ always be edited, the recipe's tabs.
 At the owner's request the tab shown as **Selection** is labelled **Sources**, as is its card on
 the shared recipe page. Only the label changes: its address stays `/recipes/{id}/selection`, and
 the code and this record keep calling it the Selection tab.
+
+## Amendment for steps 13f and 13g: tabs in pipeline order (accepted 2026-12-17)
+
+The owner (2026-12-17) reads a recipe as a pipeline: from Sources to Targets through filtering,
+transforms and hand edits. The transforms (rules, run again on every pool change) and the
+codeplug's hand edits (kept on top of the result) are separate concerns, and the edits are the
+last step before generating. The tabs follow that order:
+
+| Tab        | URL                        | Holds                                                         |
+| ---------- | -------------------------- | ------------------------------------------------------------- |
+| Overview   | `/recipes/{id}`            | Generate, Generations, the Codeplug card                      |
+| Sources    | `/recipes/{id}/selection`  | name, sources and hand-added records, DMR contacts            |
+| Filters    | `/recipes/{id}/filters`    | places (country, regions, simplex), networks and modes, channel defaults |
+| Transforms | `/recipes/{id}/transforms` | the chain, with the Codeplug card beside it, read-only        |
+| Targets    | `/recipes/{id}/targets`    | unchanged                                                     |
+| Edits      | `/recipes/{id}/edits`      | the codeplug editor: its layers, zones, channels, radio settings |
+| Sharing    | `/recipes/{id}/sharing`    | unchanged                                                     |
+
+1. **Sources and Filters (13f).** The Selection form splits in two, each a form of its own with
+   the save bar and the selection counts above it. Each posts only its own fields and the
+   server keeps the rest as saved (`RecipeForm.withSources`, `withFilters`), so one tab's save
+   never resets the other's. Channel defaults (power, FM bandwidth) are neither sources nor
+   filters; they go on Filters, as the fields that shape what was chosen, rather than on
+   Transforms, whose steps save one at a time. The shared page splits the same way.
+2. **Edits (13g).** The codeplug editor becomes a tab, after Targets, since its radio layers
+   follow the targets, and as the last step before generating. Its layer tabs (Common, then one
+   per radio) sit under the recipe's tabs; the old address redirects to it. The Codeplug card
+   on Transforms and Overview loses its Edit button; edits are made only on Edits, and the tab
+   shows how many there are. A shared recipe's viewer has no Edits tab: the editor is the
+   owner's.

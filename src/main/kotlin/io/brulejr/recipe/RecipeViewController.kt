@@ -144,7 +144,7 @@ class RecipeViewController(
         return OVERVIEW
     }
 
-    /** The Selection tab: the recipe's name, targets and what it selects (ADR-0048). */
+    /** The Selection tab, named Sources: the recipe's name, sources and contacts (ADR-0048, amendment for 13f). */
     @GetMapping("/recipes/{id}/selection")
     fun selectionTab(
         authentication: Authentication,
@@ -175,6 +175,59 @@ class RecipeViewController(
         val recipe = recipeService.recipe(viewer, id)
         selectionModel(authentication, csrf, viewer, recipe, RecipeForm.of(recipe), emptyMap(), model)
         return SELECTION_FORM
+    }
+
+    /** The Filters tab: places, networks and modes, channel defaults (ADR-0048, amendment for 13f). */
+    @GetMapping("/recipes/{id}/filters")
+    fun filtersTab(authentication: Authentication, csrf: CsrfToken, @PathVariable id: Long, model: Model): String {
+        val viewer = viewer(authentication)
+        val recipe = ownRecipe(viewer, id) ?: return sharedView(authentication, csrf, viewer, id, null, model, "filters")
+        filtersModel(authentication, csrf, recipe, RecipeForm.of(recipe), emptyMap(), model)
+        model.addAttribute("preview", recipeService.preview(viewer, recipe))
+        return FILTERS
+    }
+
+    /** The Filters form as saved: its Cancel. */
+    @GetMapping("/recipes/{id}/filters/form")
+    fun filtersForm(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        model: Model,
+    ): String {
+        if (htmx == null) return "redirect:/recipes/$id/filters"
+        val recipe = recipeService.recipe(viewer(authentication), id)
+        filtersModel(authentication, csrf, recipe, RecipeForm.of(recipe), emptyMap(), model)
+        return FILTERS_FORM
+    }
+
+    /** Saves the Filters form's fields, keeping the rest of the recipe as saved. */
+    @PostMapping("/recipes/{id}/filters")
+    fun updateFilters(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @ModelAttribute form: RecipeForm,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        response: HttpServletResponse,
+        model: Model,
+    ): String {
+        val viewer = viewer(authentication)
+        val recipe = recipeService.recipe(viewer, id)
+        val merged = RecipeForm.of(recipe).withFilters(form)
+        val result = recipeService.update(viewer, id, merged)
+        val saved = result.recipe
+        if (saved != null) {
+            if (htmx == null) return redirect(null, response, "/recipes/$id/filters")
+            filtersModel(authentication, csrf, saved, RecipeForm.of(saved), emptyMap(), model)
+            model.addAttribute("preview", recipeService.preview(viewer, saved))
+            return "recipe/filtersSaved"
+        }
+        filtersModel(authentication, csrf, recipe, merged, result.errors, model)
+        if (htmx != null) return FILTERS_FORM
+        model.addAttribute("preview", recipeService.preview(viewer, recipe))
+        return FILTERS
     }
 
     /** The Transforms tab: the chain, with the Codeplug beside it (ADR-0048); [edit] opens that step's settings. */
@@ -312,8 +365,10 @@ class RecipeViewController(
         model: Model,
     ): String {
         val viewer = viewer(authentication)
-        // The Selection form has no targets: they are on the Targets tab, saved there (ADR-0048, decision 6).
-        val result = recipeService.update(viewer, id, form.copy(targets = recipeService.recipe(viewer, id).targets.map { it.value }))
+        // The Sources form posts only its own fields: the filters are on the Filters tab and the targets on the
+        // Targets tab, each saved there (ADR-0048, decision 6 and the amendment for 13f).
+        val merged = RecipeForm.of(recipeService.recipe(viewer, id)).withSources(form)
+        val result = recipeService.update(viewer, id, merged)
         val saved = result.recipe
         if (saved != null) {
             if (htmx == null) return redirect(null, response, "/recipes/$id/selection")
@@ -323,7 +378,7 @@ class RecipeViewController(
             return "recipe/selectionSaved"
         }
         val recipe = recipeService.recipe(viewer, id)
-        selectionModel(authentication, csrf, viewer, recipe, form, result.errors, model)
+        selectionModel(authentication, csrf, viewer, recipe, merged, result.errors, model)
         if (htmx != null) return SELECTION_FORM
         model.addAttribute("preview", recipeService.preview(viewer, recipe))
         return SELECTION
@@ -558,6 +613,21 @@ class RecipeViewController(
         model.addAttribute("sources", recipeService.sources(viewer))
     }
 
+    private fun filtersModel(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        recipe: Recipe,
+        form: RecipeForm,
+        errors: Map<String, String>,
+        model: Model,
+    ) {
+        frameModel(authentication, csrf, recipe, model)
+        model.addAttribute("recipeId", recipe.id)
+        model.addAttribute("form", form)
+        model.addAttribute("saved", RecipeForm.of(recipe))
+        model.addAttribute("errors", errors)
+    }
+
     private fun transformsModel(authentication: Authentication, csrf: CsrfToken, recipe: Recipe, model: Model) {
         frameModel(authentication, csrf, recipe, model)
         model.addAttribute("choices", recipeService.transformChoices())
@@ -606,12 +676,14 @@ class RecipeViewController(
     private fun viewer(authentication: Authentication): Account = accountService.currentAccount(LoginIdentity.of(authentication))
 
     private companion object {
-        val SHARED_TABS = setOf("overview", "selection", "transforms", "targets")
+        val SHARED_TABS = setOf("overview", "selection", "filters", "transforms", "targets")
 
         const val NEW_RECIPE = "recipe/newRecipe"
         const val OVERVIEW = "recipe/tab/overview"
         const val SELECTION = "recipe/tab/selection"
         const val SELECTION_FORM = "recipe/selectionForm"
+        const val FILTERS = "recipe/tab/filters"
+        const val FILTERS_FORM = "recipe/filtersForm"
         const val TRANSFORMS = "recipe/tab/transforms"
         const val TARGETS = "recipe/tab/targets"
         const val SHARING = "recipe/tab/sharing"

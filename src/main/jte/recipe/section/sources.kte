@@ -25,10 +25,10 @@
 @param saved: RecipeForm?
 @param errors: Map<String, String>
 @param sources: List<SourceListing>
-<%-- Sources and places: which sources, hand-added records, country, regions and simplex (ADR-0048). With [saved],
+<%-- Sources: which sources and hand-added records, on the Sources tab (ADR-0048, amendment for 13f). With [saved],
      each field carries its saved value for console.js. --%>
 !{val tracked = saved != null}
-<fieldset class="mb-3" data-field="sources" aria-labelledby="recipe-sources-label">
+<fieldset class="mb-0" data-field="sources" aria-labelledby="recipe-sources-label">
     <div class="field-head">
         <div class="form-label fw-semibold" id="recipe-sources-label">Sources</div>
         @template.ui.fieldUndo(tracked = tracked)
@@ -50,34 +50,3 @@
     @if(errors["sourceIds"] != null)<div class="text-danger small">${errors["sourceIds"]}</div>@endif
     <div class="form-text">No source ticked means every source.</div>
 </fieldset>
-<div class="row g-3 mb-3">
-    <div class="col-sm-5" data-field="country">
-        <div class="field-head">
-            <label for="recipe-country" class="form-label fw-semibold">Country</label>
-            @template.ui.fieldUndo(tracked = tracked)
-        </div>
-        <input id="recipe-country" name="country" value="${form.country ?: ""}" maxlength="100" placeholder="Any, or e.g. US"
-               data-saved="${if (saved == null) null else saved.country ?: ""}"
-               class="form-control ${if (errors["country"] != null) "is-invalid" else ""}">
-        @if(errors["country"] != null)<div class="invalid-feedback">${errors["country"]}</div>@endif
-    </div>
-    <div class="col-sm-7" data-field="regions">
-        <div class="field-head">
-            <label for="recipe-regions" class="form-label fw-semibold">Regions</label>
-            @template.ui.fieldUndo(tracked = tracked)
-        </div>
-        <input id="recipe-regions" name="regions" value="${form.regions ?: ""}" placeholder="Any, or e.g. VT, NH"
-               data-saved="${if (saved == null) null else saved.regions ?: ""}"
-               class="form-control ${if (errors["regions"] != null) "is-invalid" else ""}">
-        @if(errors["regions"] != null)<div class="invalid-feedback">${errors["regions"]}</div>@endif
-    </div>
-    <div class="col-12 form-text mt-1">Repeaters only. Codes or names: <code>US</code> or <code>United States</code>, <code>VT</code> or <code>Vermont</code>.</div>
-</div>
-<div class="field-check" data-field="includeSimplex">
-    <div class="form-check mb-0">
-        <input class="form-check-input" type="checkbox" name="includeSimplex" value="true" id="recipe-simplex"
-               checked="${form.includeSimplex}" data-saved="${saved?.includeSimplex?.toString()}">
-        <label class="form-check-label" for="recipe-simplex">Simplex channels from these sources</label>
-    </div>
-    @template.ui.fieldUndo(tracked = tracked)
-</div>

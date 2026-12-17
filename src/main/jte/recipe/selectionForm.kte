@@ -29,7 +29,8 @@
 @param errors: Map<String, String>
 @param sources: List<SourceListing>
 @param justSaved: Boolean = false
-<%-- The Selection tab's form (ADR-0048): one form in panels (the targets are on the Targets tab), ending in the save bar, which stays on screen. Each field
+<%-- The Sources tab's form (ADR-0048, amendment for 13f): the name, the sources and the DMR contacts in panels (the
+     filters are on the Filters tab, the targets on the Targets tab), ending in the save bar, which stays on screen. Each field
      carries its saved value from [saved], so console.js marks a changed field, its panel, the save bar and the tab, and
      can undo one field; Cancel fetches the form again as saved. Save answers with this form, on the tab. --%>
 !{val base = "/recipes/" + recipeId}
@@ -41,17 +42,11 @@
             @template.recipe.section.panel(key = "name", icon = "bi-tag", title = "Name", content = @`
                 @template.recipe.section.name(form = form, saved = saved, errors = errors)
             `)
-            @template.recipe.section.panel(key = "places", icon = "bi-geo-alt", title = "Sources and places", content = @`
+            @template.recipe.section.panel(key = "sources", icon = "bi-database", title = "Sources", content = @`
                 @template.recipe.section.sources(form = form, saved = saved, errors = errors, sources = sources)
             `)
         </div>
         <div class="col-lg-6 vstack gap-3">
-            @template.recipe.section.panel(key = "networks", icon = "bi-diagram-3", title = "Networks and modes", content = @`
-                @template.recipe.section.networks(form = form, saved = saved, errors = errors)
-            `)
-            @template.recipe.section.panel(key = "channels", icon = "bi-sliders", title = "Channel defaults", content = @`
-                @template.recipe.section.channels(form = form, saved = saved, errors = errors)
-            `)
             @template.recipe.section.panel(key = "contacts", icon = "bi-person-lines-fill", title = "DMR contacts", content = @`
                 @template.recipe.section.contacts(form = form, saved = saved, errors = errors)
             `)

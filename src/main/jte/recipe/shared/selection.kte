@@ -19,9 +19,7 @@
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 --%>
-@import io.brulejr.pluginapi.place.Places
 @import io.brulejr.recipe.RecipePreview
-@import io.brulejr.recipe.RecipeSpec
 @import io.brulejr.recipe.RecipeTargetPreview
 @import io.brulejr.recipe.SharedRecipe
 @import io.brulejr.web.PageContext
@@ -32,19 +30,18 @@
 @param preview: RecipePreview
 @param sourceNames: List<String>
 @param unseenSources: Int
-<%-- A shared recipe's Selection tab (ADR-0048, decision 8): what it selects from the viewer's pool, and its choices
-     as a summary, without a form. Sources the viewer cannot see are counted, not named. --%>
+<%-- A shared recipe's Sources tab (ADR-0048, decision 8 and the amendment for 13f): what it selects from the viewer's
+     pool, and its sources and contacts as a summary, without a form. Sources the viewer cannot see are counted, not
+     named. --%>
 !{val recipe = shared.recipe}
 !{val selection = recipe.spec.selection}
 !{val contacts = recipe.spec.contacts}
-!{val power = mapOf("HIGH" to "High", "MID" to "Medium", "LOW" to "Low")}
-!{val bandwidth = mapOf("WIDE" to "Wide (25 kHz)", "NARROW" to "Narrow (12.5 kHz)")}
 @template.recipe.frame(page = page, recipe = recipe, tab = "selection", targets = headerTargets, shared = shared, copyError = copyError, content = @`
     @template.recipe.selectionCounts(preview = preview)
     <div class="row">
         <div class="col-xl-8">
             <div class="card">
-                <div class="card-header"><i class="bi bi-funnel"></i>Sources</div>
+                <div class="card-header"><i class="bi bi-database"></i>Sources</div>
                 <div class="card-body">
                     <dl class="row mb-0" id="shared-recipe-selection">
                         <dt class="col-sm-4">Sources</dt>
@@ -54,20 +51,6 @@
                         </dd>
                         <dt class="col-sm-4">Records added by hand</dt>
                         <dd class="col-sm-8">${if (selection.includeManual) "Your own, included" else "Left out"}</dd>
-                        <dt class="col-sm-4">Country</dt>
-                        <dd class="col-sm-8">${selection.country ?: "Any"}</dd>
-                        <dt class="col-sm-4">Regions</dt>
-                        <dd class="col-sm-8">${selection.regions.joinToString(", ") { Places.shortRegion(it) ?: it }.ifEmpty { "Any" }}</dd>
-                        <dt class="col-sm-4">Simplex</dt>
-                        <dd class="col-sm-8">${if (selection.includeSimplex) "Included" else "Left out"}</dd>
-                        <dt class="col-sm-4">Networks</dt>
-                        <dd class="col-sm-8">${selection.networks.joinToString(", ").ifEmpty { "Any" }}</dd>
-                        <dt class="col-sm-4">Modes</dt>
-                        <dd class="col-sm-8">${selection.modes.joinToString(", ").ifEmpty { "DMR and FM" }}</dd>
-                        <dt class="col-sm-4">Power</dt>
-                        <dd class="col-sm-8">${power[recipe.spec.expansion[RecipeSpec.POWER] ?: "HIGH"] ?: recipe.spec.expansion[RecipeSpec.POWER]}</dd>
-                        <dt class="col-sm-4">FM bandwidth</dt>
-                        <dd class="col-sm-8">${bandwidth[recipe.spec.expansion[RecipeSpec.BANDWIDTH] ?: "WIDE"] ?: recipe.spec.expansion[RecipeSpec.BANDWIDTH]}</dd>
                         <dt class="col-sm-4">DMR contacts</dt>
                         <dd class="col-sm-8 mb-0">@if(contacts.enabled)${contacts.countries.joinToString(", ").ifEmpty { "Every country" }}@if(contacts.limit != null), at most ${"%,d".format(contacts.limit)}@endif@else None@endif</dd>
                     </dl>

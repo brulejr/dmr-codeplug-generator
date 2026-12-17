@@ -162,12 +162,16 @@ class RecipeSettingsIntegrationTest(
         val alice = user()
         val source = source(alice)
         val id = recipe(alice, """{"name": "Form ${UUID.randomUUID()}", "targets": ["target-qdmr/qdmr-generic"], "sourceIds": [$source]}""")["id"].asLong()
+        // The Sources and Filters tabs each save their own fields (ADR-0048, amendment for 13f).
         mockMvc.post("/recipes/$id") {
             with(alice)
             with(csrf())
             param("name", "Form settings $id")
-            param("targets", "target-qdmr/qdmr-generic")
             param("sourceIds", source.toString())
+        }.andExpect { status { is3xxRedirection() } }
+        mockMvc.post("/recipes/$id/filters") {
+            with(alice)
+            with(csrf())
             param("networks", "Brandmeister, TGIF")
             param("modes", "DMR")
             param("modes", "FM")
@@ -179,7 +183,7 @@ class RecipeSettingsIntegrationTest(
         saved["selection"]["modes"].toList() shouldBe emptyList()
         saved["expansion"]["power"].asString() shouldBe "MID"
         saved["expansion"]["bandwidth"].asString() shouldBe "NARROW"
-        mockMvc.get("/recipes/$id/selection") { with(alice) }.andExpect {
+        mockMvc.get("/recipes/$id/filters") { with(alice) }.andExpect {
             content { string(org.hamcrest.Matchers.containsString("value=\"BrandMeister, TGIF\"")) }
             content { string(org.hamcrest.Matchers.containsString("<option value=\"MID\" selected>Medium</option>")) }
             content { string(org.hamcrest.Matchers.containsString("<option value=\"NARROW\" selected>Narrow (12.5 kHz)</option>")) }

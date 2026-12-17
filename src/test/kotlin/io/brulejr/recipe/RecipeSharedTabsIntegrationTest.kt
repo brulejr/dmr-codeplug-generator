@@ -56,7 +56,7 @@ class RecipeSharedTabsIntegrationTest(
     private val baseTarget = "${BaseFileTarget.ID}/${BaseFileTarget.PROFILE}"
     private val generic = "target-qdmr/qdmr-generic"
     private val tag = UUID.randomUUID().toString().take(8)
-    private val tabs = listOf("overview" to "", "selection" to "/selection", "transforms" to "/transforms", "targets" to "/targets")
+    private val tabs = listOf("overview" to "", "selection" to "/selection", "filters" to "/filters", "transforms" to "/transforms", "targets" to "/targets")
 
     private fun login(name: String): OidcLoginRequestPostProcessor =
         TestLogins.operator(name).also { mockMvc.get("/api/account/me") { with(it) } }
