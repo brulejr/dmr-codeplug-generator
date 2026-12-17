@@ -116,6 +116,22 @@ class ZonesAndScanListsTest {
     }
 
     @Test
+    fun `names that differ only in case or punctuation are one zone`() {
+        // The pool spells one town two ways; both would make the id zone-vt-sampleton.
+        val spelled = candidates + (repeaters[1].id to repeaters[1].copy(city = "SAMPLETON,"))
+        val ctx = object : TransformContext by context {
+            override fun candidate(id: String) = spelled[id]
+        }
+        for (mode in listOf("site", "city")) {
+            val out = zones.apply(ir, ParameterValues(mapOf(ZonesTransformPlugin.BY to mode)), ctx)
+            out.zones.map { it.id }.distinct() shouldBe out.zones.map { it.id }
+            val sampleton = out.zones.single { "sampleton" in it.id }
+            sampleton.name shouldBe if (mode == "site") "VT Sampleton" else "Sampleton"
+            sampleton.channelIds shouldBe ir.channels.take(3).map { it.id }
+        }
+    }
+
+    @Test
     fun `the simplex zone can be renamed`() {
         val out = zones.apply(ir, ParameterValues(mapOf(ZonesTransformPlugin.SIMPLEX_ZONE to "Direct")), context)
         out.zones.last().name shouldBe "Direct"

@@ -82,12 +82,14 @@ class ZonesTransformPlugin : TransformPlugin {
         val by = params.choice(BY) ?: SITE
         val simplexZone = params.text(SIMPLEX_ZONE) ?: "Simplex"
         val oneZone = input.zones.firstOrNull()?.name ?: "Channels"
-        val zones = LinkedHashMap<String, MutableList<String>>()
+        // Grouped by zone id, not by name: names a pool spells differently ("NJ Alpine", "NJ ALPINE",
+        // "Concho, AZ" and "Concho AZ") give the same id, and are one place. The first spelling names it.
+        val zones = LinkedHashMap<String, Pair<String, MutableList<String>>>()
         input.channels.forEach { channel ->
             val name = if (by == ONE) oneZone else zoneName(by, channel, ctx, simplexZone)
-            zones.getOrPut(name) { mutableListOf() } += channel.id
+            zones.getOrPut(StableIds.zone(name)) { name to mutableListOf() }.second += channel.id
         }
-        return input.copy(zones = zones.map { (name, channelIds) -> Zone(StableIds.zone(name), name, channelIds) })
+        return input.copy(zones = zones.map { (id, zone) -> Zone(id, zone.first, zone.second) })
     }
 
     private fun zoneName(by: String, channel: Channel, ctx: TransformContext, simplexZone: String): String =
