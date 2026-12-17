@@ -22,34 +22,29 @@
 @import io.brulejr.ingest.SourceListing
 @import io.brulejr.recipe.Recipe
 @import io.brulejr.recipe.RecipeForm
+@import io.brulejr.recipe.RecipePreview
 @import io.brulejr.recipe.RecipeTargetPreview
 @import io.brulejr.recipe.TargetChoice
 @import io.brulejr.web.PageContext
 @param page: PageContext
 @param recipe: Recipe
 @param headerTargets: List<RecipeTargetPreview>
+@param preview: RecipePreview
 @param form: RecipeForm
+@param saved: RecipeForm
 @param errors: Map<String, String>
 @param targets: List<TargetChoice>
 @param sources: List<SourceListing>
-@param targetsAction: String
+@param justSaved: Boolean = false
 @param created: Boolean = false
-<%-- The recipe's Selection tab (ADR-0048): its name, targets and what it selects from the pool. --%>
+<%-- The recipe's Selection tab (ADR-0048): what it selects now, then its name, targets and selection in panels. --%>
 @template.recipe.frame(page = page, recipe = recipe, tab = "selection", targets = headerTargets, content = @`
     @if(created)
         <div class="alert alert-success" role="alert" id="recipe-created">
             <i class="bi bi-check-circle me-1"></i>Created. Now choose what it selects from your pool, then save.
         </div>
     @endif
-    <div class="row">
-        <div class="col-xl-8">
-            <div class="card">
-                <div class="card-header"><i class="bi bi-funnel"></i>Selection</div>
-                <div class="card-body">
-                    @template.recipe.recipeForm(page = page, action = "/recipes/${recipe.id}", targetsAction = targetsAction,
-                        submitLabel = "Save", form = form, errors = errors, targets = targets, sources = sources)
-                </div>
-            </div>
-        </div>
-    </div>
+    @template.recipe.selectionCounts(preview = preview)
+    @template.recipe.selectionForm(page = page, recipeId = recipe.id, form = form, saved = saved, errors = errors,
+        targets = targets, sources = sources, justSaved = justSaved)
 `)

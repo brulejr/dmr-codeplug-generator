@@ -111,9 +111,11 @@ class RecipeTabsIntegrationTest(
                 html shouldNotContain "codeplug-preview"
             }
         }
-        // The Selection, Targets and Sharing tabs don't select from the pool: no counts.
-        page(alice, "/recipes/$id/selection") shouldNotContain "repeaters and"
+        // Overview and Selection give the selection's counts; Targets and Sharing don't select from the pool.
         page(alice, "/recipes/$id") shouldContain "repeaters and"
+        page(alice, "/recipes/$id/selection") shouldContain "id=\"recipe-selection-counts\""
+        page(alice, "/recipes/$id/targets") shouldNotContain "recipe-selection-counts"
+        page(alice, "/recipes/$id/sharing") shouldNotContain "recipe-selection-counts"
     }
 
     @Test
@@ -131,14 +133,15 @@ class RecipeTabsIntegrationTest(
         val alice = user()
         val id = recipe(alice)
 
-        // The Selection form: saved, back to Selection; refused, the form again.
+        // The Selection form: saved, the form again saying so (step 13b), or back to Selection without htmx; refused,
+        // the form again.
         mockMvc.post("/recipes/$id") {
             with(alice)
             with(csrf())
             header("HX-Request", "true")
             param("name", "Renamed ${UUID.randomUUID()}")
             param("targets", generic)
-        }.andExpect { header { string("HX-Redirect", "/recipes/$id/selection") } }
+        }.andExpect { status { isOk() } }.andReturn().response.contentAsString shouldContain "data-save-bar-saved"
         mockMvc.post("/recipes/$id") {
             with(alice)
             with(csrf())

@@ -99,7 +99,10 @@ class RecipeViewController(
         return "recipe/newRecipeForm"
     }
 
-    /** A recipe's form with a target added, removed or moved; saved only with the form. */
+    /**
+     * A recipe's Selection form with a target added, removed or moved, or with the saved list back (`op=reset`, the
+     * list's Undo); saved only with the form.
+     */
     @PostMapping("/recipes/{id}/targets")
     fun changeTargets(
         authentication: Authentication,
@@ -112,8 +115,10 @@ class RecipeViewController(
         model: Model,
     ): String {
         val viewer = viewer(authentication)
-        selectionModel(authentication, csrf, viewer, recipeService.recipe(viewer, id), recipeService.changeTargets(form, op, index, addTarget), emptyMap(), model)
-        return "recipe/recipeForm"
+        val recipe = recipeService.recipe(viewer, id)
+        val changed = if (op == "reset") form.copy(targets = RecipeForm.of(recipe).targets) else recipeService.changeTargets(form, op, index, addTarget)
+        selectionModel(authentication, csrf, viewer, recipe, changed, emptyMap(), model)
+        return SELECTION_FORM
     }
 
     /**
@@ -149,8 +154,25 @@ class RecipeViewController(
         val viewer = viewer(authentication)
         val recipe = ownRecipe(viewer, id) ?: return sharedView(authentication, csrf, viewer, id, null, model)
         selectionModel(authentication, csrf, viewer, recipe, RecipeForm.of(recipe), emptyMap(), model)
+        model.addAttribute("preview", recipeService.preview(viewer, recipe))
         model.addAttribute("created", created == true)
         return SELECTION
+    }
+
+    /** The Selection form as saved: its Cancel (ADR-0048). */
+    @GetMapping("/recipes/{id}/selection/form")
+    fun selectionForm(
+        authentication: Authentication,
+        csrf: CsrfToken,
+        @PathVariable id: Long,
+        @RequestHeader("HX-Request", required = false) htmx: String?,
+        model: Model,
+    ): String {
+        if (htmx == null) return "redirect:/recipes/$id/selection"
+        val viewer = viewer(authentication)
+        val recipe = recipeService.recipe(viewer, id)
+        selectionModel(authentication, csrf, viewer, recipe, RecipeForm.of(recipe), emptyMap(), model)
+        return SELECTION_FORM
     }
 
     /** The Transforms tab: the chain, with the Codeplug beside it (ADR-0048). */
@@ -226,10 +248,19 @@ class RecipeViewController(
     ): String {
         val viewer = viewer(authentication)
         val result = recipeService.update(viewer, id, form)
-        // A saved recipe changes the page's title and header, so the whole tab is reloaded.
-        if (result.recipe != null) return redirect(htmx, response, "/recipes/$id/selection")
-        selectionModel(authentication, csrf, viewer, recipeService.recipe(viewer, id), form, result.errors, model)
-        return if (htmx == null) SELECTION else "recipe/recipeForm"
+        val saved = result.recipe
+        if (saved != null) {
+            if (htmx == null) return redirect(null, response, "/recipes/$id/selection")
+            // The form stays on the tab, saying Saved; the counts and the header follow out of band (ADR-0048).
+            selectionModel(authentication, csrf, viewer, saved, RecipeForm.of(saved), emptyMap(), model)
+            model.addAttribute("preview", recipeService.preview(viewer, saved))
+            return "recipe/selectionSaved"
+        }
+        val recipe = recipeService.recipe(viewer, id)
+        selectionModel(authentication, csrf, viewer, recipe, form, result.errors, model)
+        if (htmx != null) return SELECTION_FORM
+        model.addAttribute("preview", recipeService.preview(viewer, recipe))
+        return SELECTION
     }
 
     /** Adds, moves or removes a transform; saved at once. */
@@ -425,13 +456,12 @@ class RecipeViewController(
         model: Model,
     ) {
         frameModel(authentication, csrf, recipe, model)
+        model.addAttribute("recipeId", recipe.id)
         model.addAttribute("form", form)
+        model.addAttribute("saved", RecipeForm.of(recipe))
         model.addAttribute("errors", errors)
         model.addAttribute("targets", recipeService.targets())
         model.addAttribute("sources", recipeService.sources(viewer))
-        model.addAttribute("action", "/recipes/${recipe.id}")
-        model.addAttribute("targetsAction", "/recipes/${recipe.id}/targets")
-        model.addAttribute("submitLabel", "Save")
     }
 
     private fun transformsModel(authentication: Authentication, csrf: CsrfToken, recipe: Recipe, model: Model) {
@@ -474,6 +504,7 @@ class RecipeViewController(
         const val NEW_RECIPE = "recipe/newRecipe"
         const val OVERVIEW = "recipe/tab/overview"
         const val SELECTION = "recipe/tab/selection"
+        const val SELECTION_FORM = "recipe/selectionForm"
         const val TRANSFORMS = "recipe/tab/transforms"
         const val TARGETS = "recipe/tab/targets"
         const val SHARING = "recipe/tab/sharing"

@@ -28,7 +28,8 @@
 @param targets: List<RecipeTargetPreview>
 @param content: gg.jte.Content
 <%-- The recipe page's header and tabs (ADR-0048): each tab is its own URL, a plain link the layout boosts, so
-     changing tab is an htmx swap with the URL pushed. Only the current tab is rendered. --%>
+     changing tab is an htmx swap with the URL pushed. Only the current tab is rendered. console.js marks the current tab
+     while a form on it has unsaved changes. --%>
 !{val base = "/recipes/" + recipe.id}
 !{val tabs = listOf(
     Triple("overview", base, "bi-play-circle") to "Overview",
@@ -38,26 +39,13 @@
     Triple("sharing", "$base/sharing", "bi-people") to "Sharing",
 )}
 @template.layout(title = recipe.name, active = "recipes", page = page, content = @`
-    <div class="page-header">
-        <div>
-            <div class="small mb-1"><a href="/recipes" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Recipes</a></div>
-            <h1 id="recipe-name">${recipe.name}</h1>
-            <ul class="lead-text mb-0 ps-3" id="recipe-targets-list">@for(target in targets)<li>${target.label}</li>@endfor</ul>
-        </div>
-        <div class="actions">
-            <form method="post" action="${base}/delete" hx-post="${base}/delete"
-                  hx-confirm="Delete the recipe ${recipe.name}? Its generations are kept." data-confirm-label="Delete">
-                <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
-                <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
-            </form>
-        </div>
-    </div>
+    @template.recipe.header(page = page, recipe = recipe, targets = targets)
     <ul class="nav nav-tabs mb-4" id="recipe-tabs" aria-label="Recipe">
         @for(entry in tabs)
             !{val (key, href, icon) = entry.first}
             <li class="nav-item">
                 <a class="nav-link ${if (key == tab) "active" else ""}" href="${href}" data-tab="${key}"
-                   aria-current="${if (key == tab) "page" else null}"><i class="bi ${icon} me-1"></i>${entry.second}</a>
+                   aria-current="${if (key == tab) "page" else null}"><i class="bi ${icon} me-1"></i>${entry.second}<span class="tab-changed" title="Unsaved changes"><span class="visually-hidden">, unsaved changes</span></span></a>
             </li>
         @endfor
     </ul>

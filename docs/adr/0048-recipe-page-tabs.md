@@ -1,6 +1,6 @@
 # ADR-0048: The recipe page in tabs
 
-- Status: accepted (2026-12-17)
+- Status: accepted (2026-12-17); decisions 2 to 4 tuned by the owner at step 13b (2026-12-17)
 - Date: 2026-12-17
 
 ## Context
@@ -50,15 +50,24 @@ sticky`, saying "Unsaved changes" once a field changes. Save posts the form and 
    a target, share, unshare, upload, remove a file) keep saving at once, as now; a removal
    that loses something asks first.
 
-3. **A guard for unsaved changes**, the only new JavaScript, in `console.js`: a form with
-   `data-save-bar` is marked changed on input; while one is, leaving it (a tab, a sidebar
-   link, another step or target) asks through the app's confirm dialog, and closing the
-   window through the browser's own prompt. It is about twenty lines, shared by every tab.
+3. **Changes shown, field by field, and a guard for them**, the only new JavaScript, in
+   `console.js`, shared by every tab. Each field of a `data-save-bar` form carries its saved
+   value (`data-saved`), so the page knows what differs from what is saved:
+    - a changed field is marked (a bar down its side, its control tinted) and gets an
+      **Undo** that puts back its saved value; a list changed by round trips (the targets)
+      is marked by the server and its Undo asks for the saved list back;
+    - its panel says Changed, the save bar counts the unsaved changes (Save and Cancel are
+      off while there are none), and **the tab itself is marked** with a dot;
+    - while anything is changed, leaving by a link (a tab, a sidebar link, another step or
+      target) asks through the app's confirm dialog, and closing the window through the
+      browser's own prompt. The Back button is not guarded: htmx restores the page from its
+      history without a request.
 
-4. **Selection in sections.** The Recipe form, without its target list, becomes titled
-   sections in one form: Name; Sources and places (sources, hand-added records, country,
-   regions, simplex); Networks and modes; Channel defaults (power, FM bandwidth); DMR
-   contacts. Above it, the selection's counts (repeaters, simplex channels, talkgroups,
+4. **Selection in panels.** The Recipe form, without its target list, becomes one form of
+   separate panels (cards, in two columns on wide screens): Name; Sources and places
+   (sources, hand-added records, country, regions, simplex); Networks and modes; Channel
+   defaults (power, FM bandwidth); DMR contacts. The save bar ends the form, below every
+   panel, and stays on screen whichever panel is in view. Above it, the selection's counts (repeaters, simplex channels, talkgroups,
    contacts, what is left out), refreshed with each save. Saving no longer reloads the whole
    page; the header is refreshed out of band when the name changes.
 

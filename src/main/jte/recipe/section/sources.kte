@@ -1,0 +1,83 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.ingest.SourceListing
+@import io.brulejr.recipe.RecipeForm
+@param form: RecipeForm
+@param saved: RecipeForm?
+@param errors: Map<String, String>
+@param sources: List<SourceListing>
+<%-- Sources and places: which sources, hand-added records, country, regions and simplex (ADR-0048). With [saved],
+     each field carries its saved value for console.js. --%>
+!{val tracked = saved != null}
+<fieldset class="mb-3" data-field="sources" aria-labelledby="recipe-sources-label">
+    <div class="field-head">
+        <div class="form-label fw-semibold" id="recipe-sources-label">Sources</div>
+        @template.recipe.section.undo(tracked = tracked)
+    </div>
+    @for(listing in sources)
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="sourceIds" value="${listing.source.id}"
+                   id="recipe-source-${listing.source.id}" checked="${form.sourceIds.contains(listing.source.id)}"
+                   data-saved="${if (saved == null) null else (listing.source.id in saved.sourceIds).toString()}">
+            <label class="form-check-label" for="recipe-source-${listing.source.id}">${listing.source.name}
+                <span class="text-body-secondary small">${listing.pluginName}</span></label>
+        </div>
+    @endfor
+    <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="includeManual" value="true" id="recipe-manual"
+               checked="${form.includeManual}" data-saved="${saved?.includeManual?.toString()}">
+        <label class="form-check-label" for="recipe-manual">Records you added by hand</label>
+    </div>
+    @if(errors["sourceIds"] != null)<div class="text-danger small">${errors["sourceIds"]}</div>@endif
+    <div class="form-text">No source ticked means every source.</div>
+</fieldset>
+<div class="row g-3 mb-3">
+    <div class="col-sm-5" data-field="country">
+        <div class="field-head">
+            <label for="recipe-country" class="form-label fw-semibold">Country</label>
+            @template.recipe.section.undo(tracked = tracked)
+        </div>
+        <input id="recipe-country" name="country" value="${form.country ?: ""}" maxlength="100" placeholder="Any, or e.g. US"
+               data-saved="${if (saved == null) null else saved.country ?: ""}"
+               class="form-control ${if (errors["country"] != null) "is-invalid" else ""}">
+        @if(errors["country"] != null)<div class="invalid-feedback">${errors["country"]}</div>@endif
+    </div>
+    <div class="col-sm-7" data-field="regions">
+        <div class="field-head">
+            <label for="recipe-regions" class="form-label fw-semibold">Regions</label>
+            @template.recipe.section.undo(tracked = tracked)
+        </div>
+        <input id="recipe-regions" name="regions" value="${form.regions ?: ""}" placeholder="Any, or e.g. VT, NH"
+               data-saved="${if (saved == null) null else saved.regions ?: ""}"
+               class="form-control ${if (errors["regions"] != null) "is-invalid" else ""}">
+        @if(errors["regions"] != null)<div class="invalid-feedback">${errors["regions"]}</div>@endif
+    </div>
+    <div class="col-12 form-text mt-1">Repeaters only. Codes or names: <code>US</code> or <code>United States</code>, <code>VT</code> or <code>Vermont</code>.</div>
+</div>
+<div class="field-check" data-field="includeSimplex">
+    <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" name="includeSimplex" value="true" id="recipe-simplex"
+               checked="${form.includeSimplex}" data-saved="${saved?.includeSimplex?.toString()}">
+        <label class="form-check-label" for="recipe-simplex">Simplex channels from these sources</label>
+    </div>
+    @template.recipe.section.undo(tracked = tracked)
+</div>

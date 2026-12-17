@@ -22,16 +22,24 @@
 @import io.brulejr.recipe.RecipeForm
 @import io.brulejr.recipe.TargetChoice
 @param form: RecipeForm
+@param saved: RecipeForm?
 @param errors: Map<String, String>
 @param targets: List<TargetChoice>
 @param targetsAction: String
-@param submitLabel: String
-<%-- A recipe form's ordered target list. Its buttons post the form to [targetsAction], which gives the form back
-     (`#recipe-form`) with the list changed; nothing is saved until the form is. --%>
+<%-- The recipe's targets, in order. The buttons post the form to [targetsAction], which gives it back with the list
+     changed; nothing is saved until the form is. With [saved], the list is marked changed when it differs from the saved
+     one, and Undo asks for the saved list back (op=reset). --%>
 !{val targetLabels = targets.associate { it.value to it.label }}
 !{val offTargets = targets.filterNot { it.on }.map { it.value }.toSet()}
-<fieldset class="mb-3">
-    <legend class="form-label fw-semibold fs-6">Targets <span class="text-danger">*</span></legend>
+<fieldset data-field="targets" aria-labelledby="recipe-targets-label" data-dirty="${saved != null && form.targets != saved.targets}">
+    <div class="field-head">
+        <div class="form-label fw-semibold" id="recipe-targets-label">Targets <span class="text-danger">*</span></div>
+        @if(saved != null)
+            <button type="button" class="field-undo" title="Undo this change"
+                    hx-post="${targetsAction}?op=reset" hx-target="#recipe-form" hx-swap="outerHTML">
+                <i class="bi bi-arrow-counterclockwise"></i>Undo</button>
+        @endif
+    </div>
     @if(form.targets.isNotEmpty())
         <ol class="list-group list-group-numbered mb-2" id="recipe-targets">
             @for(entry in form.targets.withIndex())
@@ -66,5 +74,6 @@
         </div>
     @endif
     @if(errors["targets"] != null)<div class="text-danger small mt-1">${errors["targets"]}</div>@endif
-    <div class="form-text">Generate writes one codeplug per target, in this order. Changes here are kept when you ${submitLabel.lowercase()}.</div>
+    <div class="form-text">Generate writes one codeplug per target, in this order. Changes here are kept when you
+        ${if (saved != null) "save" else "create the recipe"}.</div>
 </fieldset>

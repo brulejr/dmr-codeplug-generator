@@ -274,3 +274,78 @@ tr[data-href] { cursor: pointer; }
 .card-section:not(:has(.section-actions)) > summary::after { margin-left: auto; }
 .card-section[open] > summary::after { transform: rotate(180deg); }
 .card-section:not([open]) > summary { border-bottom: 0; }
+
+/* ---- forms with a save bar (ADR-0048) ---- */
+
+/* A field's label with its Undo at the end; Undo shows only while console.js marks the field changed. */
+.field-head { display: flex; align-items: baseline; gap: .5rem; }
+.field-head > .form-label { margin-bottom: .5rem; }
+.field-check { display: flex; align-items: center; gap: .5rem; }
+.field-undo {
+  display: none;
+  margin-left: auto;
+  padding: 0 .4rem;
+  border: 0;
+  border-radius: .375rem;
+  background: none;
+  color: var(--bs-warning-text-emphasis);
+  font-size: .8rem;
+  white-space: nowrap;
+}
+.field-undo:hover, .field-undo:focus-visible { background: var(--console-changed); }
+.field-undo .bi { margin-right: .25rem; }
+[data-field].is-dirty .field-undo { display: inline-block; }
+
+/* A changed field: a bar down its side, and its controls tinted. */
+[data-field] { border-left: 3px solid transparent; padding-left: .6rem; margin-left: calc(-.6rem - 3px); }
+[data-field].is-dirty { border-left-color: var(--bs-warning); }
+[data-field].is-dirty .form-control[data-saved], [data-field].is-dirty .form-select[data-saved] {
+  border-color: var(--bs-warning-border-subtle);
+  background-color: var(--bs-warning-bg-subtle);
+}
+.row > [data-field] { margin-left: 0; padding-left: calc(var(--bs-gutter-x) * .5); }
+
+/* A panel holding a changed field says so in its header. */
+.panel-changed { display: none; margin-left: auto; font-size: .75rem; font-weight: 500; color: var(--bs-warning-text-emphasis); }
+.panel-changed .bi { color: inherit !important; margin-right: .25rem; }
+.selection-panel.is-dirty { border-color: var(--bs-warning-border-subtle); }
+.selection-panel.is-dirty .panel-changed { display: inline-flex; align-items: center; }
+
+/* The tab holding a changed form: a dot after its name. */
+.tab-changed { display: none; }
+.nav-link.is-dirty .tab-changed {
+  display: inline-block;
+  width: .5rem; height: .5rem;
+  margin-left: .4rem;
+  border-radius: 50%;
+  background: var(--bs-warning);
+  vertical-align: middle;
+}
+
+/* The save bar: at the end of its form, held at the bottom of the window while the form runs past it. */
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1010;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-top: 1rem;
+  padding: .75rem 1.1rem;
+  background: color-mix(in srgb, var(--bs-body-bg) 92%, transparent);
+  backdrop-filter: saturate(1.4) blur(8px);
+  border: 1px solid var(--bs-border-color-translucent);
+  border-radius: var(--console-radius);
+  box-shadow: 0 -2px 10px rgba(16, 24, 40, .08);
+}
+form.is-dirty .save-bar { border-color: var(--bs-warning-border-subtle); }
+.save-bar-status { display: flex; flex-wrap: wrap; gap: .75rem; font-size: .9rem; }
+.save-bar-count { font-weight: 600; color: var(--bs-warning-text-emphasis); }
+.save-bar-count:empty { display: none; }
+.save-bar-clean { color: var(--bs-secondary-color); }
+form.is-dirty .save-bar-clean, .save-bar-status:has([data-save-bar-saved], [data-save-bar-errors]) .save-bar-clean { display: none; }
+.save-bar-actions { margin-left: auto; display: flex; gap: .5rem; }
+
+/* The new-recipe form's section titles. */
+.form-section-title { font-size: .95rem; font-weight: 600; margin: 1.25rem 0 .75rem; padding-top: 1rem; border-top: 1px solid var(--bs-border-color-translucent); }
