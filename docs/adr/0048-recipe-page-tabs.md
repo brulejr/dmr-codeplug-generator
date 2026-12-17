@@ -191,7 +191,10 @@ last step before generating. The tabs follow that order:
    Transforms, whose steps save one at a time. The shared page splits the same way.
 2. **Edits (13g).** The codeplug editor becomes a tab, after Targets, since its radio layers
    follow the targets, and as the last step before generating. Its layer tabs (Common, then one
-   per radio) sit under the recipe's tabs; the old address redirects to it. The Codeplug card
-   on Transforms and Overview loses its Edit button; edits are made only on Edits, and the tab
-   shows how many there are. A shared recipe's viewer has no Edits tab: the editor is the
-   owner's.
+   per radio) sit under the recipe's tabs; the old address, `/recipes/{id}/codeplug/edit`,
+   redirects to it with its layer and zone, and the editor's own requests keep their
+   addresses. The Codeplug card on Transforms and Overview loses its Edit button, so edits are
+   made only on Edits; its note of the hand edits links to the tab, at the layer of the view
+   shown. The layer tabs already mark the layers holding edits, so the recipe's tab carries no
+   count, which would have to be looked up for every tab. A shared recipe's viewer has the
+   Edits tab read-only, as the editor already serves it to them (ADR-0045).

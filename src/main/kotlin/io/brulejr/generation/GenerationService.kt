@@ -124,9 +124,6 @@ class GenerationService(
         }
     }
 
-    /** Whether the viewer owns the recipe, so may edit its codeplug (ADR-0045); a viewer it is shared with may not. */
-    fun ownsRecipe(viewer: Account, recipeId: Long): Boolean = recipeService.readable(viewer, recipeId).ownerId == viewer.id
-
     /**
      * The views of the viewer's recipe the preview offers (ADR-0044): raw, common, then one per
      * target of the recipe, in its order.

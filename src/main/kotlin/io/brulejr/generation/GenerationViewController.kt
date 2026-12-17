@@ -97,7 +97,6 @@ class GenerationViewController(
         model.addAttribute("recipeId", id)
         model.addAttribute("views", views)
         model.addAttribute("view", views.first { it.value == view })
-        model.addAttribute("editable", generationService.ownsRecipe(viewer, id))
         try {
             model.addAttribute("preview", generationService.preview(viewer, id, view))
             model.addAttribute("error", null)

@@ -61,6 +61,7 @@ class RecipeTabsIntegrationTest(
         "filters" to Tab("/filters", "Filters", "id=\"recipe-filters-form\""),
         "transforms" to Tab("/transforms", "Transforms", "id=\"recipe-transforms\""),
         "targets" to Tab("/targets", "Targets", "id=\"recipe-target-settings\""),
+        "edits" to Tab("/edits", "Edits", "id=\"recipe-edits-intro\""),
         "sharing" to Tab("/sharing", "Sharing", "id=\"recipe-sharing\""),
     )
 
@@ -93,7 +94,7 @@ class RecipeTabsIntegrationTest(
             html shouldContain "Base-file radio"
             // Every tab's link is there; only this one is current.
             tabs.values.forEach { other -> html shouldContain "href=\"/recipes/$id${other.path}\" data-tab=\"" }
-            Regex("aria-current=\"page\"").findAll(html).count() shouldBe 1
+            Regex("data-tab=\"[a-z]+\"\\s+aria-current=\"page\"").findAll(html).count() shouldBe 1
             html shouldContain Regex("data-tab=\"$key\"\\s+aria-current=\"page\">")
             tabs.forEach { (otherKey, other) -> if (otherKey == key) html shouldContain other.mark else html shouldNotContain other.mark }
         }

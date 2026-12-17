@@ -93,7 +93,7 @@ class RecipeSharedTabsIntegrationTest(
             val html = page(bob, "/recipes/$id$path")
             html shouldContain "shared by user-alice-$tag"
             html shouldContain Regex("data-tab=\"$key\"\\s+aria-current=\"page\">")
-            tabs.forEach { (other, _) -> html shouldContain "data-tab=\"$other\"" }
+            (tabs.map { it.first } + "edits").forEach { other -> html shouldContain "data-tab=\"$other\"" }
             html shouldNotContain "data-tab=\"sharing\""
             // No form but Copy (and the layout's own sign-out): no save bar, no Delete, no fields.
             html shouldNotContain "data-save-bar"
@@ -114,9 +114,15 @@ class RecipeSharedTabsIntegrationTest(
             it shouldContain "ABC"
             it shouldContain "the owner's file stays theirs"
         }
-        // The Codeplug card offers Edit to the owner only: the editor is theirs.
-        page(bob, "/recipes/$id/codeplug") shouldNotContain "/recipes/$id/codeplug/edit"
-        page(alice, "/recipes/$id/codeplug") shouldContain "/recipes/$id/codeplug/edit"
+        // The Edits tab is theirs to see, read-only (ADR-0045): no form but Copy's, and no Reset.
+        page(bob, "/recipes/$id/edits").let {
+            it shouldContain Regex("data-tab=\"edits\"\\s+aria-current=\"page\">")
+            it shouldContain "shared by user-alice-$tag"
+            it shouldContain "read-only"
+            it shouldNotContain "data-tab=\"sharing\""
+            it shouldNotContain "/codeplug/edit/reset"
+            it shouldNotContain "name=\"f.name\""
+        }
         // Sharing is the owner's: the viewer lands on Overview.
         mockMvc.get("/recipes/$id/sharing") { with(bob) }.andExpect { redirectedUrl("/recipes/$id") }
     }

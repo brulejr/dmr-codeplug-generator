@@ -41,6 +41,7 @@
     Triple("filters", "$base/filters", "bi-funnel") to "Filters",
     Triple("transforms", "$base/transforms", "bi-shuffle") to "Transforms",
     Triple("targets", "$base/targets", "bi-broadcast") to "Targets",
+    Triple("edits", "$base/edits", "bi-pencil-square") to "Edits",
     Triple("sharing", "$base/sharing", "bi-people") to "Sharing",
 )}
 @template.layout(title = recipe.name, active = "recipes", page = page, content = @`
