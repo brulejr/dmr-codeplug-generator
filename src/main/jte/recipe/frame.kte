@@ -37,7 +37,7 @@
 !{val base = "/recipes/" + recipe.id}
 !{val tabs = listOf(
     Triple("overview", base, "bi-play-circle") to "Overview",
-    Triple("selection", "$base/selection", "bi-funnel") to "Selection",
+    Triple("selection", "$base/selection", "bi-funnel") to "Sources",
     Triple("transforms", "$base/transforms", "bi-shuffle") to "Transforms",
     Triple("targets", "$base/targets", "bi-broadcast") to "Targets",
     Triple("sharing", "$base/sharing", "bi-people") to "Sharing",

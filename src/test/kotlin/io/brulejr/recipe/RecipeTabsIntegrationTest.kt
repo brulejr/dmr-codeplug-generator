@@ -57,7 +57,7 @@ class RecipeTabsIntegrationTest(
     /** Each tab, by the label on its link, and a mark only its own content carries. */
     private val tabs = mapOf(
         "overview" to Tab("", "Overview", "id=\"recipe-target-runs\""),
-        "selection" to Tab("/selection", "Selection", "id=\"recipe-form\""),
+        "selection" to Tab("/selection", "Sources", "id=\"recipe-form\""),
         "transforms" to Tab("/transforms", "Transforms", "id=\"recipe-transforms\""),
         "targets" to Tab("/targets", "Targets", "id=\"recipe-target-settings\""),
         "sharing" to Tab("/sharing", "Sharing", "id=\"recipe-sharing\""),

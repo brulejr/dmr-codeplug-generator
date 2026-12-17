@@ -159,3 +159,9 @@ new-recipe page over moving the whole form to a page of its own:
 
 This keeps one form per thing: everything past the name and targets is edited where it will
 always be edited, the recipe's tabs.
+
+## Amendment: the Selection tab is named Sources (accepted 2026-12-17)
+
+At the owner's request the tab shown as **Selection** is labelled **Sources**, as is its card on
+the shared recipe page. Only the label changes: its address stays `/recipes/{id}/selection`, and
+the code and this record keep calling it the Selection tab.

@@ -44,7 +44,7 @@
     <div class="row">
         <div class="col-xl-8">
             <div class="card">
-                <div class="card-header"><i class="bi bi-funnel"></i>Selection</div>
+                <div class="card-header"><i class="bi bi-funnel"></i>Sources</div>
                 <div class="card-body">
                     <dl class="row mb-0" id="shared-recipe-selection">
                         <dt class="col-sm-4">Sources</dt>
