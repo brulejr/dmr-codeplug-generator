@@ -1,6 +1,6 @@
 # ADR-0049: Pattern-based renames in the Zones and Channels transforms
 
-- Status: proposed
+- Status: accepted (2026-12-18)
 - Date: 2026-12-18
 
 ## Context
