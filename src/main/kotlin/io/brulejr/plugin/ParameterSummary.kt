@@ -26,7 +26,7 @@ import io.brulejr.pluginapi.parameter.ParameterType
 
 /**
  * A plugin's saved settings in one line, for a closed transform step's row (ADR-0048): each value set, by its label,
- * choices by their option's label, yes/no as yes or no. Unset values are left out; with none set, the defaults.
+ * choices by their option's label, yes/no as yes or no, a block of lines by its count. Unset values are left out; with none set, the defaults.
  */
 object ParameterSummary {
     const val DEFAULTS = "Default settings"
@@ -42,6 +42,10 @@ object ParameterSummary {
         is ParameterType.Choice -> value.split(',').map { it.trim() }.filter { it.isNotEmpty() }
             .joinToString(", ") { v -> type.options.firstOrNull { it.value == v }?.label ?: v }
         is ParameterType.Distance -> "$value km"
+        // A block of lines, such as rules, is counted, not shown (ADR-0049).
+        is ParameterType.Text -> if (type.lines > 1) lines(value) else value
         else -> value
     }
+
+    private fun lines(value: String): String = value.lines().count { it.isNotBlank() }.let { if (it == 1) "1 line" else "$it lines" }
 }

@@ -29,8 +29,13 @@ package io.brulejr.pluginapi.parameter
 sealed interface ParameterType {
     val kind: String
 
-    data class Text(val maxLength: Int? = null, val pattern: String? = null) : ParameterType {
+    /**
+     * Text, at most [maxLength] characters and matching [pattern] when given. With [lines] above 1 it is a block of
+     * that many lines on the form, its line breaks kept as `\n` (ADR-0049).
+     */
+    data class Text(val maxLength: Int? = null, val pattern: String? = null, val lines: Int = 1) : ParameterType {
         init {
+            require(lines >= 1) { "lines must be at least 1" }
             maxLength?.let { require(it > 0) { "maxLength must be positive" } }
             pattern?.let { Regex(it) }
         }

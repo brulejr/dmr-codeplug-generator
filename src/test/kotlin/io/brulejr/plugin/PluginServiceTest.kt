@@ -143,4 +143,25 @@ class PluginServiceTest {
         service.parseParameters("transform-a", mapOf("count" to "0")).shouldBeInstanceOf<ParameterResult.Invalid>()
         shouldThrow<NoSuchElementException> { service.parseParameters("transform-missing", emptyMap()) }
     }
+
+    @Test
+    fun `the plugin checks its values as a whole once each passes its spec`() {
+        var checked = 0
+        val plugin = object : io.brulejr.pluginapi.transform.TransformPlugin {
+            override val descriptor = TestPlugin("transform-b", PluginKind.TRANSFORM, listOf(ParameterSpec("count", "Count", ParameterType.Integer(min = 1)))).descriptor
+            override fun apply(input: io.brulejr.pluginapi.ir.CodeplugIR, params: io.brulejr.pluginapi.parameter.ParameterValues, ctx: io.brulejr.pluginapi.transform.TransformContext) = input
+            override fun check(params: io.brulejr.pluginapi.parameter.ParameterValues): Map<String, String> {
+                checked++
+                return if (params.integer("count") == 13L) mapOf("count" to "line 1: unlucky") else emptyMap()
+            }
+        }
+        val service = service(plugin)
+        service.parseParameters("transform-b", mapOf("count" to "3")).shouldBeInstanceOf<ParameterResult.Valid>()
+        service.parseParameters("transform-b", mapOf("count" to "13")).shouldBeInstanceOf<ParameterResult.Invalid>().errors shouldContainExactly
+            listOf(ParameterError("count", "line 1: unlucky"))
+        checked shouldBe 2
+        // Values that fail their spec are not given to the plugin.
+        service.parseParameters("transform-b", mapOf("count" to "0")).shouldBeInstanceOf<ParameterResult.Invalid>()
+        checked shouldBe 2
+    }
 }

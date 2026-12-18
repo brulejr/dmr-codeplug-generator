@@ -107,6 +107,16 @@ class ParameterParserTest {
         fun `the pattern must match the whole value`() {
             error(ParameterType.Text(pattern = "[0-9]+"), "12a") shouldBe "is not in the expected format"
         }
+
+        @Test
+        fun `a block of lines keeps its breaks as newlines`() {
+            val block = ParameterType.Text(maxLength = 10, lines = 3)
+            valid(one(block), mapOf("value" to "a => b\r\nc\rd\n")).text("value") shouldBe "a => b\nc\nd"
+            // A break counts one character, as the browser's textarea counts it.
+            valid(one(block), mapOf("value" to "abcd\r\nefgh\r\n")).text("value") shouldBe "abcd\nefgh"
+            error(block, "abcd\r\nefgh\r\n1") shouldBe "must be at most 10 characters"
+            valid(one(ParameterType.Text()), mapOf("value" to "a\r\nb")).text("value") shouldBe "a\r\nb"
+        }
     }
 
     @Nested

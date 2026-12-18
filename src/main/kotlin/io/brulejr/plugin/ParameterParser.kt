@@ -73,7 +73,9 @@ object ParameterParser {
         }
     }
 
-    private fun text(type: ParameterType.Text, text: String): String {
+    private fun text(type: ParameterType.Text, given: String): String {
+        // A block of lines keeps its breaks as \n, whatever the browser sent (ADR-0049).
+        val text = if (type.lines > 1) given.replace("\r\n", "\n").replace('\r', '\n') else given
         type.maxLength?.let { if (text.length > it) invalid("must be at most $it characters") }
         type.pattern?.let { if (!Regex(it).matches(text)) invalid("is not in the expected format") }
         return text

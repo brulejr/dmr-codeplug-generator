@@ -87,8 +87,9 @@ The owner's choices (2026-12-18):
     - `RENAME_EMPTY` (warning) for each name a rule would leave empty;
     - `RENAME_ZONE_CLASH` (info, Zones only) for each zone name that more than one zone
       ends up with.
-7. **Summary.** The transformer's row on the Transforms tab (ADR-0048, 13c) adds a count,
-   such as "… , 3 rules". It doesn't show the rules themselves.
+7. **Summary.** The transformer's row on the Transforms tab (ADR-0048, 13c) counts the
+   field's lines, such as "Zone rules: 3 lines", comments included, as it does for any block
+   of lines. It doesn't show the rules themselves.
 
 ## Consequences
 

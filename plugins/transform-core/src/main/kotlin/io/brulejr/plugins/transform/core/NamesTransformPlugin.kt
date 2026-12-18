@@ -29,6 +29,7 @@ import io.brulejr.pluginapi.ir.AnalogChannel
 import io.brulejr.pluginapi.ir.Channel
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
+import io.brulejr.pluginapi.ir.TalkgroupContact
 import io.brulejr.pluginapi.naming.NameFit
 import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.parameter.ParameterType
@@ -47,10 +48,10 @@ import io.brulejr.pluginapi.transform.TransformPlugin
 class NamesTransformPlugin : TransformPlugin {
     override val descriptor = PluginDescriptor(
         id = ID,
-        version = "1.0.1",
+        version = "1.1.0",
         kind = PluginKind.TRANSFORM,
         name = "Channels",
-        description = "Names repeater channels from a template, abbreviates words, and fits names to the radio.",
+        description = "Names repeater channels from a template, abbreviates words, renames channels by pattern, and fits names to the radio.",
         parameters = listOf(
             ParameterSpec(
                 key = TEMPLATE,
@@ -72,35 +73,39 @@ class NamesTransformPlugin : TransformPlugin {
                 type = ParameterType.Text(maxLength = 1000, pattern = Abbreviations.PATTERN),
                 help = "Whole words to shorten, as word=short separated by commas, such as Wide=Wd, Local=Lcl",
             ),
+            ParameterSpec(
+                key = RULES,
+                label = "Channel rules",
+                type = ParameterType.Text(maxLength = RenameRules.MAX_LENGTH, lines = RenameRules.LINES),
+                help = "One rule per line, as pattern => replacement, run in order on every channel's name, simplex too, " +
+                    "before it is fitted to the radio: a regular expression, \$1 for its first group, (?i) to ignore case, " +
+                    "# for a comment. Limit a rule to DMR or FM, and to zones whose names match a pattern, before ::, " +
+                    "such as FM ^VT :: Parrot => Prt",
+            ),
         ),
     )
+
+    override fun check(params: ParameterValues): Map<String, String> =
+        RenameRules.problem(params.text(RULES), limits = true)?.let { mapOf(RULES to it) }.orEmpty()
 
     override fun apply(input: CodeplugIR, params: ParameterValues, ctx: TransformContext): CodeplugIR {
         val digital = NameTemplate(params.text(TEMPLATE) ?: "{tg}")
         val analog = NameTemplate(params.text(FM_TEMPLATE) ?: "{name}")
         val abbreviations = Abbreviations(params.text(ABBREVIATIONS))
+        val rules = RenameRules.parse(params.text(RULES), limits = true)
+        val run = rules.start(ctx.report, ReportStage.transform(ID), "channel")
+        // The names of each channel's zones as this step receives them, for rules limited by zone (ADR-0049).
+        val zonesOf: Map<String, List<String>> = buildMap<String, MutableList<String>> {
+            input.zones.forEach { zone -> zone.channelIds.forEach { getOrPut(it) { mutableListOf() } += zone.name } }
+        }
         val max = ctx.deviceProfile.limits.channelNameLength
         val talkgroups = input.talkgroups.associateBy { it.id }
         val channels = input.channels.map { channel ->
-            val repeater = channel.provenance?.candidateId?.let(ctx::candidate) as? CandidateRepeater
-                ?: return@map channel
-            val values = buildMap {
-                put("name", repeater.name)
-                put("city", repeater.city.orEmpty())
-                put("callsign", repeater.callsign.orEmpty())
-                put("band", Bands.of(channel.rxHz))
-                if (channel is DigitalChannel) {
-                    val talkgroup = channel.txTalkgroupId?.let(talkgroups::get)
-                    put("mode", "DMR")
-                    put("tg", talkgroup?.name.orEmpty())
-                    put("tgnum", talkgroup?.number?.toString().orEmpty())
-                    put("ts", channel.timeslot.name)
-                } else {
-                    put("mode", "FM")
-                }
-            }
-            val template = if (channel is DigitalChannel) digital else analog
-            val full = abbreviations.apply(template.render(values)).ifEmpty { return@map channel }
+            val templated = templated(channel, if (channel is DigitalChannel) digital else analog, abbreviations, talkgroups, ctx)
+            val base = templated ?: channel.name
+            val full = if (rules.isEmpty()) base else run.rename(base) { it.appliesTo(channel is DigitalChannel, zonesOf[channel.id].orEmpty()) }
+            // A channel neither the templates nor the rules name keeps its name as it is, unshortened.
+            if (templated == null && full == channel.name) return@map channel
             val fitted = NameFit.shorten(full, max)
             if (fitted != full) {
                 ctx.report.add(
@@ -115,7 +120,35 @@ class NamesTransformPlugin : TransformPlugin {
             }
             renamed(channel, fitted)
         }
+        if (!rules.isEmpty()) run.finish()
         return input.copy(channels = channels)
+    }
+
+    /** A repeater channel's name from its template, abbreviated; null for other channels and an empty name. */
+    private fun templated(
+        channel: Channel,
+        template: NameTemplate,
+        abbreviations: Abbreviations,
+        talkgroups: Map<String, TalkgroupContact>,
+        ctx: TransformContext,
+    ): String? {
+        val repeater = channel.provenance?.candidateId?.let(ctx::candidate) as? CandidateRepeater ?: return null
+        val values = buildMap {
+            put("name", repeater.name)
+            put("city", repeater.city.orEmpty())
+            put("callsign", repeater.callsign.orEmpty())
+            put("band", Bands.of(channel.rxHz))
+            if (channel is DigitalChannel) {
+                val talkgroup = channel.txTalkgroupId?.let(talkgroups::get)
+                put("mode", "DMR")
+                put("tg", talkgroup?.name.orEmpty())
+                put("tgnum", talkgroup?.number?.toString().orEmpty())
+                put("ts", channel.timeslot.name)
+            } else {
+                put("mode", "FM")
+            }
+        }
+        return abbreviations.apply(template.render(values)).ifEmpty { null }
     }
 
     private fun renamed(channel: Channel, name: String): Channel = when (channel) {
@@ -128,6 +161,7 @@ class NamesTransformPlugin : TransformPlugin {
         const val TEMPLATE = "template"
         const val FM_TEMPLATE = "fmTemplate"
         const val ABBREVIATIONS = "abbreviations"
+        const val RULES = "rules"
 
         private val PLACEHOLDER_HELP =
             "Placeholders: " + NameTemplate.PLACEHOLDERS.joinToString(" ") { "{$it}" } +
