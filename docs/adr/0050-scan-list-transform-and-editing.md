@@ -1,6 +1,6 @@
 # ADR-0050: Scan lists filtered, grouped, renamed and edited like zones
 
-- Status: proposed
+- Status: accepted (2026-12-18)
 - Date: 2026-12-18
 
 ## Context
