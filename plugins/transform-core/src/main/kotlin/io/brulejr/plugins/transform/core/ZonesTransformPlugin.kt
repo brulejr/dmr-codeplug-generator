@@ -36,6 +36,9 @@ import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.place.Places
 import io.brulejr.pluginapi.radio.RepeaterMode
+import io.brulejr.pluginapi.report.ReportEntry
+import io.brulejr.pluginapi.report.ReportStage
+import io.brulejr.pluginapi.report.Severity
 import io.brulejr.pluginapi.transform.TransformContext
 import io.brulejr.pluginapi.transform.TransformPlugin
 
@@ -48,10 +51,10 @@ import io.brulejr.pluginapi.transform.TransformPlugin
 class ZonesTransformPlugin : TransformPlugin {
     override val descriptor = PluginDescriptor(
         id = ID,
-        version = "1.0.0",
+        version = "1.1.0",
         kind = PluginKind.TRANSFORM,
         name = "Zones",
-        description = "Groups channels into zones by site, city, region, network or band, or puts them all in one.",
+        description = "Groups channels into zones by site, city, region, network or band, or puts them all in one, and renames zones by pattern.",
         parameters = listOf(
             ParameterSpec(
                 key = BY,
@@ -75,8 +78,18 @@ class ZonesTransformPlugin : TransformPlugin {
                 default = "Simplex",
                 help = "The zone simplex channels go in, unless everything is in one zone",
             ),
+            ParameterSpec(
+                key = RULES,
+                label = "Zone rules",
+                type = ParameterType.Text(maxLength = RenameRules.MAX_LENGTH, lines = RenameRules.LINES),
+                help = "One rule per line, as pattern => replacement, run in order on each zone's name: a regular expression, " +
+                    "\$1 for its first group, (?i) to ignore case, # for a comment. Such as ^NH (.*) => \$1, or Mount => Mt",
+            ),
         ),
     )
+
+    override fun check(params: ParameterValues): Map<String, String> =
+        RenameRules.problem(params.text(RULES), limits = false)?.let { mapOf(RULES to it) }.orEmpty()
 
     override fun apply(input: CodeplugIR, params: ParameterValues, ctx: TransformContext): CodeplugIR {
         val by = params.choice(BY) ?: SITE
@@ -89,7 +102,26 @@ class ZonesTransformPlugin : TransformPlugin {
             val name = if (by == ONE) oneZone else zoneName(by, channel, ctx, simplexZone)
             zones.getOrPut(StableIds.zone(name)) { name to mutableListOf() }.second += channel.id
         }
-        return input.copy(zones = zones.map { (id, zone) -> Zone(id, zone.first, zone.second) })
+        val grouped = zones.map { (id, zone) -> Zone(id, zone.first, zone.second) }
+        return input.copy(zones = renamed(grouped, RenameRules.parse(params.text(RULES), limits = false), ctx))
+    }
+
+    /**
+     * The zones with [rules] applied to their names (ADR-0049). Each keeps its id, so edits still find it; zones
+     * renamed alike stay apart, reported, for the device fit to tell apart.
+     */
+    private fun renamed(zones: List<Zone>, rules: RenameRules, ctx: TransformContext): List<Zone> {
+        if (rules.isEmpty()) return zones
+        val stage = ReportStage.transform(ID)
+        val run = rules.start(ctx.report, stage, "zone")
+        val out = zones.map { it.copy(name = run.rename(it.name)) }
+        run.finish()
+        out.groupBy { it.name }.filterValues { it.size > 1 }.forEach { (name, same) ->
+            ctx.report.add(
+                ReportEntry(Severity.INFO, stage, "RENAME_ZONE_CLASH", name, "${same.size} zones have this name; they stay separate zones"),
+            )
+        }
+        return out
     }
 
     private fun zoneName(by: String, channel: Channel, ctx: TransformContext, simplexZone: String): String =
@@ -115,6 +147,7 @@ class ZonesTransformPlugin : TransformPlugin {
         const val ID = "transform-zones"
         const val BY = "by"
         const val SIMPLEX_ZONE = "simplexZone"
+        const val RULES = "rules"
         const val SITE = "site"
         const val CITY = "city"
         const val REGION = "region"

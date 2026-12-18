@@ -11,11 +11,19 @@ http:
     data: |-
       [
         {
+          "pluginId": "transform-zones",
+          "params": {
+            "by": "site",
+            "rules": "^NH (.*) => $1\nMount => Mt"
+          }
+        },
+        {
           "pluginId": "transform-names",
           "params": {
             "template": "{city} {tg}",
             "fmTemplate": "{name}",
-            "abbreviations": "Wide=Wd, Local=Lcl"
+            "abbreviations": "Wide=Wd, Local=Lcl",
+            "rules": "(?i)parrot => Prt\nFM ^VT :: Mount => Mt"
           }
         }
       ]

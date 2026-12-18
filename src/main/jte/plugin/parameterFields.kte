@@ -99,6 +99,10 @@
                 </div>
             @elseif(type is ParameterType.GeoPoint)
                 <input id="${id}" name="${name}" value="${value}" placeholder="${spec.default ?: "42.36,-71.06"}" data-saved="${savedText}" class="form-control ${invalid}">
+            @elseif(type is ParameterType.Text && type.lines > 1)
+                <%-- A block of lines (ADR-0049), such as rules, one per line. --%>
+                <textarea id="${id}" name="${name}" rows="${type.lines}" placeholder="${spec.default}" spellcheck="false"
+                          maxlength="${type.maxLength?.toString()}" data-saved="${savedText}" class="form-control font-monospace ${invalid}">${value}</textarea>
             @elseif(type is ParameterType.Text)
                 <input id="${id}" name="${name}" value="${value}" placeholder="${spec.default}"
                        maxlength="${type.maxLength?.toString()}" data-saved="${savedText}" class="form-control ${invalid}">

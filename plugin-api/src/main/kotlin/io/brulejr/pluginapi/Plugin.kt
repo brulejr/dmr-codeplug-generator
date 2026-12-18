@@ -22,10 +22,19 @@
 
 package io.brulejr.pluginapi
 
+import io.brulejr.pluginapi.parameter.ParameterValues
+
 /**
  * Anything the application can load as a plugin. Each plugin module declares its plugins as
  * `@Bean`s in its own auto-configuration (ADR-0001); the `plugin` feature collects them.
  */
 interface Plugin {
     val descriptor: PluginDescriptor
+
+    /**
+     * Checks [params], already read against the descriptor's specs, as a whole: what one spec cannot say, such as
+     * a regular expression that must compile (ADR-0049). Returns a message per parameter key, read after the
+     * field's label ("line 2: ..."); empty when the values are fine.
+     */
+    fun check(params: ParameterValues): Map<String, String> = emptyMap()
 }

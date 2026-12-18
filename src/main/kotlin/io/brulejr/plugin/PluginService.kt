@@ -115,13 +115,17 @@ class PluginService(
     }
 
     /**
-     * Reads parameter values, as text, against a plugin's specs (see [ParameterParser]).
+     * Reads parameter values, as text, against a plugin's specs (see [ParameterParser]), then has the plugin check
+     * them as a whole ([Plugin.check], ADR-0049) once each passes its own spec.
      *
      * @throws NoSuchElementException if no plugin has that id
      */
     fun parseParameters(pluginId: String, raw: Map<String, String>): ParameterResult {
-        val descriptor = descriptor(pluginId) ?: throw NoSuchElementException("no plugin '$pluginId'")
-        return ParameterParser.parse(descriptor.parameters, raw)
+        val plugin = byId[pluginId] ?: throw NoSuchElementException("no plugin '$pluginId'")
+        val result = ParameterParser.parse(plugin.descriptor.parameters, raw)
+        if (result !is ParameterResult.Valid) return result
+        val problems = plugin.check(result.values)
+        return if (problems.isEmpty()) result else ParameterResult.Invalid(problems.map { (key, message) -> ParameterError(key, message) })
     }
 
     private fun checkKind(plugin: Plugin) {

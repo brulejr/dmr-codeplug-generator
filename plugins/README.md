@@ -21,9 +21,9 @@ One Gradle subproject per plugin (ADR-0001, PLAN.md §5.4):
 - `target-qdmr`: the codeplug as qdmr 0.15.1 YAML, for qdmr or `dmrconf` to write to any
   radio qdmr supports (ADR-0023).
 - `transform-core`: the core transforms run by a recipe's transform chain; so far
-  `transform-zones` (zones by site, city, region, network or band), `transform-names`
-  (channel names from templates), `transform-scan-lists` (a scan list per zone) and
-  `transform-order` (stable sorting) (ADR-0029).
+  `transform-zones` (zones by site, city, region, network or band, renamed by pattern),
+  `transform-names` (channel names from templates, renamed by pattern), `transform-scan-lists`
+  (a scan list per zone) and `transform-order` (stable sorting) (ADR-0029, ADR-0049).
 
 To add one, `plugins/<id>/`:
 
