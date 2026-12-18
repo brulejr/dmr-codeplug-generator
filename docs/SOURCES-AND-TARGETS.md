@@ -85,7 +85,10 @@ a transform.
   rules (step 14a, ADR-0049) rename every channel, simplex too, by regular expression before
   the name is fitted, each rule limited to a mode and to zones by pattern before `::`, such as
   `FM ^VT :: Parrot => Prt`.
-- **Scan lists** (`transform-scan-lists`): one per zone, or none; user-defined later.
-  Done in step 4c.
+- **Scan lists** (`transform-scan-lists`): one per zone, or none. Done in step 4c. Step 15a
+  (ADR-0050) adds lists per network, per band, or one list `All`; filters on which channels
+  are scanned, by mode (DMR or FM), by a pattern on zone names, and by patterns on channel
+  names to keep or leave out, such as `(?i)parrot|tac`; and scan list rules in the zone rules'
+  syntax, a renamed list keeping its id. Run it after Zones and Channels.
 - **Order** (`transform-order`): stable ordering, so that small data changes give small
   codeplug diffs. Done in step 4d.

@@ -25,6 +25,16 @@ http:
             "abbreviations": "Wide=Wd, Local=Lcl",
             "rules": "(?i)parrot => Prt\nFM ^VT :: Mount => Mt"
           }
+        },
+        {
+          "pluginId": "transform-scan-lists",
+          "params": {
+            "mode": "perZone",
+            "modes": "all",
+            "zones": "^(VT|NH) ",
+            "exclude": "(?i)prt|tac",
+            "rules": "^(.*)$ => $1 Scan"
+          }
         }
       ]
   auth:

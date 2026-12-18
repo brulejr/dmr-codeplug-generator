@@ -35,7 +35,6 @@ import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.place.Places
-import io.brulejr.pluginapi.radio.RepeaterMode
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportStage
 import io.brulejr.pluginapi.report.Severity
@@ -137,8 +136,8 @@ class ZonesTransformPlugin : TransformPlugin {
         return when (by) {
             CITY -> city ?: repeater.name
             REGION -> region ?: OTHER
-            NETWORK -> repeater.network ?: if (repeater.mode == RepeaterMode.FM) "FM" else OTHER
-            BAND -> Bands.of(channel.rxHz).ifEmpty { OTHER }
+            NETWORK -> Groups.network(repeater)
+            BAND -> Groups.band(channel.rxHz)
             else -> if (city == null) repeater.name else listOfNotNull(region, city).joinToString(" ")
         }
     }
@@ -154,6 +153,6 @@ class ZonesTransformPlugin : TransformPlugin {
         const val NETWORK = "network"
         const val BAND = "band"
         const val ONE = "one"
-        private const val OTHER = "Other"
+        private const val OTHER = Groups.OTHER
     }
 }
