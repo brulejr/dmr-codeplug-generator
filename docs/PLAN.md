@@ -308,7 +308,7 @@ data class ParameterSpec(
 )
 
 sealed interface ParameterType {
-    data class Text(val maxLength: Int? = null, val pattern: String? = null) : ParameterType
+    data class Text(val maxLength: Int? = null, val pattern: String? = null, val lines: Int = 1) : ParameterType  // lines > 1: a textarea (ADR-0049)
     data class Integer(val min: Long? = null, val max: Long? = null) : ParameterType
     data class Decimal(val min: Double? = null, val max: Double? = null) : ParameterType
     data object Bool : ParameterType
@@ -320,7 +320,9 @@ sealed interface ParameterType {
 ```
 
 Values travel as text (a string map), and the `plugin` feature reads them against the
-specs into a typed `ParameterValues`, reporting every error at once (rules in ADR-0018). Secrets such as API tokens are never parameters: they live in
+specs into a typed `ParameterValues`, reporting every error at once (rules in ADR-0018).
+A plugin may also check its values together, `Plugin.check(params)` returning messages by
+key, called once the specs' own checks pass (ADR-0049). Secrets such as API tokens are never parameters: they live in
 the plugin's `*Datafill` from the environment (§8). The UI renders every plugin's form
 from its specs, with no per-plugin UI code.
 
@@ -605,6 +607,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 11  | A run's codeplug          | Done (11a, 11b; [manual] checks pending) |
 | 12  | Radio-only settings       | Done (12a–12c; [manual] checks pending) |
 | 13  | Recipe page tabs          | Done (13a to 13g; [manual] checks pending) |
+| 14  | Pattern renames           | Planned (14a) |
 
 ### M0 Walking skeleton
 
@@ -809,6 +812,20 @@ version is 0.3.0-SNAPSHOT.
 | 13f (done; [manual] check pending) | Sources and Filters (ADR-0048, amendment for 13f and 13g): the Selection form split into the Sources tab (name, sources and hand-added records, DMR contacts) and the Filters tab, `/recipes/{id}/filters` (places, networks and modes, channel defaults), each a form with the save bar and the counts, posting only its own fields with the rest kept as saved; the shared page split the same way | [auto] each tab has its panels and tracked fields; [auto] each tab saves only its own fields; [auto] a bad filter comes back by its field and nothing is saved; [auto] Cancel gives the saved filters back; [auto] another user cannot see or save them; [manual] change a filter and a source, saving each, and see the counts follow |
 | 13g (done; [manual] check pending) | The Edits tab (ADR-0048, amendment for 13f and 13g): the codeplug editor inside the recipe page as the tab after Targets, `/recipes/{id}/edits` with its layer tabs under the recipe's, the old `/recipes/{id}/codeplug/edit` redirecting there with its layer and zone; the Codeplug card without Edit, its note of hand edits linking to the tab at the view's layer; read-only for a shared recipe's viewer | [auto] the editor answers on the Edits tab, in the recipe's frame, after Targets; [auto] the old address redirects, keeping the layer and zone; [auto] the Codeplug card has no Edit, and its note links to the view's layer; [auto] a viewer of a shared recipe has the tab read-only; [manual] edit a channel on the Edits tab and see it in the Codeplug on Transforms |
 
+### M14 Pattern renames
+
+Planning (ADR-0049), from issue #77 at the owner's request (2026-12-18): the zone and channel
+lists of a large recipe are too long to rename by hand in the editor, and hand edits are kept
+per channel, so they don't reach channels the pool adds later. A Rename transform step
+replaces regular expression patterns in zone and channel names on every preview and
+generation. The owner chose regular expressions over wildcards, channel rules limited by
+zone and by mode, and zones renamed to the same name kept separate. The working version is
+0.4.0-SNAPSHOT.
+
+| Step | Delivers | Exit criteria |
+| ---- | -------- | ------------- |
+| 14a | The Rename transform (ADR-0049): `transform-rename` in `transform-core` with zone rules and channel rules, one `pattern => replacement` per line, run in order, `$1` groups, `(?i)`, `#` comments; the channel rules limited by an optional `inZones` pattern (zone names as the step received them) and a `mode` (any, DMR, FM); zones keep their ids; a name the rules would empty kept and warned; `RENAME_RULE`, `RENAME_UNUSED`, `RENAME_EMPTY` and `RENAME_ZONE_CLASH` report entries; a new Rename step placed after the last Zones or Channels step; the step's summary row counting its rules and naming its filters. In the plugin API: `ParameterType.Text(lines)` drawn as a textarea that keeps line breaks, and `Plugin.check(params)` called by `PluginService` when values are saved | [auto] zone rules rename zones, keeping their ids and channels, and the Scan lists step after them names its lists by the new names; [auto] channel rules rename pool channels, repeater and simplex, in order, with `$1` groups and `(?i)`; [auto] `inZones` and `mode` limit the channel rules, a channel in no zone not matching a set `inZones`; [auto] a line without `=>`, a bad pattern, a missing group and a bad `inZones` are refused when saving, naming the line, and nothing is saved; [auto] each rule's count, an unused rule, an emptied name and a zone name clash are reported; [auto] two zones renamed alike stay two zones and the fit makes their names unique; [auto] a hand edit of a renamed channel and a zone setting of a renamed zone still apply; [auto] an added Rename step goes after Channels; its row summarises its rules and filters; [auto] the rules field is a textarea with its saved value, line breaks kept and `\r\n` read as `\n`, and `/api/plugins` shows `lines`; [manual] write a few rules for one of your large recipes and see the Codeplug beside the chain follow; [manual] generate and see the renamed zones and channels in the radio's CPS |
+
 ### M2–M10
 
 Each is broken into steps by the planning pass at its start, recorded here before
@@ -826,6 +843,7 @@ coding.
 | 11  | A run's codeplug: steps above (ADR-0046) | see steps 11a and 11b |
 | 12  | Radio-only settings: steps above (ADR-0047) | see steps 12a to 12c |
 | 13  | Recipe page tabs: steps above (ADR-0048) | see steps 13a to 13g |
+| 14  | Pattern renames: steps above (ADR-0049) | see step 14a |
 
 ### 12.1 Backlog (unscheduled)
 
@@ -926,3 +944,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D46 | A finished generation's codeplug on its page | the run keeps its target-prepared codeplug's tables as `codeplug.json` beside its report, not in the ZIP, with the run's lifetime; `GET /api/generations/{id}/codeplug`; a Codeplug card on the run's page sharing the recipe card's tables | 0046 |
 | D47 | Radio-only channel settings | targets declare channel settings as parameter specs with today's values as defaults; values set for the radio, a zone or a channel in the radio layer, the narrower winning, read by the writer through its context; power in the radio's levels, RX only, TX admit and squelch first; edited in the editor's radio tabs; radio-wide options stay on the recipe page | 0047 |
 | D48 | How the recipe page is edited | tabs, each its own URL, in pipeline order (Overview, Sources, Filters, Transforms, Targets, Edits, Sharing), server-drawn and boosted; a short New recipe page (name and targets) opening the new recipe's Selection tab; one form with fields to save per tab, ending in a sticky save bar, with a small guard for unsaved changes; Selection in sections with its counts; transform steps and targets edited one at a time; the target list in the Targets tab, saved at once; the shared page in the same tabs, read-only | 0048 |
+| D49 | Pattern-based renames of zones and channels (issue #77) | a Rename transform with zone and channel rules, `pattern => replacement` per line as Java regular expressions, run in order; channel rules limited by an `inZones` pattern and a mode, more steps for other filters; zones keep their ids and are not merged; one report entry per rule; `ParameterType.Text(lines)` and `Plugin.check(params)` in the plugin API | 0049 (proposed) |
