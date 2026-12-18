@@ -100,7 +100,7 @@
                 </div>
             </details>
         @endif
-        <details class="card card-section" data-section="channels" open>
+        <details class="card card-section" data-section="channels">
             <summary class="card-header"><i class="bi bi-pencil-square"></i>Channels
                 @template.generation.codeplugEditorChannelsStatus(editor = editor)
             </summary>

@@ -91,6 +91,9 @@ class RecipeFiltersTabIntegrationTest(
         html shouldContain "id=\"recipe-selection-counts\""
         listOf("places", "networks", "channels").forEach { html shouldContain "data-panel=\"$it\"" }
         listOf("name", "sources", "contacts").forEach { html shouldNotContain "data-panel=\"$it\"" }
+        // The country, regions and simplex panel is titled Repeaters, no longer the vague Places (#75).
+        html shouldContain "<span id=\"panel-places\">Repeaters</span>"
+        html shouldNotContain ">Places</span>"
         html shouldContain Regex("<form id=\"recipe-filters-form\"[^>]*hx-post=\"/recipes/$id/filters\"[^>]*data-save-bar")
         html shouldContain "id=\"recipe-filters-save-bar\""
         html shouldContain Regex("name=\"networks\" value=\"BrandMeister\"[^>]*data-saved=\"BrandMeister\"")

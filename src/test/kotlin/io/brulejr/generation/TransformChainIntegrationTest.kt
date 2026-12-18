@@ -207,9 +207,9 @@ class TransformChainIntegrationTest(
         mockMvc.get("/recipes/$id/transforms") { with(alice) }.andExpect {
             status { isOk() }
             content { string(org.hamcrest.Matchers.containsString("id=\"recipe-transforms\"")) }
-            content { string(org.hamcrest.Matchers.containsString("<option value=\"transform-names\">Names</option>")) }
+            content { string(org.hamcrest.Matchers.containsString("<option value=\"transform-names\">Channels</option>")) }
         }
-        change("add", add = "transform-names") shouldContain "aria-label=\"Edit Names\""
+        change("add", add = "transform-names") shouldContain "aria-label=\"Edit Channels\""
         change("add", add = "test-suffix")
         change("add", add = "transform-nowhere")
         transforms(alice, id).map { it["pluginId"].asString() } shouldContainExactly listOf("transform-names", "test-suffix")

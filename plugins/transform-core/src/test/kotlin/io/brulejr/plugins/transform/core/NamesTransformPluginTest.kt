@@ -50,12 +50,19 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The Names transform over a made-up codeplug, compared with golden files for two name lengths. On a mismatch
+ * The Channels transform (`transform-names`) over a made-up codeplug, compared with golden files for two name lengths. On a mismatch
  * the actual output is left in `build/golden-actual/names/`.
  */
 class NamesTransformPluginTest {
 
     private val plugin = NamesTransformPlugin()
+
+    @Test
+    fun `it is shown as Channels and keeps its id`() {
+        // Renamed from the vague "Names" (#73); recipes refer to it by id, so the id stays.
+        plugin.descriptor.name shouldBe "Channels"
+        plugin.descriptor.id shouldBe "transform-names"
+    }
 
     private val dmr = CandidateRepeater(
         poolId = 1, callsign = "N0CALL", name = "Sampleton Hilltop", rxHz = 442_112_500, txHz = 447_112_500,

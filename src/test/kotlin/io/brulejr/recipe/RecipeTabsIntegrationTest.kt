@@ -257,14 +257,14 @@ class RecipeTabsIntegrationTest(
         bareRow shouldContain Regex("<li>[^<]*Any radio qdmr supports\\s*</li>")
         bareRow shouldContain "No Base file uploaded"
         bareRow shouldContain "Everywhere"
-        bareRow shouldContain "Zones → Names → Scan lists → Order"
+        bareRow shouldContain "Zones → Channels → Scan lists → Order"
         bareRow shouldContain "Never"
         bareRow shouldNotContain "bi-people"
         bareRow shouldNotContain "edited</span>"
 
         val busyRow = row(list, busy)
         busyRow shouldContain "VT, NH · BrandMeister · DMR only · no simplex"
-        busyRow shouldContain "Names · contacts US (max 5,000)"
+        busyRow shouldContain "Channels · contacts US (max 5,000)"
         busyRow shouldContain "<i class=\"bi bi-people me-1\"></i>1</span>"
         busyRow shouldContain "edited</span>"
         busyRow shouldContain "href=\"/generations/$run\""

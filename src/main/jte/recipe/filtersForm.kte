@@ -27,7 +27,7 @@
 @param saved: RecipeForm
 @param errors: Map<String, String>
 @param justSaved: Boolean = false
-<%-- The Filters tab's form (ADR-0048, amendment for 13f): places, networks and modes, and the channel defaults in
+<%-- The Filters tab's form (ADR-0048, amendment for 13f): repeaters (country, regions, simplex), networks and modes, and the channel defaults in
      panels, ending in the save bar. It posts only its own fields; the server keeps the rest of the recipe as saved.
      Each field carries its saved value from [saved] for console.js; Cancel fetches the form again as saved. --%>
 !{val base = "/recipes/" + recipeId}
@@ -36,7 +36,7 @@
     <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
     <div class="row g-3">
         <div class="col-lg-6 vstack gap-3">
-            @template.recipe.section.panel(key = "places", icon = "bi-geo-alt", title = "Places", content = @`
+            @template.recipe.section.panel(key = "places", icon = "bi-geo-alt", title = "Repeaters", content = @`
                 @template.recipe.section.places(form = form, saved = saved, errors = errors)
             `)
         </div>

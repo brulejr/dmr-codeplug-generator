@@ -23,7 +23,7 @@
 @param form: RecipeForm
 @param saved: RecipeForm?
 @param errors: Map<String, String>
-<%-- Places: country, regions and simplex, on the Filters tab (ADR-0048, amendment for 13f). With [saved], each field
+<%-- The Repeaters panel (named Places before 0.3.1): country, regions and simplex, on the Filters tab (ADR-0048, amendment for 13f). With [saved], each field
      carries its saved value for console.js. --%>
 !{val tracked = saved != null}
 <div class="row g-3 mb-3">

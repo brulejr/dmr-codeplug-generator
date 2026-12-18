@@ -177,7 +177,8 @@ class CodeplugEditorPageIntegrationTest(
     fun `sections fold, edits are marked in each, and each section and part has its undo`() {
         val page = page(alice)
         page shouldContain "data-section=\"zones\""
-        page shouldContain "data-section=\"channels\" open"
+        // The Channels section starts folded (#74); the page remembers it once opened.
+        page shouldContain "data-section=\"channels\">"
         // The Zones body loads when its section opens.
         page shouldContain "hx-get=\"/recipes/$recipe/codeplug/edit/zones\" hx-trigger=\"intersect once\""
         page shouldNotContain "aria-label=\"name of zone"
