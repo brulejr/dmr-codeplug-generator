@@ -84,7 +84,7 @@ class RecipeTransformsTabIntegrationTest(
 
         val html = get(alice, "/recipes/$id/transforms")
         html shouldContain "DMR channel name: {tg} · Abbreviations: Wide=Wd"
-        html shouldContain "aria-label=\"Edit Names\""
+        html shouldContain "aria-label=\"Edit Channels\""
         html shouldContain "hx-get=\"/recipes/$id/transforms/0\""
         html shouldNotContain "data-save-bar"
     }
@@ -101,7 +101,7 @@ class RecipeTransformsTabIntegrationTest(
             html shouldContain "data-field=\"abbreviations\""
             html shouldContain "data-field-undo"
             // The open step has no Edit; the others keep theirs.
-            html shouldNotContain "aria-label=\"Edit Names\""
+            html shouldNotContain "aria-label=\"Edit Channels\""
         }
         mockMvc.get("/recipes/$id/transforms/0") { with(alice) }.andExpect { redirectedUrl("/recipes/$id/transforms?edit=0") }
     }

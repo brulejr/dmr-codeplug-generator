@@ -40,16 +40,16 @@ import io.brulejr.pluginapi.transform.TransformContext
 import io.brulejr.pluginapi.transform.TransformPlugin
 
 /**
- * Names repeater channels from templates (ADR-0029): DMR channels from [TEMPLATE], FM channels from
- * [FM_TEMPLATE], then [ABBREVIATIONS], then shortened to the radio's channel-name length. Simplex channels
- * keep their names. A template that comes out empty leaves the channel's name as it was.
+ * The Channels transform (called Names before 0.3.1; its id is unchanged): names repeater channels from
+ * templates (ADR-0029), DMR channels from [TEMPLATE], FM channels from [FM_TEMPLATE], then [ABBREVIATIONS],
+ * then shortened to the radio's channel-name length. Simplex channels keep their names. A template that comes out empty leaves the channel's name as it was.
  */
 class NamesTransformPlugin : TransformPlugin {
     override val descriptor = PluginDescriptor(
         id = ID,
-        version = "1.0.0",
+        version = "1.0.1",
         kind = PluginKind.TRANSFORM,
-        name = "Names",
+        name = "Channels",
         description = "Names repeater channels from a template, abbreviates words, and fits names to the radio.",
         parameters = listOf(
             ParameterSpec(
