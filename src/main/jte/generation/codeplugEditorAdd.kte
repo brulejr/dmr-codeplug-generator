@@ -20,10 +20,11 @@
   SOFTWARE.
 --%>
 @import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.generation.EditorFilter
 @import io.brulejr.pluginapi.radio.Bandwidth
 @import io.brulejr.pluginapi.radio.Power
 @param editor: CodeplugEditorView
-@param zone: String
+@param filter: EditorFilter
 @param values: Map<String, String> = mapOf()
 @param errors: Map<String, String> = mapOf()
 @param added: String? = null
@@ -34,8 +35,8 @@
      a channel added comes back as an empty form, with the grid, the zones and the section headers out of band. --%>
 !{val base = "/recipes/${editor.recipe.id}/codeplug/edit/added"}
 !{val kind = if (values["kind"] == "dmr") "dmr" else "fm"}
-!{val zoneName = values["addTo"] ?: editor.zoneName(zone) ?: ""}
-<form id="editor-add" hx-post="${base}" hx-include="#editor-zone" hx-target="#editor-add" hx-swap="outerHTML">
+!{val zoneName = values["addTo"] ?: editor.zoneName(filter.zone) ?: ""}
+<form id="editor-add" hx-post="${base}" hx-include="#editor-filters" hx-target="#editor-add" hx-swap="outerHTML">
     @if(added != null)
         <div class="alert alert-success py-2" role="status"><i class="bi bi-check-circle me-1"></i>Added ${added}.</div>
     @endif
@@ -53,7 +54,7 @@
         <div class="col-6 col-md-2">
             <label class="form-label small" for="add-kind">Mode</label>
             <select id="add-kind" name="kind" class="form-select form-select-sm"
-                    hx-get="${base}/form" hx-include="closest form, #editor-zone" hx-trigger="change" hx-target="#editor-add" hx-swap="outerHTML">
+                    hx-get="${base}/form" hx-include="closest form, #editor-filters" hx-trigger="change" hx-target="#editor-add" hx-swap="outerHTML">
                 <option value="fm" selected="${kind == "fm"}">FM</option>
                 <option value="dmr" selected="${kind == "dmr"}">DMR</option>
             </select>
@@ -105,9 +106,9 @@
     </div>
 </form>
 @if(refresh)
-    @template.generation.codeplugEditorGrid(editor = editor, zone = zone, pageRows = pageRows, oob = true)
+    @template.generation.codeplugEditorGrid(editor = editor, filter = filter, pageRows = pageRows, oob = true)
     @template.generation.codeplugEditorZones(editor = editor, oob = true)
     @template.generation.codeplugEditorZonesStatus(editor = editor, oob = true)
     @template.generation.codeplugEditorAddedStatus(editor = editor, oob = true)
-    @template.generation.codeplugEditorTabs(editor = editor, oob = true)
+    @template.generation.codeplugEditorTabs(editor = editor, filter = filter, oob = true)
 @endif

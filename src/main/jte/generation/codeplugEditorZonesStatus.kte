@@ -30,7 +30,7 @@
         <span class="badge text-bg-warning">edited</span>
         @if(editor.owned)
             <button type="button" class="btn btn-sm btn-outline-secondary fw-normal" hx-post="/recipes/${editor.recipe.id}/codeplug/edit/zones/undo"
-                    hx-include="#editor-zone" hx-target="#editor-zones" hx-swap="outerHTML"
+                    hx-include="#editor-filters" hx-target="#editor-zones" hx-swap="outerHTML"
                     hx-confirm="Drop your zone changes and use the transforms' zones again?" data-confirm-label="Use the transforms' zones">
                 <i class="bi bi-arrow-counterclockwise me-1"></i>Undo zone edits
             </button>

@@ -34,6 +34,10 @@ package io.brulejr.generation
  * @property errors per field, why the last value sent was refused; a radio-only setting's as `setting.<key>`
  * @property settings a radio layer's: the channel's own radio-only settings (ADR-0047), canonical text by key
  * @property effective a radio layer's: the channel's settings as they apply, its own or inherited, by key
+ * @property region the short region (`VT`) of the repeater it was made from; null for none (ADR-0051)
+ * @property callsign the callsign of the repeater it was made from; null for none
+ * @property city the city of the repeater it was made from; null for none
+ * @property band its band, as [io.brulejr.pluginapi.radio.Bands] names it; empty outside them
  */
 data class EditorRow(
     val channel: PreviewChannel,
@@ -46,4 +50,8 @@ data class EditorRow(
     val errors: Map<String, String> = emptyMap(),
     val settings: Map<String, String> = emptyMap(),
     val effective: Map<String, String> = emptyMap(),
+    val region: String? = null,
+    val callsign: String? = null,
+    val city: String? = null,
+    val band: String = "",
 )

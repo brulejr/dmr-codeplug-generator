@@ -20,19 +20,20 @@
   SOFTWARE.
 --%>
 @import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.generation.EditorFilter
 @param editor: CodeplugEditorView
-@param zone: String
+@param filter: EditorFilter
 @param offset: Int
 @param pageRows: Int
 
 <%-- One page of the codeplug editor's rows (ADR-0045), then a row that fetches the next page when scrolled into view. --%>
-!{val rows = editor.rows(zone)}
+!{val rows = editor.rows(filter)}
 !{val end = minOf(rows.size, offset + pageRows)}
 @for(row in rows.subList(minOf(offset, end), end))
-    @template.generation.codeplugEditorRow(editor = editor, row = row, zone = zone)
+    @template.generation.codeplugEditorRow(editor = editor, row = row, filter = filter)
 @endfor
 @if(end < rows.size)
-    <tr id="editor-more" hx-get="/recipes/${editor.recipe.id}/codeplug/edit/rows?zone=${zone}&offset=${end}"
+    <tr id="editor-more" hx-get="/recipes/${editor.recipe.id}/codeplug/edit/rows?${filter.query()}&offset=${end}"
         hx-trigger="revealed" hx-swap="outerHTML">
         <td colspan="${if (editor.hasSettings) 10 else 9}" class="text-body-secondary">Loading channels ${end + 1} to ${minOf(rows.size, end + pageRows)} of ${rows.size}...</td>
     </tr>

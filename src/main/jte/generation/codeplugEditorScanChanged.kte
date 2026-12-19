@@ -20,13 +20,14 @@
   SOFTWARE.
 --%>
 @import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.generation.EditorFilter
 @param editor: CodeplugEditorView
-@param zone: String
+@param filter: EditorFilter
 @param pageRows: Int
 @param errors: Map<String, String> = mapOf()
 
 <%-- The answer to a scan list change (ADR-0050): the Scan lists body, with the grid's first page and the section headers out of band. --%>
 @template.generation.codeplugEditorScanLists(editor = editor, errors = errors)
-@template.generation.codeplugEditorGrid(editor = editor, zone = zone, pageRows = pageRows, oob = true)
+@template.generation.codeplugEditorGrid(editor = editor, filter = filter, pageRows = pageRows, oob = true)
 @template.generation.codeplugEditorScanListsStatus(editor = editor, oob = true)
-@template.generation.codeplugEditorChannelsStatus(editor = editor, oob = true)
+@template.generation.codeplugEditorChannelsStatus(editor = editor, filter = filter, oob = true)

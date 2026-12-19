@@ -46,7 +46,7 @@ import java.net.URLEncoder
  * The page sends the grid's first page; the next pages load as it scrolls, and the Zones body when
  * its section first opens. Each editable cell saves on change and its row comes back; a zone change
  * sends back the Zones body, with the grid's first page and the section headers out of band. Every
- * request carries the grid's zone filter as `zone`. Viewers of a shared recipe get the page without
+ * request carries the grid's filters ([EditorFilter], ADR-0051). Viewers of a shared recipe get the page without
  * inputs, and a 404 for every change.
  */
 @Controller
@@ -57,14 +57,13 @@ class CodeplugEditViewController(
     private val recipeService: RecipeService,
 ) {
 
-    /** The editor's old address: the Edits tab now (ADR-0048, amendment for 13f and 13g), with the same layer and zone. */
+    /** The editor's old address: the Edits tab now (ADR-0048, amendment for 13f and 13g), with the same layer and filters. */
     @GetMapping("/recipes/{id}/codeplug/edit")
     fun moved(
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
-        @RequestParam(defaultValue = "") zone: String,
-    ): String = "redirect:" + path(id, layer) + if (zone.isEmpty()) "" else (if (layer == CodeplugEdits.COMMON) "?" else "&") +
-        "zone=" + URLEncoder.encode(zone, Charsets.UTF_8)
+        @RequestParam filters: Map<String, String>,
+    ): String = "redirect:" + path(id, layer, EditorFilter.of(filters))
 
     /**
      * The recipe's Edits tab (ADR-0048, amendment for 13f and 13g): the editor in the recipe's frame, after Targets. A
@@ -76,7 +75,7 @@ class CodeplugEditViewController(
         csrf: CsrfToken,
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
-        @RequestParam(defaultValue = "") zone: String,
+        @RequestParam filters: Map<String, String>,
         model: Model,
     ): String {
         val viewer = viewer(authentication)
@@ -85,12 +84,12 @@ class CodeplugEditViewController(
         model.addAttribute("recipe", recipe)
         model.addAttribute("headerTargets", recipeService.targetPreviews(recipe))
         model.addAttribute("shared", if (recipe.ownerId == viewer.id) null else recipeService.shared(viewer, id))
-        model.addAttribute("zone", zone)
+        model.addAttribute("filter", EditorFilter.of(filters))
         model.addAttribute("pageRows", pageRows())
         try {
             val editor = codeplugEditService.editor(viewer, id, layer)
             model.addAttribute("editor", editor)
-            model.addAttribute("zone", editor.filter(zone))
+            model.addAttribute("filter", editor.filter(EditorFilter.of(filters)))
             model.addAttribute("error", null)
         } catch (e: GenerationRefusedException) {
             model.addAttribute("editor", null)
@@ -99,12 +98,21 @@ class CodeplugEditViewController(
         return "generation/codeplugEditor"
     }
 
-    /** The grid with its first page, for the zone filter. */
+    /** The grid with its first page, for a change of its filters, whose answer pushes the Edits tab's address with them (ADR-0051). */
     @GetMapping("/recipes/{id}/codeplug/edit/grid")
-    fun grid(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam(defaultValue = "") zone: String, model: Model): String {
+    fun grid(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestParam filters: Map<String, String>,
+        model: Model,
+        response: HttpServletResponse,
+    ): String {
         val editor = codeplugEditService.editor(viewer(authentication), id, layer)
+        val filter = editor.filter(EditorFilter.of(filters))
         model.addAttribute("editor", editor)
-        model.addAttribute("zone", editor.filter(zone))
+        model.addAttribute("filter", filter)
+        response.setHeader("HX-Push-Url", path(id, layer, filter))
         model.addAttribute("pageRows", pageRows())
         return "generation/codeplugEditorGrid"
     }
@@ -115,13 +123,13 @@ class CodeplugEditViewController(
         authentication: Authentication,
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
-        @RequestParam(defaultValue = "") zone: String,
+        @RequestParam filters: Map<String, String>,
         @RequestParam(defaultValue = "0") offset: Int,
         model: Model,
     ): String {
         val editor = codeplugEditService.editor(viewer(authentication), id, layer)
         model.addAttribute("editor", editor)
-        model.addAttribute("zone", editor.filter(zone))
+        model.addAttribute("filter", editor.filter(EditorFilter.of(filters)))
         model.addAttribute("offset", offset.coerceAtLeast(0))
         model.addAttribute("pageRows", pageRows())
         return "generation/codeplugEditorRows"
@@ -136,8 +144,8 @@ class CodeplugEditViewController(
     }
 
     @PostMapping("/recipes/{id}/codeplug/edit/zones")
-    fun addZone(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam zone: String?, @RequestParam name: String, model: Model): String =
-        changeLayout(authentication, id, layer, zone.orEmpty(), model) { layout, _ -> layout.withZone(name) }
+    fun addZone(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam filters: Map<String, String>, @RequestParam name: String, model: Model): String =
+        changeLayout(authentication, id, layer, EditorFilter.of(filters), model) { layout, _ -> layout.withZone(name) }
 
     @PostMapping("/recipes/{id}/codeplug/edit/zones/{zoneId}/name")
     fun renameZone(
@@ -145,10 +153,10 @@ class CodeplugEditViewController(
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable zoneId: String,
-        @RequestParam zone: String?,
+        @RequestParam filters: Map<String, String>,
         @RequestParam name: String,
         model: Model,
-    ): String = changeLayout(authentication, id, layer, zone.orEmpty(), model) { layout, _ -> layout.renamed(zoneId, name) }
+    ): String = changeLayout(authentication, id, layer, EditorFilter.of(filters), model) { layout, _ -> layout.renamed(zoneId, name) }
 
     @PostMapping("/recipes/{id}/codeplug/edit/zones/{zoneId}/move")
     fun moveZone(
@@ -156,14 +164,14 @@ class CodeplugEditViewController(
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable zoneId: String,
-        @RequestParam zone: String?,
+        @RequestParam filters: Map<String, String>,
         @RequestParam delta: Int,
         model: Model,
-    ): String = changeLayout(authentication, id, layer, zone.orEmpty(), model) { layout, _ -> layout.zoneMoved(zoneId, delta) }
+    ): String = changeLayout(authentication, id, layer, EditorFilter.of(filters), model) { layout, _ -> layout.zoneMoved(zoneId, delta) }
 
     @PostMapping("/recipes/{id}/codeplug/edit/zones/{zoneId}/remove")
-    fun removeZone(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @PathVariable zoneId: String, @RequestParam zone: String?, model: Model): String =
-        changeLayout(authentication, id, layer, zone.orEmpty(), model) { layout, _ -> layout.withoutZone(zoneId) }
+    fun removeZone(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @PathVariable zoneId: String, @RequestParam filters: Map<String, String>, model: Model): String =
+        changeLayout(authentication, id, layer, EditorFilter.of(filters), model) { layout, _ -> layout.withoutZone(zoneId) }
 
     /** Undoes one part of a zone: `field=name` or `field=channels`, back to the transforms'. */
     @PostMapping("/recipes/{id}/codeplug/edit/zones/{zoneId}/undo")
@@ -172,10 +180,10 @@ class CodeplugEditViewController(
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable zoneId: String,
-        @RequestParam zone: String?,
+        @RequestParam filters: Map<String, String>,
         @RequestParam field: String,
         model: Model,
-    ): String = changeLayout(authentication, id, layer, zone.orEmpty(), model) { layout, original ->
+    ): String = changeLayout(authentication, id, layer, EditorFilter.of(filters), model) { layout, original ->
         when (field) {
             "name" -> layout.nameUndone(zoneId, original)
             "channels" -> layout.channelsUndone(zoneId, original)
@@ -190,9 +198,9 @@ class CodeplugEditViewController(
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable channelId: String,
-        @RequestParam zone: String?,
+        @RequestParam filters: Map<String, String>,
         model: Model,
-    ): String = changeLayout(authentication, id, layer, zone.orEmpty(), model) { layout, original -> layout.zoneUndone(channelId, original) }
+    ): String = changeLayout(authentication, id, layer, EditorFilter.of(filters), model) { layout, original -> layout.zoneUndone(channelId, original) }
 
     /** The Scan lists body (ADR-0050), when its section first opens. */
     @GetMapping("/recipes/{id}/codeplug/edit/scan-lists")
@@ -203,8 +211,8 @@ class CodeplugEditViewController(
     }
 
     @PostMapping("/recipes/{id}/codeplug/edit/scan-lists")
-    fun addScanList(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam zone: String?, @RequestParam name: String, model: Model): String =
-        changeScanLayout(authentication, id, layer, zone.orEmpty(), model) { it.withList(name) }
+    fun addScanList(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam filters: Map<String, String>, @RequestParam name: String, model: Model): String =
+        changeScanLayout(authentication, id, layer, EditorFilter.of(filters), model) { it.withList(name) }
 
     @PostMapping("/recipes/{id}/codeplug/edit/scan-lists/{listId}/name")
     fun renameScanList(
@@ -212,10 +220,10 @@ class CodeplugEditViewController(
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable listId: String,
-        @RequestParam zone: String?,
+        @RequestParam filters: Map<String, String>,
         @RequestParam name: String,
         model: Model,
-    ): String = changeScanLayout(authentication, id, layer, zone.orEmpty(), model) { it.renamed(listId, name) }
+    ): String = changeScanLayout(authentication, id, layer, EditorFilter.of(filters), model) { it.renamed(listId, name) }
 
     @PostMapping("/recipes/{id}/codeplug/edit/scan-lists/{listId}/move")
     fun moveScanList(
@@ -223,21 +231,21 @@ class CodeplugEditViewController(
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable listId: String,
-        @RequestParam zone: String?,
+        @RequestParam filters: Map<String, String>,
         @RequestParam delta: Int,
         model: Model,
-    ): String = changeScanLayout(authentication, id, layer, zone.orEmpty(), model) { it.listMoved(listId, delta) }
+    ): String = changeScanLayout(authentication, id, layer, EditorFilter.of(filters), model) { it.listMoved(listId, delta) }
 
     @PostMapping("/recipes/{id}/codeplug/edit/scan-lists/{listId}/remove")
-    fun removeScanList(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @PathVariable listId: String, @RequestParam zone: String?, model: Model): String =
-        changeScanLayout(authentication, id, layer, zone.orEmpty(), model) { it.withoutList(listId) }
+    fun removeScanList(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @PathVariable listId: String, @RequestParam filters: Map<String, String>, model: Model): String =
+        changeScanLayout(authentication, id, layer, EditorFilter.of(filters), model) { it.withoutList(listId) }
 
     /** Drops the scan list layout, so the transforms' scan lists show again. */
     @PostMapping("/recipes/{id}/codeplug/edit/scan-lists/undo")
-    fun undoScanLists(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam zone: String?, model: Model): String {
+    fun undoScanLists(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam filters: Map<String, String>, model: Model): String {
         val viewer = viewer(authentication)
         codeplugEditService.undoScanLayout(viewer, id, layer)
-        return scanChanged(viewer, id, layer, zone.orEmpty(), model)
+        return scanChanged(viewer, id, layer, EditorFilter.of(filters), model)
     }
 
     /**
@@ -251,11 +259,11 @@ class CodeplugEditViewController(
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable channelId: String,
-        @RequestParam zone: String?,
+        @RequestParam filters: Map<String, String>,
         @RequestParam(defaultValue = "") from: String,
         @RequestParam(defaultValue = "") to: String,
         model: Model,
-    ): String = changeScanLayout(authentication, id, layer, zone.orEmpty(), model) { it.channelMoved(channelId, from.ifEmpty { null }, to) }
+    ): String = changeScanLayout(authentication, id, layer, EditorFilter.of(filters), model) { it.channelMoved(channelId, from.ifEmpty { null }, to) }
 
     /** Moves a channel up or down within the scan list the filter shows. */
     @PostMapping("/recipes/{id}/codeplug/edit/channels/{channelId}/scan-list/move")
@@ -264,10 +272,11 @@ class CodeplugEditViewController(
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable channelId: String,
-        @RequestParam zone: String,
+        @RequestParam filters: Map<String, String>,
         @RequestParam delta: Int,
         model: Model,
-    ): String = changeScanLayout(authentication, id, layer, zone, model) {
+    ): String = changeScanLayout(authentication, id, layer, EditorFilter.of(filters), model) {
+        val zone = EditorFilter.of(filters).zone
         val listId = zone.takeIf { f -> f.startsWith(CodeplugEditorView.SCAN) }?.removePrefix(CodeplugEditorView.SCAN)
             ?: throw CodeplugEditException(mapOf("zone" to "shows no scan list"))
         it.channelMovedWithin(listId, channelId, delta)
@@ -283,10 +292,10 @@ class CodeplugEditViewController(
 
     /** Drops the zone layout, so the transforms' zones show again. */
     @PostMapping("/recipes/{id}/codeplug/edit/zones/undo")
-    fun undoZones(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam zone: String?, model: Model): String {
+    fun undoZones(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam filters: Map<String, String>, model: Model): String {
         val viewer = viewer(authentication)
         codeplugEditService.undoLayout(viewer, id, layer)
-        return changed(viewer, id, layer, zone.orEmpty(), model)
+        return changed(viewer, id, layer, EditorFilter.of(filters), model)
     }
 
     /**
@@ -299,11 +308,11 @@ class CodeplugEditViewController(
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable channelId: String,
-        @RequestParam zone: String?,
+        @RequestParam filters: Map<String, String>,
         @RequestParam(defaultValue = "") from: String,
         @RequestParam(defaultValue = "") to: String,
         model: Model,
-    ): String = changeLayout(authentication, id, layer, zone.orEmpty(), model) { layout, _ ->
+    ): String = changeLayout(authentication, id, layer, EditorFilter.of(filters), model) { layout, _ ->
         val name = to.trim()
         val target = if (name.isEmpty()) null else layout.zones.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id
             ?: throw CodeplugEditException(mapOf("zone" to "\"$name\" is not one of the zones: add it first"))
@@ -317,10 +326,12 @@ class CodeplugEditViewController(
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable channelId: String,
-        @RequestParam zone: String,
+        @RequestParam filters: Map<String, String>,
         @RequestParam delta: Int,
         model: Model,
-    ): String = changeLayout(authentication, id, layer, zone, model) { layout, _ -> layout.channelMovedWithin(zone, channelId, delta) }
+    ): String = changeLayout(authentication, id, layer, EditorFilter.of(filters), model) { layout, _ ->
+        layout.channelMovedWithin(EditorFilter.of(filters).zone, channelId, delta)
+    }
 
     /** Saves the cells sent as `f.<field>`; an empty scan list means none. The row comes back, with any refusal on its cells. */
     @PostMapping("/recipes/{id}/codeplug/edit/channels/{channelId}")
@@ -332,7 +343,7 @@ class CodeplugEditViewController(
         @RequestParam params: Map<String, String>,
         model: Model,
     ): String {
-        val zone = params["zone"].orEmpty()
+        val filter = EditorFilter.of(params)
         val viewer = viewer(authentication)
         val fields = params.filterKeys { it.startsWith(FIELD) }.map { (key, value) ->
             val field = key.removePrefix(FIELD)
@@ -344,7 +355,7 @@ class CodeplugEditViewController(
         } catch (e: CodeplugEditException) {
             e.errors
         }
-        return row(viewer, id, layer, channelId, zone, model, errors)
+        return row(viewer, id, layer, channelId, filter, model, errors)
     }
 
     @PostMapping("/recipes/{id}/codeplug/edit/channels/{channelId}/undo")
@@ -354,12 +365,12 @@ class CodeplugEditViewController(
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable channelId: String,
         @RequestParam field: String,
-        @RequestParam zone: String?,
+        @RequestParam filters: Map<String, String>,
         model: Model,
     ): String {
         val viewer = viewer(authentication)
         codeplugEditService.undo(viewer, id, layer, channelId, field)
-        return row(viewer, id, layer, channelId, zone.orEmpty(), model)
+        return row(viewer, id, layer, channelId, EditorFilter.of(filters), model)
     }
 
     @PostMapping("/recipes/{id}/codeplug/edit/channels/{channelId}/hidden")
@@ -369,12 +380,12 @@ class CodeplugEditViewController(
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable channelId: String,
         @RequestParam hidden: Boolean,
-        @RequestParam zone: String?,
+        @RequestParam filters: Map<String, String>,
         model: Model,
     ): String {
         val viewer = viewer(authentication)
         codeplugEditService.setHidden(viewer, id, layer, channelId, hidden)
-        return row(viewer, id, layer, channelId, zone.orEmpty(), model)
+        return row(viewer, id, layer, channelId, EditorFilter.of(filters), model)
     }
 
     /** Deletes the edits of a channel the codeplug no longer has, then reloads the page. */
@@ -391,8 +402,8 @@ class CodeplugEditViewController(
         val editor = codeplugEditService.editor(viewer(authentication), id, layer)
         if (!editor.owned) throw NoSuchElementException("not the viewer's recipe")
         model.addAttribute("editor", editor)
-        model.addAttribute("zone", editor.filter(params["zone"].orEmpty()))
-        model.addAttribute("values", params - "zone" - "layer")
+        model.addAttribute("filter", editor.filter(EditorFilter.of(params)))
+        model.addAttribute("values", params - FILTER_KEYS - "layer")
         return "generation/codeplugEditorAdd"
     }
 
@@ -404,7 +415,7 @@ class CodeplugEditViewController(
     @PostMapping("/recipes/{id}/codeplug/edit/added")
     fun add(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam params: Map<String, String>, model: Model): String {
         val viewer = viewer(authentication)
-        val zone = params["zone"].orEmpty()
+        val filter = EditorFilter.of(params)
         val before = codeplugEditService.editor(viewer, id, layer)
         if (!before.owned) throw NoSuchElementException("not the viewer's recipe")
         val zoneName = params["addTo"].orEmpty().trim()
@@ -418,14 +429,14 @@ class CodeplugEditViewController(
         }
         if (errors.isNotEmpty()) {
             model.addAttribute("editor", before)
-            model.addAttribute("zone", before.filter(zone))
-            model.addAttribute("values", params - "zone" - "layer")
+            model.addAttribute("filter", before.filter(filter))
+            model.addAttribute("values", params - FILTER_KEYS - "layer")
             model.addAttribute("errors", errors)
             return "generation/codeplugEditorAdd"
         }
         val editor = codeplugEditService.editor(viewer, id, layer)
         model.addAttribute("editor", editor)
-        model.addAttribute("zone", editor.filter(zone))
+        model.addAttribute("filter", editor.filter(filter))
         // The next channel likely shares the kind, zone and network; the rest starts empty.
         model.addAttribute("values", params.filterKeys { it in setOf("kind", "addTo", "network") })
         model.addAttribute("added", params["name"]?.trim())
@@ -441,12 +452,12 @@ class CodeplugEditViewController(
         @PathVariable id: Long,
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
         @PathVariable channelId: String,
-        @RequestParam zone: String?,
+        @RequestParam filters: Map<String, String>,
         model: Model,
     ): String {
         val viewer = viewer(authentication)
         codeplugEditService.removeAdded(viewer, id, layer, channelId)
-        return changed(viewer, id, layer, zone.orEmpty(), model)
+        return changed(viewer, id, layer, EditorFilter.of(filters), model)
     }
 
     /**
@@ -486,7 +497,7 @@ class CodeplugEditViewController(
         val viewer = viewer(authentication)
         val errors = setSettings(viewer, id, layer, SettingsLevel.CHANNEL, channelId, params)
         model.addAttribute("settingsOpen", true)
-        return row(viewer, id, layer, channelId, params["zone"].orEmpty(), model, errors)
+        return row(viewer, id, layer, channelId, EditorFilter.of(params), model, errors)
     }
 
     @PostMapping("/recipes/{id}/codeplug/edit/reset")
@@ -503,12 +514,12 @@ class CodeplugEditViewController(
     @ExceptionHandler(CodeplugEditException::class)
     fun refused(response: HttpServletResponse) = response.sendError(HttpStatus.BAD_REQUEST.value())
 
-    private fun row(viewer: Account, id: Long, layer: String, channelId: String, zone: String, model: Model, errors: Map<String, String> = emptyMap()): String {
+    private fun row(viewer: Account, id: Long, layer: String, channelId: String, filter: EditorFilter, model: Model, errors: Map<String, String> = emptyMap()): String {
         val editor = codeplugEditService.editor(viewer, id, layer)
         val row = editor.rows.firstOrNull { it.channel.id == channelId } ?: throw NoSuchElementException("no channel $channelId")
         model.addAttribute("editor", editor)
         model.addAttribute("row", row.copy(errors = errors))
-        model.addAttribute("zone", editor.filter(zone))
+        model.addAttribute("filter", editor.filter(filter))
         // The Channels section's "edited" and its undo follow the row, out of band.
         model.addAttribute("oob", true)
         return "generation/codeplugEditorRow"
@@ -527,7 +538,7 @@ class CodeplugEditViewController(
         val errors = setSettings(viewer, id, layer, level, zoneId, params)
         model.addAttribute("settingErrors", errors)
         model.addAttribute("openSettings", zoneId)
-        return changed(viewer, id, layer, params["zone"].orEmpty(), model)
+        return changed(viewer, id, layer, EditorFilter.of(params), model)
     }
 
     /** Saves the settings sent as `s.<key>`, blank clearing one; the refusals by `setting.<key>`, none when saved. */
@@ -544,7 +555,7 @@ class CodeplugEditViewController(
     }
 
     /** Applies [change] to the zone layout and sends back the zones and grid, with its refusal if any. */
-    private fun changeLayout(authentication: Authentication, id: Long, layer: String, zone: String, model: Model, change: (ZoneLayout, ZoneLayout) -> ZoneLayout): String {
+    private fun changeLayout(authentication: Authentication, id: Long, layer: String, filter: EditorFilter, model: Model, change: (ZoneLayout, ZoneLayout) -> ZoneLayout): String {
         val viewer = viewer(authentication)
         val errors = try {
             codeplugEditService.changeLayout(viewer, id, layer, change)
@@ -552,11 +563,11 @@ class CodeplugEditViewController(
         } catch (e: CodeplugEditException) {
             e.errors
         }
-        return changed(viewer, id, layer, zone, model, errors)
+        return changed(viewer, id, layer, filter, model, errors)
     }
 
     /** Applies [change] to the scan list layout and sends back the scan lists and grid, with its refusal if any. */
-    private fun changeScanLayout(authentication: Authentication, id: Long, layer: String, zone: String, model: Model, change: (ScanListLayout) -> ScanListLayout): String {
+    private fun changeScanLayout(authentication: Authentication, id: Long, layer: String, filter: EditorFilter, model: Model, change: (ScanListLayout) -> ScanListLayout): String {
         val viewer = viewer(authentication)
         val errors = try {
             codeplugEditService.changeScanLayout(viewer, id, layer, change)
@@ -564,30 +575,35 @@ class CodeplugEditViewController(
         } catch (e: CodeplugEditException) {
             e.errors
         }
-        return scanChanged(viewer, id, layer, zone, model, errors)
+        return scanChanged(viewer, id, layer, filter, model, errors)
     }
 
-    private fun scanChanged(viewer: Account, id: Long, layer: String, zone: String, model: Model, errors: Map<String, String> = emptyMap()): String {
+    private fun scanChanged(viewer: Account, id: Long, layer: String, filter: EditorFilter, model: Model, errors: Map<String, String> = emptyMap()): String {
         val editor = codeplugEditService.editor(viewer, id, layer)
         model.addAttribute("editor", editor)
-        model.addAttribute("zone", editor.filter(zone))
+        model.addAttribute("filter", editor.filter(filter))
         model.addAttribute("pageRows", pageRows())
         model.addAttribute("errors", errors)
         return "generation/codeplugEditorScanChanged"
     }
 
-    private fun changed(viewer: Account, id: Long, layer: String, zone: String, model: Model, errors: Map<String, String> = emptyMap()): String {
+    private fun changed(viewer: Account, id: Long, layer: String, filter: EditorFilter, model: Model, errors: Map<String, String> = emptyMap()): String {
         val editor = codeplugEditService.editor(viewer, id, layer)
         model.addAttribute("editor", editor)
-        model.addAttribute("zone", editor.filter(zone))
+        model.addAttribute("filter", editor.filter(filter))
         model.addAttribute("pageRows", pageRows())
         model.addAttribute("errors", errors)
         return "generation/codeplugEditorChanged"
     }
 
-    /** The Edits tab's address for [layer]: the common layer's has no `layer`. */
-    private fun path(id: Long, layer: String): String =
-        "/recipes/$id/edits" + if (layer == CodeplugEdits.COMMON) "" else "?layer=" + URLEncoder.encode(layer, Charsets.UTF_8)
+    /** The Edits tab's address for [layer] with [filter]: the common layer's has no `layer`. */
+    private fun path(id: Long, layer: String, filter: EditorFilter = EditorFilter()): String {
+        val query = listOfNotNull(
+            if (layer == CodeplugEdits.COMMON) null else "layer=" + URLEncoder.encode(layer, Charsets.UTF_8),
+            filter.address().ifEmpty { null },
+        ).joinToString("&")
+        return "/recipes/$id/edits" + if (query.isEmpty()) "" else "?$query"
+    }
 
     private fun pageRows(): Int = generationService.datafill().editorPageRows
 
@@ -596,5 +612,8 @@ class CodeplugEditViewController(
     private companion object {
         const val FIELD = "f."
         const val SETTING = "s."
+
+        /** The request parameters [EditorFilter] reads, which are not an added channel's fields. */
+        val FILTER_KEYS = setOf("zone", "q", "region", "mode", "band", "status")
     }
 }

@@ -22,6 +22,7 @@
 package io.brulejr.plugins.transform.core
 
 import io.brulejr.pluginapi.candidate.CandidateRepeater
+import io.brulejr.pluginapi.radio.Bands
 import io.brulejr.pluginapi.radio.RepeaterMode
 
 /**

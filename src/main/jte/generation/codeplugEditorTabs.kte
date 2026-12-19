@@ -20,7 +20,9 @@
   SOFTWARE.
 --%>
 @import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.generation.EditorFilter
 @param editor: CodeplugEditorView
+@param filter: EditorFilter = EditorFilter()
 @param oob: Boolean = false
 
 <%-- The editor's layer tabs (ADR-0045): Common, then each radio, each marked when it holds edits, and below them
@@ -31,7 +33,7 @@
         <ul class="nav nav-tabs mb-3" aria-label="Layer">
             @for(layer in editor.layers)
                 <li class="nav-item">
-                    <a class="nav-link ${if (layer.value == editor.layer) "active" else ""}" href="${editor.pathOf(layer.value)}" title="${layer.title}"
+                    <a class="nav-link ${if (layer.value == editor.layer) "active" else ""}" href="${editor.pathOf(layer.value, filter.withoutZone())}" title="${layer.title}"
                        aria-current="${if (layer.value == editor.layer) "page" else null}">
                         @if(layer.value == "common")<i class="bi bi-layers me-1"></i>@else<i class="bi bi-broadcast me-1"></i>@endif${layer.label}
                         @if(layer.edited)<span class="badge text-bg-warning ms-1">edited</span>@endif

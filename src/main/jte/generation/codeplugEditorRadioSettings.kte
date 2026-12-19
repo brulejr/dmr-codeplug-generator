@@ -32,7 +32,7 @@
     @template.generation.codeplugEditorSettingsForm(editor = editor, own = editor.radioSettings,
         inherited = editor.settingSpecs.associate { it.key to editor.radioInherited(it.key) },
         action = "/recipes/${editor.recipe.id}/codeplug/edit/settings/radio", target = "#editor-zones", subject = "the radio",
-        editable = editor.owned, include = "this, #editor-zone", errors = errors)
+        editable = editor.owned, include = "this, #editor-filters", errors = errors)
 </div>
 @if(oob)
     @template.generation.codeplugEditorRadioSettingsStatus(editor = editor, oob = true)

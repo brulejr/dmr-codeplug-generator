@@ -27,7 +27,7 @@
 @param oob: Boolean = false
 
 <%-- The Zones section's body (ADR-0045), loaded when the section first opens and sent back by every zone change.
-     Changes carry the grid's filter by including #editor-zone. --%>
+     Changes carry the grid's filters by including #editor-filters. --%>
 !{val base = "/recipes/${editor.recipe.id}/codeplug/edit"}
 !{val unzoned = editor.rows.count { it.zoneId == null }}
 <div id="editor-zones" hx-swap-oob="${if (oob) "outerHTML:#editor-zones" else null}">
@@ -50,11 +50,11 @@
                     @if(editor.owned)
                         <div class="input-group input-group-sm flex-nowrap">
                             <input name="name" value="${z.name}" maxlength="32" aria-label="name of zone ${z.name}"
-                                   class="form-control" hx-post="${base}/zones/${z.id}/name" hx-include="this, #editor-zone"
+                                   class="form-control" hx-post="${base}/zones/${z.id}/name" hx-include="this, #editor-filters"
                                    hx-trigger="change" hx-target="#editor-zones" hx-swap="outerHTML">
                             @if(renamed)
                                 <button type="button" class="btn btn-outline-secondary" title="Undo: back to the transforms' name"
-                                        aria-label="Undo name of zone ${z.name}" hx-post="${base}/zones/${z.id}/undo?field=name" hx-include="#editor-zone"
+                                        aria-label="Undo name of zone ${z.name}" hx-post="${base}/zones/${z.id}/undo?field=name" hx-include="#editor-filters"
                                         hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-counterclockwise"></i></button>
                             @endif
                         </div>
@@ -69,7 +69,7 @@
                     @if(moved)
                         @if(editor.owned)
                             <button type="button" class="btn btn-sm btn-outline-secondary ms-1" title="Undo: back to the transforms' channels"
-                                    aria-label="Undo channels of zone ${z.name}" hx-post="${base}/zones/${z.id}/undo?field=channels" hx-include="#editor-zone"
+                                    aria-label="Undo channels of zone ${z.name}" hx-post="${base}/zones/${z.id}/undo?field=channels" hx-include="#editor-filters"
                                     hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-counterclockwise"></i></button>
                         @else
                             <span class="badge text-bg-warning ms-1">edited</span>
@@ -79,13 +79,13 @@
                 <td class="text-end text-nowrap">
                     @if(editor.owned)
                         <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move zone ${z.name} up"
-                                disabled="${entry.index == 0}" hx-post="${base}/zones/${z.id}/move?delta=-1" hx-include="#editor-zone"
+                                disabled="${entry.index == 0}" hx-post="${base}/zones/${z.id}/move?delta=-1" hx-include="#editor-filters"
                                 hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-up"></i></button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move zone ${z.name} down"
-                                disabled="${entry.index == editor.layout.zones.size - 1}" hx-post="${base}/zones/${z.id}/move?delta=1" hx-include="#editor-zone"
+                                disabled="${entry.index == editor.layout.zones.size - 1}" hx-post="${base}/zones/${z.id}/move?delta=1" hx-include="#editor-filters"
                                 hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-down"></i></button>
                         <button type="button" class="btn btn-sm btn-outline-danger" aria-label="Remove zone ${z.name}"
-                                hx-post="${base}/zones/${z.id}/remove" hx-include="#editor-zone" hx-target="#editor-zones" hx-swap="outerHTML"
+                                hx-post="${base}/zones/${z.id}/remove" hx-include="#editor-filters" hx-target="#editor-zones" hx-swap="outerHTML"
                                 hx-confirm="Remove zone ${z.name}? Its channels in no other zone go to no zone." data-confirm-label="Remove">
                             <i class="bi bi-trash"></i></button>
                     @endif
@@ -104,7 +104,7 @@
                                 @template.generation.codeplugEditorSettingsForm(editor = editor, own = ownSettings,
                                     inherited = editor.settingSpecs.associate { it.key to editor.zoneInherited(it.key) },
                                     action = "${base}/settings/zones/${z.id}", target = "#editor-zones", subject = "zone ${z.name}",
-                                    editable = editor.owned, include = "this, #editor-zone", errors = if (openSettings == z.id) settingErrors else mapOf())
+                                    editable = editor.owned, include = "this, #editor-filters", errors = if (openSettings == z.id) settingErrors else mapOf())
                             </div>
                         </details>
                     </td>
@@ -117,7 +117,7 @@
         </tbody>
     </table>
     @if(editor.owned)
-        <form class="d-flex gap-2" hx-post="${base}/zones" hx-include="#editor-zone" hx-target="#editor-zones" hx-swap="outerHTML">
+        <form class="d-flex gap-2" hx-post="${base}/zones" hx-include="#editor-filters" hx-target="#editor-zones" hx-swap="outerHTML">
             <input name="name" maxlength="32" required placeholder="New zone name" aria-label="New zone name"
                    class="form-control form-control-sm w-auto">
             <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1"></i>Add zone</button>

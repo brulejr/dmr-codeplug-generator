@@ -20,7 +20,9 @@
   SOFTWARE.
 --%>
 @import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.generation.EditorFilter
 @param editor: CodeplugEditorView
+@param filter: EditorFilter = EditorFilter()
 @param oob: Boolean = false
 
 <%-- The Channels section's header status (ADR-0045): "edited" and its undo; sent out of band with each saved row. --%>
@@ -36,5 +38,5 @@
     @endif
 </span>
 @if(oob)
-    @template.generation.codeplugEditorTabs(editor = editor, oob = true)
+    @template.generation.codeplugEditorTabs(editor = editor, filter = filter, oob = true)
 @endif

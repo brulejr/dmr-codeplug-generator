@@ -20,38 +20,70 @@
   SOFTWARE.
 --%>
 @import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.generation.EditorFilter
 @param editor: CodeplugEditorView
-@param zone: String
+@param filter: EditorFilter
 @param pageRows: Int
 @param oob: Boolean = false
 
-<%-- The codeplug editor's grid (ADR-0045): the channels the zone filter picks, in the layout's order, a page at a time.
-     The filter swaps this alone; a zone change sends it out of band. --%>
-!{val rows = editor.rows(zone)}
+<%-- The codeplug editor's grid (ADR-0045): the channels its filters pick (ADR-0051), in the layout's order, a page at a
+     time. A filter change swaps this alone and pushes the Edits tab's address; a zone change sends it out of band.
+     Every change of the page includes #editor-filters, so it answers with the grid as filtered. --%>
+!{val rows = editor.rows(filter)}
+!{val grid = "/recipes/${editor.recipe.id}/codeplug/edit/grid"}
 <div id="editor-grid" hx-swap-oob="${if (oob) "outerHTML:#editor-grid" else null}">
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+    <form id="editor-filters" class="d-flex flex-wrap gap-2 align-items-center" role="search" aria-label="Filter the channels"
+          hx-get="${grid}" hx-trigger="change, input from:#editor-q delay:400ms, submit" hx-target="#editor-grid" hx-swap="outerHTML">
         <label for="editor-zone" class="small text-body-secondary">Show</label>
-        <select id="editor-zone" name="zone" class="form-select form-select-sm w-auto"
-                hx-get="/recipes/${editor.recipe.id}/codeplug/edit/grid" hx-include="this" hx-trigger="change"
-                hx-target="#editor-grid" hx-swap="outerHTML">
-            <option value="" selected="${zone == ""}">Every zone</option>
+        <select id="editor-zone" name="zone" class="form-select form-select-sm w-auto">
+            <option value="" selected="${filter.zone == ""}">Every zone</option>
             @for(z in editor.zones)
-                <option value="${z.first}" selected="${zone == z.first}">${z.second}</option>
+                <option value="${z.first}" selected="${filter.zone == z.first}">${z.second}</option>
             @endfor
             @if(editor.rows.any { it.zoneId == null })
-                <option value="${CodeplugEditorView.NONE}" selected="${zone == CodeplugEditorView.NONE}">In no zone</option>
+                <option value="${CodeplugEditorView.NONE}" selected="${filter.zone == CodeplugEditorView.NONE}">In no zone</option>
             @endif
-            <option value="${CodeplugEditorView.HIDDEN}" selected="${zone == CodeplugEditorView.HIDDEN}">Hidden</option>
             @if(editor.hasScanLists && editor.scanListsInOrder.isNotEmpty())
                 <optgroup label="Scan lists">
                     @for(l in editor.scanListsInOrder)
                         !{val value = editor.scanFilter(l.first)}
-                        <option value="${value}" selected="${zone == value}">${l.second}</option>
+                        <option value="${value}" selected="${filter.zone == value}">${l.second}</option>
                     @endfor
                 </optgroup>
             @endif
         </select>
-        <span class="small text-body-secondary">${rows.size} ${if (rows.size == 1) "channel" else "channels"}</span>
+        <input id="editor-q" type="search" name="q" value="${filter.q}" maxlength="${EditorFilter.MAX_QUERY}" placeholder="Search"
+               aria-label="Search name, callsign, city, talkgroup, zone or scan list" class="form-control form-control-sm w-auto">
+        <select name="region" aria-label="Region" class="form-select form-select-sm w-auto">
+            <option value="" selected="${filter.region == ""}">Every region</option>
+            @for(r in editor.regions)
+                <option value="${r}" selected="${filter.region.equals(r, ignoreCase = true)}">${if (r == CodeplugEditorView.NONE) "No region" else r}</option>
+            @endfor
+        </select>
+        <select name="mode" aria-label="Mode" class="form-select form-select-sm w-auto">
+            <option value="" selected="${filter.mode == ""}">DMR and FM</option>
+            <option value="dmr" selected="${filter.mode == "dmr"}">DMR</option>
+            <option value="fm" selected="${filter.mode == "fm"}">FM</option>
+        </select>
+        <select name="band" aria-label="Band" class="form-select form-select-sm w-auto">
+            <option value="" selected="${filter.band == ""}">Every band</option>
+            @for(b in editor.bands)
+                <option value="${b}" selected="${filter.band == b}">${b}</option>
+            @endfor
+        </select>
+        <select name="status" aria-label="Status" class="form-select form-select-sm w-auto">
+            <option value="" selected="${filter.status == ""}">Any status</option>
+            <option value="${CodeplugEditorView.EDITED}" selected="${filter.status == CodeplugEditorView.EDITED}">Edited</option>
+            <option value="${CodeplugEditorView.ADDED}" selected="${filter.status == CodeplugEditorView.ADDED}">Added</option>
+            <option value="${CodeplugEditorView.HIDDEN}" selected="${filter.status == CodeplugEditorView.HIDDEN}">Hidden</option>
+        </select>
+    </form>
+        <span class="small text-body-secondary" id="editor-count">${rows.size} of ${editor.rows.size} ${if (editor.rows.size == 1) "channel" else "channels"}</span>
+        @if(filter.any)
+            <button type="button" class="btn btn-sm btn-outline-secondary" hx-get="${grid}" hx-target="#editor-grid" hx-swap="outerHTML">
+                <i class="bi bi-x-lg me-1"></i>Clear</button>
+        @endif
     </div>
     <%-- Suggestions shared by every row, rather than a menu repeated in each. --%>
     <datalist id="scan-list-names">
@@ -71,7 +103,7 @@
             <table class="table table-sm table-striped align-middle small mb-0">
                 <thead><tr><th>Name</th><th>Power</th><th>Bandwidth</th><th>Scan list</th><th>RX / TX MHz</th><th>Mode</th><th>Talkgroup, RX list</th><th>Zone</th>@if(editor.hasSettings)<th>Settings</th>@endif<th></th></tr></thead>
                 <tbody>
-                @template.generation.codeplugEditorRows(editor = editor, zone = zone, offset = 0, pageRows = pageRows)
+                @template.generation.codeplugEditorRows(editor = editor, filter = filter, offset = 0, pageRows = pageRows)
                 </tbody>
             </table>
         </div>
