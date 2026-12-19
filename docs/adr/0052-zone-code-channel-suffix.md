@@ -1,6 +1,6 @@
 # ADR-0052: Zone codes as a channel name suffix, set in the Channels transform
 
-- Status: proposed
+- Status: accepted (2026-12-19)
 - Date: 2026-12-19
 
 ## Context
@@ -24,7 +24,8 @@ The owner's choices (2026-12-19):
   its zone's short code, not just the ones that clash;
 - the code is a **4-character zone mnemonic**, computed by an algorithm;
 - the **target stage renames nothing automatically**: where a radio needs unique names and
-  duplicates are left, the user is **alerted** instead.
+  duplicates are left, the user is **alerted** instead;
+- a generation with **any error** in its report is **refused**: no files are written.
 
 ## Decision
 
@@ -113,8 +114,19 @@ The owner's choices (2026-12-19):
       radio's Edits tab`.
     - `prepare` also runs for the radio's view of the Codeplug (ADR-0044), so the alert shows
       before generating, beside the radio's other entries.
-    - A generation still writes its files (proposed; see Alternatives), and its run shows
-      the error count it already counts.
+    - A generation with this error is refused (decision 9).
+9. **Errors refuse a generation.** A run first fits the codeplug and calls its target's
+   `prepare`, collecting the report. If any entry is an `ERROR`, from any stage, the run
+   fails before `write` is called:
+    - no files are written;
+    - the run's failure message names the error count and the first few errors' codes and
+      subjects, such as `refused: 12 errors (DUPLICATE_CHANNEL_NAME "Parrot", ...)`;
+    - its report keeps every entry, so the run page lists them.
+
+   The rule is general: today nothing else reports `ERROR`, so it changes nothing else. Any
+   later error means the same, so `ERROR` is kept for "this codeplug would be wrong on the
+   radio", and anything a radio can live with is a `WARN`. The preview never refuses; it
+   shows the errors.
 
 ## Consequences
 
@@ -124,8 +136,11 @@ The owner's choices (2026-12-19):
 - Five characters of a 16-character name go to the suffix: `Parrot BRKM` fits, but a long
   talkgroup name loses letters.
 - With the suffix off, a CPS codeplug with repeated names now gets errors where it used to
-  get `Parrot NH BrkMtn`. Recipes that relied on ADR-0043 need the suffix turned on.
-  Today's two CPS recipes are the owner's.
+  get `Parrot NH BrkMtn`, and generating for that radio is refused until they are fixed.
+  Recipes that relied on ADR-0043 need the suffix turned on. Today's two CPS recipes are the
+  owner's.
+- A recipe with several targets can generate for its qdmr radio while its CPS radio is
+  refused: each target's run is checked on its own.
 - The suffix doesn't guarantee unique names. Two channels with the same name in one zone,
   or long names that shorten alike, are still caught by the alert.
 - A hand rename on the common layer replaces the whole name, suffix included. A channel moved
@@ -146,6 +161,9 @@ The owner's choices (2026-12-19):
 - **Pick the devices by id in the transform** (a list of profiles to suffix): the transform
   plugin can't list other plugins' profiles as fixed options. The profile's scope covers the
   need.
-- **Refuse to generate while duplicates remain**: safer for the CPS import, but the owner
-  asked for an alert. This stays open until the ADR is accepted.
+- **Write the files anyway, with the errors in the report**: lets the user look at the
+  output, but a DM-32UV CPS import would quietly put the wrong channels in zones. The owner
+  chose to refuse (2026-12-19).
+- **Refuse only for `DUPLICATE_CHANNEL_NAME`**: narrower, but every later error would need
+  its own decision. Refusing on any error makes `ERROR` mean one thing.
 - **Keep ADR-0043 as a fallback**: the owner asked for nothing automatic in the target stage.
