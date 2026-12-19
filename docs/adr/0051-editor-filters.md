@@ -1,6 +1,6 @@
 # ADR-0051: Filters on the codeplug editor's channels, zones and scan lists
 
-- Status: proposed
+- Status: accepted (2026-12-18)
 - Date: 2026-12-18
 
 ## Context
