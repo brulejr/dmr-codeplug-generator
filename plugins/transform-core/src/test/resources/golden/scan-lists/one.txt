@@ -1,0 +1,8 @@
+scan-all | All: ch-1-9-ts2, ch-1-3150-ts2, ch-2-fm, ch-3-9-ts2, ch-4-9-ts1, sx-5, sx-6
+ch-1-9-ts2 scans scan-all
+ch-1-3150-ts2 scans scan-all
+ch-2-fm scans scan-all
+ch-3-9-ts2 scans scan-all
+ch-4-9-ts1 scans scan-all
+sx-5 scans scan-all
+sx-6 scans scan-all

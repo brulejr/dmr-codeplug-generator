@@ -1,0 +1,10 @@
+scan-uhf | UHF: ch-1-9-ts2, ch-1-3150-ts2, ch-3-9-ts2, ch-4-9-ts1
+scan-vhf | VHF: ch-2-fm
+scan-simplex | Simplex: sx-5, sx-6
+ch-1-9-ts2 scans scan-uhf
+ch-1-3150-ts2 scans scan-uhf
+ch-2-fm scans scan-vhf
+ch-3-9-ts2 scans scan-uhf
+ch-4-9-ts1 scans scan-uhf
+sx-5 scans scan-simplex
+sx-6 scans scan-simplex

@@ -1,0 +1,12 @@
+scan-brandmeister | BrandMeister: ch-1-9-ts2, ch-1-3150-ts2
+scan-fm | FM: ch-2-fm
+scan-tgif | TGIF: ch-3-9-ts2
+scan-other | Other: ch-4-9-ts1
+scan-simplex | Simplex: sx-5, sx-6
+ch-1-9-ts2 scans scan-brandmeister
+ch-1-3150-ts2 scans scan-brandmeister
+ch-2-fm scans scan-fm
+ch-3-9-ts2 scans scan-tgif
+ch-4-9-ts1 scans scan-other
+sx-5 scans scan-simplex
+sx-6 scans scan-simplex

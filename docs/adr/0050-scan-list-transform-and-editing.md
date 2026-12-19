@@ -31,9 +31,9 @@ steps.
 1. **Groupings.** The `mode` parameter keeps its key and its two values, and gains three:
     - `perZone` (default): one list per zone, named after it, as today.
     - `network`: one list per network, named as the Zones transform names network zones
-      (the repeater's network, `FM` for an FM repeater, `Other` without one). Simplex
-      channels go in a list `Simplex`.
+      (the repeater's network, `FM` for an FM repeater, `Other` without one).
     - `band`: one list per band, named as the Zones transform's band zones.
+    - With either, simplex channels go in a list `Simplex`, as they go in the Simplex zone.
     - `one`: one list of every scanned channel, named `All`.
     - `none`: no scan lists, as today.
 

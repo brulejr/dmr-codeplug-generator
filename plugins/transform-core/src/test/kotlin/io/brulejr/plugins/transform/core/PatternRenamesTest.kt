@@ -145,7 +145,7 @@ class PatternRenamesTest {
         problem("(?<peak>Mount) => \${hill}") shouldStartWith "line 1: the replacement is not valid"
         problem("FM (VT :: Mount => Mt") shouldStartWith "line 1: the zone pattern does not compile"
         problem(" => Mt") shouldBe "line 1: has no pattern before =>"
-        problem("^VT :: Mount => Mt", limits = false) shouldBe "line 1: zone rules take no limits before ::"
+        problem("^VT :: Mount => Mt", limits = false) shouldBe "line 1: only channel rules take limits before ::"
         RenameRules.problem("(Mount) (Peak) => $2 $1 \\$", limits = true) shouldBe null
         RenameRules.problem(null, limits = true) shouldBe null
     }

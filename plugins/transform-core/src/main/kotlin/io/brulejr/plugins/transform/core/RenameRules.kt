@@ -108,7 +108,7 @@ class RenameRules private constructor(val rules: List<RenameRule>) {
             var zones: Regex? = null
             val limit = left.indexOf("::")
             if (limit >= 0) {
-                if (!limits) bad("zone rules take no limits before ::")
+                if (!limits) bad("only channel rules take limits before ::")
                 val words = left.substring(0, limit).trim().split(SPACES, limit = 2).filter { it.isNotEmpty() }
                 mode = words.firstOrNull()?.let { word -> RenameRule.Mode.entries.firstOrNull { it.name.equals(word, ignoreCase = true) } }
                 val zonePattern = (if (mode == null) words else words.drop(1)).joinToString(" ").trim()

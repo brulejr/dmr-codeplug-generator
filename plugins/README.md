@@ -23,7 +23,8 @@ One Gradle subproject per plugin (ADR-0001, PLAN.md §5.4):
 - `transform-core`: the core transforms run by a recipe's transform chain; so far
   `transform-zones` (zones by site, city, region, network or band, renamed by pattern),
   `transform-names` (channel names from templates, renamed by pattern), `transform-scan-lists`
-  (a scan list per zone) and `transform-order` (stable sorting) (ADR-0029, ADR-0049).
+  (scan lists per zone, network or band, filtered and renamed by pattern) and `transform-order`
+  (stable sorting) (ADR-0029, ADR-0049, ADR-0050).
 
 To add one, `plugins/<id>/`:
 
