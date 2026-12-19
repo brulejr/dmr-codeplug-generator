@@ -1,6 +1,6 @@
 # ADR-0043: Repeated channel names in CPS targets
 
-- Status: accepted (2026-12-15)
+- Status: accepted (2026-12-15); for channel names, superseded by ADR-0052 (2026-12-19)
 - Date: 2026-12-15
 
 ## Context
