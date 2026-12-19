@@ -5,5 +5,5 @@ No.,Channel Name,Channel Type,RX Frequency[MHz],TX Frequency[MHz],Power,Band Wid
 4,Sample FM,Analog,146.94000,146.34000,High,25KHz,FM,Allow TX,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,1,Slot 1,0,None,1,0,0,0,N0CALL,100.0,100.0,None,Carrier/CTC,None,OFF,0,0
 5,Odd FM #2,Analog,445.51250,440.51250,Low,12.5KHz,FM,Allow TX,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,1,Slot 1,0,None,1,0,0,0,N0CALL,D023I,D023N,None,Carrier/CTC,None,OFF,0,0
 6,2m Calling,Analog,146.52000,146.52000,Low,25KHz,FM,Allow TX,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,1,Slot 1,0,None,1,0,0,0,N0CALL,None,None,None,Carrier/CTC,None,OFF,0,0
-7,2m calling~2,Analog,146.55000,146.55000,High,25KHz,None,Allow TX,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,1,Slot 1,0,None,1,0,0,0,N0CALL,None,None,None,Carrier/CTC,None,OFF,0,0
+7,2m calling,Analog,146.55000,146.55000,High,25KHz,None,Allow TX,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,1,Slot 1,0,None,1,0,0,0,N0CALL,None,None,None,Carrier/CTC,None,OFF,0,0
 8,DMR Simplex,Digital,441.00000,441.00000,High,12.5KHz,None,Always,None,3,Off,0,0,0,0,0,0,0,0,0,All Call,None,15,Slot 1,0,None,1,0,0,0,N0CALL,None,None,None,Carrier/CTC,None,OFF,0,0

@@ -145,9 +145,9 @@ class ZoneSuffixIntegrationTest(
     fun `with radios listed, the DM-32UV CPS gets the codes and the GD-168 CPS does not`() {
         putTransforms(recipe, chain("unique", pins, "target-dm32uv-cps")).andExpect { status { isOk() } }
         names(preview(dm32uv)).forEach { it shouldContain Regex(" [A-Z0-9]{1,5}$") }
-        // No zone codes on the GD-168; until 17b its target still tags the repeated name itself (ADR-0043).
+        // No zone codes on the GD-168, and its target renames nothing (ADR-0052).
         val vermont = ZoneCodes.candidates("VT Sampleton").first()
-        names(preview(gd168)).none { it.endsWith(" TST") || it.endsWith(" $vermont") } shouldBe true
+        names(preview(gd168)) shouldContainExactlyInAnyOrder listOf("Parrot", "Parrot")
 
         // Without a list, both CPS radios need unique names, so both get them.
         putTransforms(recipe, chain("unique", pins)).andExpect { status { isOk() } }

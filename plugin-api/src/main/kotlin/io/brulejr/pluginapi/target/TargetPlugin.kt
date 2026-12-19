@@ -33,7 +33,8 @@ interface TargetPlugin : Plugin {
 
     /**
      * The codeplug as this target writes it, for the device view of the codeplug preview (ADR-0044): its
-     * names in the format's own form (plain text, unique where the format links records by name), and
+     * names in the format's own form (plain text; unique where the format links records by name, but for channel
+     * names, which it reports with `DuplicateChannelNames` rather than renames, ADR-0052), and
      * any zones or talkgroups the format needs added, each change reported to [ctx]. It must not need
      * the target's settings or files: the preview gives it neither. The default changes nothing.
      */

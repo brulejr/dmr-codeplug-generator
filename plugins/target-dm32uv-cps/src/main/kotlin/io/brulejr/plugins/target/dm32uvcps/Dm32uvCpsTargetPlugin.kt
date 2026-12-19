@@ -28,6 +28,7 @@ import io.brulejr.pluginapi.ir.AnalogChannel
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
 import io.brulejr.pluginapi.ir.PrivateContact
+import io.brulejr.pluginapi.naming.DuplicateChannelNames
 import io.brulejr.pluginapi.naming.NameFit
 import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.radio.Power
@@ -45,7 +46,8 @@ import io.brulejr.pluginapi.target.WriteReport
 /**
  * Step 5c: the Baofeng DM-32UV as the CSV files its own CPS imports, so the radio can be
  * programmed without qdmr (ADR-0030). The CPS links channels, talkgroups, RX group lists and
- * scan lists by name, so the target first makes every name plain text and unique.
+ * scan lists by name, so the target first makes every name plain text, and every name but a channel's unique; a
+ * repeated channel name is an error for the recipe to fix (ADR-0052).
  */
 class Dm32uvCpsTargetPlugin : TargetPlugin {
 
@@ -62,7 +64,7 @@ class Dm32uvCpsTargetPlugin : TargetPlugin {
 
     override fun channelSettings(profile: DeviceProfile): List<ParameterSpec> = Dm32uvCpsWriter.CHANNEL_SETTINGS
 
-    /** The CPS's names (ADR-0043). */
+    /** The CPS's names, a repeated channel name an error (ADR-0052). */
     override fun prepare(ir: CodeplugIR, ctx: TargetContext): CodeplugIR = withCpsNames(ir, ctx)
 
     override fun write(ir: CodeplugIR, contacts: Sequence<PrivateContact>, out: ArtifactSink, ctx: TargetContext): WriteReport {
@@ -85,24 +87,28 @@ class Dm32uvCpsTargetPlugin : TargetPlugin {
         )
     }
 
-    /** Every name as plain ASCII without separators, unique in its kind and within the radio's lengths. */
+    /**
+     * Every name as plain ASCII without separators and within the radio's lengths; unique in its kind, but for channel
+     * names, which are never renamed: a repeated one is reported as an error (ADR-0052).
+     */
     private fun withCpsNames(ir: CodeplugIR, ctx: TargetContext): CodeplugIR {
         val limits = ctx.deviceProfile.limits
-        fun names(kind: String, names: List<String>, max: Int?, tags: List<String?> = emptyList()): List<String> {
-            val fitted = NameFit.unique(names.map { CpsText.clean(it).ifEmpty { "-" } }, max, tags.map { tag -> tag?.let { CpsText.clean(it) } })
+        fun names(kind: String, names: List<String>, max: Int?, unique: Boolean = true): List<String> {
+            val plain = names.map { CpsText.clean(it).ifEmpty { "-" } }
+            val fitted = if (unique) NameFit.unique(plain, max) else plain.map { NameFit.shorten(it, max) }
             names.zip(fitted).filter { (old, new) -> old != new }.forEach { (old, new) ->
                 ctx.report.add(
                     ReportEntry(
                         Severity.INFO, ReportStage.WRITE, "CPS_NAME", old,
-                        "$kind written as \"$new\": the CPS links records by name, so names are plain text and unique",
+                        "$kind written as \"$new\": the CPS links records by name, so names are plain text" + if (unique) " and unique" else "",
                     ),
                 )
             }
             return fitted
         }
-        // A repeated channel name, such as each site's Parrot, is told apart by its zone (ADR-0043).
-        val zoneOf = buildMap { ir.zones.forEach { zone -> zone.channelIds.forEach { putIfAbsent(it, zone.name) } } }
-        val channelNames = names("channel", ir.channels.map { it.name }, limits.channelNameLength, ir.channels.map { zoneOf[it.id] })
+        // Channel names are the recipe's to make unique, with the Channels transform's zone suffix (ADR-0052).
+        val channelNames = names("channel", ir.channels.map { it.name }, limits.channelNameLength, unique = false)
+        DuplicateChannelNames.report(ir, channelNames, ctx.deviceProfile.channelNames, DUPLICATE_WHY, ctx.report)
         val zoneNames = names("zone", ir.zones.map { it.name }, limits.zoneNameLength)
         val scanNames = names("scan list", ir.scanLists.map { it.name }, limits.scanListNameLength)
         val groupNames = names("RX group list", ir.rxGroupLists.map { it.name }, limits.rxGroupListNameLength)
@@ -162,6 +168,9 @@ class Dm32uvCpsTargetPlugin : TargetPlugin {
     }
 
     companion object {
+        /** Why the CPS needs every channel name unique, for the duplicate channel name error. */
+        private const val DUPLICATE_WHY = "the CPS lists each zone's channels by name, so every zone would hold the first of them"
+
         const val ID = "target-dm32uv-cps"
         const val README = "README.txt"
 

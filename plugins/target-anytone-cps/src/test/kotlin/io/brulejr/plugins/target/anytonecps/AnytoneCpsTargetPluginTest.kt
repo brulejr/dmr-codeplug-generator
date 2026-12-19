@@ -25,10 +25,12 @@ package io.brulejr.plugins.target.anytonecps
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
 import io.brulejr.pluginapi.ir.PrivateContact
+import io.brulejr.pluginapi.naming.DuplicateChannelNames
 import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.radio.Tone
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportSink
+import io.brulejr.pluginapi.report.Severity
 import io.brulejr.pluginapi.target.TargetContext
 import io.brulejr.pluginapi.target.TargetFile
 import io.brulejr.pluginapi.target.WriteReport
@@ -99,24 +101,30 @@ class AnytoneCpsTargetPluginTest {
     }
 
     @Test
-    fun `names are made plain, unique and at most 16 characters, and each change is reported`() {
+    fun `names are made plain and at most 16 characters, channel names never renamed, and each change is reported`() {
         val entries = mutableListOf<ReportEntry>()
         val files = write(AnytoneSamples.MIXED, entries = entries).first
         val names = rows(files, "Channel.CSV").map { it[1] }
 
-        names shouldContainAll listOf("Odd FM #2", "2m Calling", "2m calling~2")
-        entries.filter { it.code == "CPS_NAME" }.map { it.subject } shouldContainExactlyInAnyOrder listOf("Odd, \"FM\" | #2", "2m calling")
+        names shouldContainAll listOf("Odd FM #2", "2m Calling", "2m calling")
+        names.forEach { it.length shouldBeLessThanOrEqual 16 }
+        entries.filter { it.code == "CPS_NAME" }.map { it.subject } shouldContainExactlyInAnyOrder listOf("Odd, \"FM\" | #2")
     }
 
     @Test
-    fun `a channel name repeated in another zone takes that zone's name, and the first stays as it is`() {
+    fun `a channel name repeated anywhere, even only in case, is an error, and the names are written as they are`() {
         val ir = AnytoneSamples.MIXED.let { sample ->
             sample.copy(channels = sample.channels.map { if (it.id == "r1-ts1-9990" || it.id == "s3") (it as DigitalChannel).copy(name = "Parrot") else it })
         }
-        val names = rows(write(ir).first, "Channel.CSV").map { it[1] }
+        val entries = mutableListOf<ReportEntry>()
+        val names = rows(write(ir, entries = entries).first, "Channel.CSV").map { it[1] }
 
-        names shouldContainAll listOf("Parrot", "Parrot Simplex", "2m calling~2")
-        names.forEach { it shouldNotContain "Parrot~" }
+        names.count { it == "Parrot" } shouldBe 2
+        names.forEach { it shouldNotContain "~" }
+        val errors = entries.filter { it.code == DuplicateChannelNames.CODE }
+        errors.map { it.severity }.toSet() shouldBe setOf(Severity.ERROR)
+        errors.map { it.subject } shouldContainExactlyInAnyOrder listOf("Parrot", "2m Calling")
+        errors.first { it.subject == "Parrot" }.detail shouldContain "2 channels named \"Parrot\""
     }
 
     @Test

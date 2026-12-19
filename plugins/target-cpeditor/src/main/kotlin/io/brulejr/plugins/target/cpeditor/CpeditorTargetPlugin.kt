@@ -29,6 +29,7 @@ import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
 import io.brulejr.pluginapi.ir.PrivateContact
 import io.brulejr.pluginapi.ir.Zone
+import io.brulejr.pluginapi.naming.DuplicateChannelNames
 import io.brulejr.pluginapi.naming.NameFit
 import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.parameter.ParameterType
@@ -77,7 +78,7 @@ class CpeditorTargetPlugin(private val mapper: JsonMapper = JsonMapper()) : Targ
 
     override fun channelSettings(profile: DeviceProfile): List<ParameterSpec> = CpeditorCodeplugWriter.CHANNEL_SETTINGS
 
-    /** Every channel in a zone, and CPEditor's names (ADR-0034, ADR-0043). */
+    /** Every channel in a zone, and CPEditor's names, a channel repeated within a zone an error (ADR-0034, ADR-0052). */
     override fun prepare(ir: CodeplugIR, ctx: TargetContext): CodeplugIR {
         val limits = ctx.deviceProfile.limits
         return withNames(withEveryChannelZoned(ir, limits, ctx), limits, ctx)
@@ -150,30 +151,29 @@ class CpeditorTargetPlugin(private val mapper: JsonMapper = JsonMapper()) : Targ
     private data class Named(val ir: CodeplugIR, val privates: List<CpeditorCodeplugWriter.Contact>)
 
     /**
-     * Every name as plain ASCII, unique in its kind (a channel's in each zone that holds it) and within the radio's
-     * length.
+     * Every name as plain ASCII and within the radio's length; unique in its kind, but for channel names, which are
+     * never renamed: one repeated within a zone is reported as an error (ADR-0052).
      */
     private fun withNames(ir: CodeplugIR, limits: DeviceLimits, ctx: TargetContext): CodeplugIR {
-        fun names(kind: String, names: List<String>, max: Int?, scopes: List<Collection<String>> = emptyList()): List<String> {
-            val fitted = NameFit.unique(names.map { CpeditorText.clean(it).ifEmpty { "-" } }, max, scopes = scopes)
+        fun names(kind: String, names: List<String>, max: Int?, unique: Boolean = true): List<String> {
+            val plain = names.map { CpeditorText.clean(it).ifEmpty { "-" } }
+            val fitted = if (unique) NameFit.unique(plain, max) else plain.map { NameFit.shorten(it, max) }
             names.zip(fitted).filter { (old, new) -> old != new }.forEach { (old, new) ->
                 ctx.report.add(
                     ReportEntry(
                         Severity.INFO, ReportStage.WRITE, "CPE_NAME", old,
-                        "$kind written as \"$new\": CPEditor links records by name, so names are plain text and unique",
+                        "$kind written as \"$new\": CPEditor links records by name, so names are plain text" + if (unique) " and unique" else "",
                     ),
                 )
             }
             return fitted
         }
-        // CPEditor keeps channels in zones and names them by zone and name, so a channel name need only be
-        // unique in each zone that holds it: every site's Parrot stays Parrot (ADR-0043).
-        val zonesOf = buildMap<String, MutableSet<String>> {
-            ir.zones.forEach { zone -> zone.channelIds.forEach { getOrPut(it) { mutableSetOf() }.add(zone.id) } }
-        }
-        val channelNames = names(
-            "channel", ir.channels.map { it.name }, limits.channelNameLength,
-            scopes = ir.channels.map { zonesOf[it.id].orEmpty() },
+        // CPEditor keeps channels in zones and names them by zone and name, so a channel name need only be unique in
+        // each zone that holds it: every site's Parrot stays Parrot. A repeat within a zone is the recipe's to fix (ADR-0052).
+        val channelNames = names("channel", ir.channels.map { it.name }, limits.channelNameLength, unique = false)
+        DuplicateChannelNames.report(
+            ir, channelNames, ctx.deviceProfile.channelNames,
+            "CPEditor names a zone's channels, and its scan lists' members, by zone and channel name", ctx.report,
         )
         val zoneNames = names("zone", ir.zones.map { it.name }, limits.zoneNameLength)
         val scanNames = names("scan list", ir.scanLists.map { it.name }, limits.scanListNameLength)

@@ -26,12 +26,14 @@ import io.brulejr.pluginapi.codeplug.ChannelGrouping
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
 import io.brulejr.pluginapi.ir.PrivateContact
+import io.brulejr.pluginapi.naming.DuplicateChannelNames
 import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.radio.RepeaterMode
 import io.brulejr.pluginapi.radio.Timeslot
 import io.brulejr.pluginapi.radio.Tone
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportSink
+import io.brulejr.pluginapi.report.Severity
 import io.brulejr.pluginapi.target.TargetContext
 import io.brulejr.pluginapi.target.TargetFile
 import io.brulejr.pluginapi.target.WriteReport
@@ -89,7 +91,7 @@ class CpeditorTargetPluginTest {
         }
         out.get("APRS").get("DMR channels").items().map { it.get("Zone ID").asInt() to it.get("APRS TG").asInt() } shouldContainExactly
             listOf(65535 to 0, 65535 to 9)
-        entries.map { it.code } shouldContainExactlyInAnyOrder listOf("CPE_NAME", "CPE_NAME", "CPE_NAME", "CPE_NAME", "CPE_NAME", "POWER_MAPPED", "POWER_MAPPED", "POWER_MAPPED", "APRS_CHANNEL_RESET")
+        entries.map { it.code } shouldContainExactlyInAnyOrder listOf("CPE_NAME", "CPE_NAME", "CPE_NAME", "CPE_NAME", DuplicateChannelNames.CODE, "POWER_MAPPED", "POWER_MAPPED", "POWER_MAPPED", "APRS_CHANNEL_RESET")
     }
 
     @Test
@@ -109,7 +111,7 @@ class CpeditorTargetPluginTest {
     }
 
     @Test
-    fun `names are plain, unique and at most 10 characters, and every name a record refers to is defined`() {
+    fun `names are plain and at most 10 characters, and every name a record refers to is defined`() {
         val out = mapper.readTree(write(CpeditorSamples.MIXED).first.getValue("codeplug.json"))
         val zones = out.get("Zones").items()
         val channels = zones.flatMap { zone -> zone.get("Channels").items().map { zone.get("Name").asString() to it } }
@@ -121,7 +123,6 @@ class CpeditorTargetPluginTest {
             name.length shouldBeLessThanOrEqual 10
             name.all { it.code in 0x20..0x7e } shouldBe true
         }
-        channels.groupBy({ it.first }, { it.second.get("Name").asString().lowercase() }).values.forEach { it.toSet().size shouldBe it.size }
         contacts.toSet().size shouldBe contacts.size
         channels.forEach { (_, channel) ->
             channel.text("Contact Name").let { if (it != "OFF") contacts shouldContain it }
@@ -135,7 +136,7 @@ class CpeditorTargetPluginTest {
     }
 
     @Test
-    fun `a channel name repeated in other zones stays as it is, and only a repeat within a zone gets a number`() {
+    fun `a channel name repeated in other zones is fine, and a repeat within a zone is an error, never renamed`() {
         val entries = mutableListOf<ReportEntry>()
         val ir = CpeditorSamples.MIXED.let { sample ->
             sample.copy(
@@ -147,8 +148,13 @@ class CpeditorTargetPluginTest {
         val names = zones.associate { zone -> zone.text("Name") to zone.get("Channels").items().map { it.text("Name") } }
 
         names.getValue("Repeaters") shouldContain "Parrot"
-        names.getValue("Simplex") shouldContainExactly listOf("2m Calling", "2m cllng~2", "Parrot")
+        names.getValue("Simplex") shouldContainExactly listOf("2m Calling", "2m calling", "Parrot")
         entries.filter { it.code == "CPE_NAME" }.map { it.subject } shouldNotContain "Parrot"
+        entries.filter { it.code == DuplicateChannelNames.CODE }.let { errors ->
+            errors.map { it.subject } shouldContainExactly listOf("2m Calling")
+            errors.single().severity shouldBe Severity.ERROR
+            errors.single().detail shouldContain "2 channels named \"2m Calling\" in zone \"Simplex\""
+        }
     }
 
     @Test

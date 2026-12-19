@@ -173,6 +173,28 @@ Details settled while building step 17a, within the decisions above:
   apart from qdmr's DM-32UV (`target-qdmr/dm32uv`), and needs no list of profiles fixed
   when the plugin is built.
 
+### Amendment for 17b (2026-12-19)
+
+Details settled while building step 17b, within decisions 7 to 9:
+
+- **One shared check.** `DuplicateChannelNames` in the plugin API reports the repeats for
+  any target, over the scope its profile declares. A `ZONE` error names the zone. The three
+  targets call it from `prepare` with the names they would write.
+- **`NameFit.unique` loses its tags and scopes.** Nothing uses them now. It still numbers
+  repeated zone, scan list, RX group list and talkgroup names.
+- **Writers write what they're given.** The refusal is in the generation, not the writer,
+  so a target's `write` called directly still writes repeated names. Their goldens show
+  that.
+- **Where a refused run's report lives.**
+    - **Checking before writing:** the run calls the target's `prepare` once more, after the
+      fit and before writing, to collect its entries.
+    - **When there's an error:** the run writes `report.json` alone in the run's folder and
+      is marked failed, with its counts and the message.
+    - **Where the report shows:** the run page and `GET /api/generations/{id}/report` read it
+      from there. The artifact stays 404.
+    - **When it goes:** the daily purge removes the folders of runs that failed before the
+      retention period, leaving the runs failed. Deleting the run removes the folder too.
+
 ## Consequences
 
 - The recipe decides every channel name, and the names are the same for every copy at every
