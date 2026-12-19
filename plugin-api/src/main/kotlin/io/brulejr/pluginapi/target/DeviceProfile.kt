@@ -24,12 +24,16 @@ package io.brulejr.pluginapi.target
 
 import io.brulejr.pluginapi.PluginDescriptor
 
-/** A radio, or a family of radios, a target can write for: its limits and features. */
+/**
+ * A radio, or a family of radios, a target can write for: its limits and features, and where its format needs
+ * channel names unique ([channelNames], ADR-0052).
+ */
 data class DeviceProfile(
     val id: String,
     val name: String,
     val limits: DeviceLimits = DeviceLimits.NONE,
     val features: Set<DeviceFeature> = setOf(DeviceFeature.ANALOG, DeviceFeature.DMR, DeviceFeature.DUAL_TIMESLOT, DeviceFeature.SCAN_LISTS),
+    val channelNames: ChannelNameScope = ChannelNameScope.ANY,
 ) {
     init {
         require(Regex(PluginDescriptor.ID_REGEX).matches(id)) { "device profile id '$id' must match ${PluginDescriptor.ID_REGEX}" }

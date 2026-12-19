@@ -434,7 +434,7 @@ class CodeplugEditService(
             Layered(built.transformed, built.ir, null, ResolvedSettings.NONE, built.selection.candidates::candidate)
         } else {
             val profile = recipeService.resolve(recipe.targets.first { it.value == layer }).second
-            val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, profile)
+            val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, profile, layer)
             val target = recipe.targets.first { it.value == layer }
             val fitted = CodeplugBuilder.fit(built.ir, profile, layer, edits, builder.settingSpecs(target, profile))
             Layered(fitted.input, fitted.ir, profile, fitted.settings, built.selection.candidates::candidate)
