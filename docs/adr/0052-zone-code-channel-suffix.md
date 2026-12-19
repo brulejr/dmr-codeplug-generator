@@ -22,7 +22,8 @@ The owner's choices (2026-12-19):
 
 - the Channels transform decides the names, with **every** channel name on the radio getting
   its zone's short code, not just the ones that clash;
-- the code is a **4-character zone mnemonic**, computed by an algorithm;
+- the code is a **5-character zone mnemonic**, typically 2 letters for the state and 3 for
+  the place, computed by an algorithm (4 characters until the amendment for 17a);
 - the **target stage renames nothing automatically**: where a radio needs unique names and
   duplicates are left, the user is **alerted** instead;
 - a generation with **any error** in its report is **refused**: no files are written.
@@ -50,33 +51,35 @@ The owner's choices (2026-12-19):
     - `always`, "On every radio".
 
    Where it applies, **every** channel in a zone ends in a space and its zone's code
-   (`Parrot BRKM`). That covers repeater and simplex channels alike, and DMR and FM.
+   (`Parrot VTBRK`). That covers repeater and simplex channels alike, and DMR and FM.
    - A channel in several zones takes its first zone's code.
    - A channel in no zone gets no suffix, and one `SUFFIX_NO_ZONE` warning counts them.
 3. **The suffix is added last.** It comes after the templates, the abbreviations, the rules
-   and the shortening: the name is shortened to the radio's length less 5, and then ` CODE`
+   and the shortening: the name is shortened to the radio's length less 6, and then ` CODE`
    is added. Rules and the device fit therefore never cut a code.
    - With no length limit, the name isn't shortened.
-   - Below 10 characters, there's no room: no suffix is added, with one `SUFFIX_NO_ROOM`
+   - Below 11 characters, there's no room: no suffix is added, with one `SUFFIX_NO_ROOM`
      warning.
 4. **Zone codes.** Channels computes them from the zone names it sees, after the Zones
-   transform's own rules. Each code is at most 4 characters of `A–Z` and `0–9`.
+   transform's own rules. Each code is at most 5 characters of `A–Z` and `0–9`.
     - **Words:** the name is split at anything that is not a letter or digit, at a
       lowercase-to-uppercase change, and between letters and digits. Everything is then
       uppercased. A word of 2 or 3 capitals in the name (`NH`, `VT`) is kept whole when the
       code has room for it.
-    - **First choice:** each word gives its first letter, in name order, up to four. Any
+    - **First choice:** each word gives its first letter, in name order, up to five. Any
       room left is filled with each word's next consonants and digits, longest word first,
       taking turns. Vowels come last, if a word has nothing else. The letters stay in the
       order they have in the name. Examples:
-        - `NH BrkMtn` → `NHBM`
-        - `Manchester` → `MNCH`
-        - `Boston Metro` → `BSMT`
-        - `Mount Washington` → `MNWS`
+        - `VT Burke` → `VTBRK`
+        - `NH BrkMtn` → `NHBRM`
+        - `Manchester` → `MNCHS`
+        - `Boston Metro` → `BSTMT`
+        - `Mount Washington` → `MNWSH`
     - **Other choices, in order:**
         1. the same pattern with later consonants;
-        2. the first three letters of the first choice and a digit, `2` to `9`;
-        3. its first two letters and `10` to `99`.
+        2. the first four letters of the first choice and a digit, `2` to `9`;
+        3. its first three letters and `10` to `99`;
+        4. its first two letters and `100` to `999`.
     - **Unique and stable:**
         - Codes are unique ignoring case.
         - Pinned codes (decision 5) are taken first.
@@ -91,7 +94,7 @@ The owner's choices (2026-12-19):
    lines and lines starting with `#` are skipped. These are refused when saved, naming the
    line:
     - a line without `=>`;
-    - a code that isn't 1 to 4 of `A–Z0–9`;
+    - a code that isn't 1 to 5 of `A–Z0–9`;
     - a zone or a code pinned twice.
 
    A pin whose zone isn't in the codeplug is reported as `ZONE_CODE_UNUSED` (info).
@@ -132,9 +135,14 @@ The owner's choices (2026-12-19):
 
 Details settled while building step 17a, within the decisions above:
 
+- **5 characters, not 4 (the owner's request, 2026-12-19).** Codes are up to 5
+  characters, typically a state's 2 and a place's 3: a 2- or 3-capital word such as `VT`
+  is kept whole, so `VT Burke` → `VTBRK`. The name keeps 10 of a 16-character radio's
+  characters, and names under 11 characters get no code. The decisions above are written
+  for 5.
 - **The space a code takes.** The name is shortened to leave room for a space and the code
   it actually gets, so a 3-character code (`OAK`) leaves one more character for the name.
-- **Codes shorter than 4 characters.** A name with fewer letters than that gives a shorter
+- **Codes shorter than 5 characters.** A name with fewer letters than that gives a shorter
   code: `Oak` → `OAK`, `FM` → `FM`.
 - **Words for the code.**
     - Only the first four words count.
@@ -170,7 +178,7 @@ Details settled while building step 17a, within the decisions above:
 - The recipe decides every channel name, and the names are the same for every copy at every
   site. The common view shows plain names in `unique` mode, and the radio view shows the
   suffixed ones.
-- Five characters of a 16-character name go to the suffix: `Parrot BRKM` fits, but a long
+- Six characters of a 16-character name go to the suffix: `Parrot VTBRK` fits, but a long
   talkgroup name loses letters.
 - With the suffix off, a CPS codeplug with repeated names now gets errors where it used to
   get `Parrot NH BrkMtn`, and generating for that radio is refused until they are fixed.

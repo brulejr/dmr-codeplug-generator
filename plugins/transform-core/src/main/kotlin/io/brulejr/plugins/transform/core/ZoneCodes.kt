@@ -25,13 +25,13 @@ import io.brulejr.pluginapi.ir.Zone
 
 /**
  * Zone codes for the Channels transform's zone suffix (ADR-0052): at most [LENGTH] letters and digits from a zone's
- * name, such as `NHBM` for `NH BrkMtn`, unique ignoring case. Codes pinned by hand are taken first, then each zone
+ * name, typically a state's 2 and a place's 3, such as `VTBRK` for `VT Burke`, unique ignoring case. Codes pinned by hand are taken first, then each zone
  * whose first choice no other zone shares keeps it, then zones sharing a first choice take their first free choice
  * in zone-id order, so a new zone changes only the codes of zones that collide with it.
  */
 object ZoneCodes {
     /** The longest code. */
-    const val LENGTH = 4
+    const val LENGTH = 5
 
     /** The most characters the pinned codes' field holds. */
     const val MAX_LENGTH = 4000
@@ -114,7 +114,7 @@ object ZoneCodes {
 
     /**
      * [name]'s codes in order of preference: the first choice, the same pattern with later letters, then the first
-     * three letters and a digit, the first two and two digits, the first and three digits.
+     * choice cut by one letter for a digit, by two for two digits, by three for three digits.
      */
     fun candidates(name: String): List<String> {
         val words = words(name).take(LENGTH)
@@ -154,7 +154,8 @@ object ZoneCodes {
         }
         product(0, "")
         val first = patterns.first()
-        val numbered = (2..9).map { first.take(3) + it } + (10..99).map { first.take(2) + it } + (100..999).map { first.take(1) + it }
+        val numbered = (2..9).map { first.take(LENGTH - 1) + it } + (10..99).map { first.take(LENGTH - 2) + it } +
+            (100..999).map { first.take(LENGTH - 3) + it }
         return (patterns + numbered).distinct()
     }
 

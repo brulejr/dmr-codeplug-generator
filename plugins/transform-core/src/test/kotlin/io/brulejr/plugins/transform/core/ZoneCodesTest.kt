@@ -53,10 +53,10 @@ class ZoneCodesTest {
     }
 
     @Test
-    fun `every candidate is 1 to 4 capitals and digits, without repeats`() {
+    fun `every candidate is 1 to 5 capitals and digits, without repeats`() {
         listOf("Manchester", "NH BrkMtn", "Oak", "Zone 12", "---").forEach { name ->
             val all = ZoneCodes.candidates(name)
-            all.forEach { it shouldMatch Regex("^[A-Z0-9]{1,4}$") }
+            all.forEach { it shouldMatch Regex("^[A-Z0-9]{1,5}$") }
             all.distinct().size shouldBe all.size
         }
     }
@@ -65,9 +65,9 @@ class ZoneCodesTest {
     fun `codes are unique ignoring case, the first zone by id keeping a shared first choice`() {
         val zones = listOf(zone("z-b", "Manchester"), zone("z-a", "Manchester"), zone("z-c", "Boston"))
         val codes = ZoneCodes.assign(zones, emptyList())
-        codes.of("z-a") shouldBe "MNCH"
+        codes.of("z-a") shouldBe "MNCHS"
         codes.of("z-b") shouldBe ZoneCodes.candidates("Manchester")[1]
-        codes.of("z-c") shouldBe "BSTN"
+        codes.of("z-c") shouldBe "BOSTN"
         codes.codes.map { it.zone.id } shouldContainExactly listOf("z-b", "z-a", "z-c")
     }
 
@@ -79,15 +79,15 @@ class ZoneCodesTest {
         after.of("z-1") shouldBe old.of("z-1")
         after.of("z-3") shouldBe old.of("z-3")
         // z-0 sorts first, so it takes BSTN and the zone it collides with moves on.
-        after.of("z-0") shouldBe "BSTN"
+        after.of("z-0") shouldBe "BOSTN"
         (after.of("z-2") == old.of("z-2")) shouldBe false
     }
 
     @Test
     fun `pinned codes win, and the zone whose first choice a pin takes moves on`() {
         val zones = listOf(zone("z-1", "NH BrkMtn"), zone("z-2", "Manchester"))
-        val codes = ZoneCodes.assign(zones, ZoneCodes.parse("nh brkmtn => mnch\nGone => GONE"))
-        codes.of("z-1") shouldBe "MNCH"
+        val codes = ZoneCodes.assign(zones, ZoneCodes.parse("nh brkmtn => mnchs\nGone => GONE"))
+        codes.of("z-1") shouldBe "MNCHS"
         codes.of("z-2") shouldBe ZoneCodes.candidates("Manchester")[1]
         codes.codes.first().pin?.line shouldBe 1
         codes.unusedPins.map { it.zone } shouldContainExactly listOf("Gone")
@@ -97,7 +97,7 @@ class ZoneCodesTest {
     fun `a pinned name shared by two zones goes to the first by id`() {
         val codes = ZoneCodes.assign(listOf(zone("z-2", "Boston"), zone("z-1", "Boston")), ZoneCodes.parse("Boston => BOS"))
         codes.of("z-1") shouldBe "BOS"
-        codes.of("z-2") shouldBe "BSTN"
+        codes.of("z-2") shouldBe "BOSTN"
     }
 
     @Test
@@ -110,8 +110,8 @@ class ZoneCodesTest {
     fun `bad pins are refused, naming the line`() {
         ZoneCodes.problem("Boston BSTN") shouldBe "line 1: has no =>, as in zone name => CODE"
         ZoneCodes.problem(" => BOS") shouldBe "line 1: has no zone name before =>"
-        ZoneCodes.problem("Boston => BOSTON") shouldBe "line 1: the code \"BOSTON\" is not 1 to 4 letters and digits"
-        ZoneCodes.problem("Boston => B-1") shouldBe "line 1: the code \"B-1\" is not 1 to 4 letters and digits"
+        ZoneCodes.problem("Boston => BOSTON") shouldBe "line 1: the code \"BOSTON\" is not 1 to 5 letters and digits"
+        ZoneCodes.problem("Boston => B-1") shouldBe "line 1: the code \"B-1\" is not 1 to 5 letters and digits"
         ZoneCodes.problem("Boston => BOS\n\nboston => BTN") shouldBe "line 3: zone \"boston\" is pinned on line 1 too"
         ZoneCodes.problem("Boston => BOS\nConcord => bos") shouldBe "line 2: code \"BOS\" is pinned on line 1 too"
         shouldThrow<IllegalArgumentException> { ZoneCodes.parse("x") }

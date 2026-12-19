@@ -97,7 +97,7 @@ class NamesTransformPlugin : TransformPlugin {
                     ),
                 ),
                 default = SUFFIX_OFF,
-                help = "Ends every channel name in its zone's code of up to ${ZoneCodes.LENGTH} letters, such as Parrot NHBM, " +
+                help = "Ends every channel name in its zone's code of up to ${ZoneCodes.LENGTH} letters, typically a state's 2 and a place's 3, such as Parrot VTBRK, " +
                     "after the rules and shortened to fit, so names are unique across the codeplug. Radios whose software " +
                     "lists zone members by name, such as the DM-32UV and GD-168 CPS, need unique names",
             ),
@@ -114,7 +114,7 @@ class NamesTransformPlugin : TransformPlugin {
                 label = "Zone codes",
                 type = ParameterType.Text(maxLength = ZoneCodes.MAX_LENGTH, lines = ZoneCodes.LINES),
                 help = "Codes to use in place of the computed ones, one per line as zone name => CODE, such as " +
-                    "NH BrkMtn => BKMT: the zone's name as the Zones transform gives it, ignoring case, and 1 to " +
+                    "VT Burke => VTBUR: the zone's name as the Zones transform gives it, ignoring case, and 1 to " +
                     "${ZoneCodes.LENGTH} letters and digits. # for a comment",
             ),
         ),
@@ -280,8 +280,8 @@ class NamesTransformPlugin : TransformPlugin {
         private const val TARGET = "[a-z][a-z0-9]*(-[a-z0-9]+)*(/[a-z][a-z0-9]*(-[a-z0-9]+)*)?"
         const val TARGETS_PATTERN = "^\\s*($TARGET(\\s*,\\s*$TARGET)*)?\\s*$"
 
-        /** The shortest names a zone code fits in: a space and the code take 5 characters. */
-        const val MIN_SUFFIXED_LENGTH = 10
+        /** The shortest names a zone code fits in: 5 characters of name, a space and the code. */
+        const val MIN_SUFFIXED_LENGTH = ZoneCodes.LENGTH + 6
 
         private val PLACEHOLDER_HELP =
             "Placeholders: " + NameTemplate.PLACEHOLDERS.joinToString(" ") { "{$it}" } +

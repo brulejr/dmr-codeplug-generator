@@ -94,7 +94,7 @@ class ZoneSuffixTest {
     @Test
     fun `on radios that need unique names, every channel in a zone ends in its first zone's code`() {
         val (out, entries) = run(cps, suffix("unique"))
-        out.channels.map { it.name } shouldContainExactly listOf("Parrot NHBM", "Parrot VTBR", "Cll 146.52 SMPL", "Loose")
+        out.channels.map { it.name } shouldContainExactly listOf("Parrot NHBRM", "Parrot VTBRK", "Cll 146.52 SMPLX", "Loose")
         entries.single { it.code == "SUFFIX" }.detail shouldBe "zone codes added to 3 channels"
         entries.single { it.code == "SUFFIX_NO_ZONE" }.let {
             it.severity shouldBe Severity.WARN
@@ -114,7 +114,7 @@ class ZoneSuffixTest {
     @Test
     fun `on every radio adds the codes everywhere, unshortened without a limit`() {
         val (out, _) = run(DeviceProfile("none", "No radio"), suffix("always"))
-        out.channels.map { it.name } shouldContainExactly listOf("Parrot NHBM", "Parrot VTBR", "Calling 146.52 SMPL", "Loose")
+        out.channels.map { it.name } shouldContainExactly listOf("Parrot NHBRM", "Parrot VTBRK", "Calling 146.52 SMPLX", "Loose")
     }
 
     @Test
@@ -124,8 +124,8 @@ class ZoneSuffixTest {
         out.channels.take(2).forEach {
             it.name.length shouldBe 16
         }
-        out.channels[0].name shouldEndWith " NHBM"
-        out.channels[1].name shouldEndWith " VTBR"
+        out.channels[0].name shouldEndWith " NHBRM"
+        out.channels[1].name shouldEndWith " VTBRK"
         entries.filter { it.code == "NAME_SHORTENED" }.map { it.subject } shouldContain "Brookline Statewide Parrot"
     }
 
@@ -155,7 +155,7 @@ class ZoneSuffixTest {
     fun `a zone that cannot have its first choice is reported with the code it got`() {
         val twin = ir.copy(zones = ir.zones + Zone("zone-nh-brk2", "NH BrkMtn", emptyList()))
         val entries = run(cps, suffix("unique"), twin).second.filter { it.code == "ZONE_CODE" }
-        entries.single().detail shouldBe "zone code \"${ZoneCodes.candidates("NH BrkMtn")[1]}\", as \"NHBM\" is another zone's"
+        entries.single().detail shouldBe "zone code \"${ZoneCodes.candidates("NH BrkMtn")[1]}\", as \"NHBRM\" is another zone's"
     }
 
     @Test
@@ -179,16 +179,16 @@ class ZoneSuffixTest {
     @Test
     fun `with radios listed, only those targets get the codes`() {
         val values = ParameterValues(mapOf(NamesTransformPlugin.SUFFIX to "unique", NamesTransformPlugin.SUFFIX_TARGETS to "target-dm32uv-cps"))
-        run(cps, values, runsFor = "target-dm32uv-cps/dm32uv").first.channels[0].name shouldBe "Parrot NHBM"
+        run(cps, values, runsFor = "target-dm32uv-cps/dm32uv").first.channels[0].name shouldBe "Parrot NHBRM"
         run(cps, values, runsFor = "target-anytone-cps/gd168").first.channels[0].name shouldBe "Parrot"
         run(cps, values).first.channels[0].name shouldBe "Parrot"
 
         val exact = ParameterValues(
             mapOf(NamesTransformPlugin.SUFFIX to "always", NamesTransformPlugin.SUFFIX_TARGETS to " target-qdmr/qdmr-generic , target-dm32uv-cps/dm32uv "),
         )
-        run(cps, exact, runsFor = "target-dm32uv-cps/dm32uv").first.channels[0].name shouldBe "Parrot NHBM"
+        run(cps, exact, runsFor = "target-dm32uv-cps/dm32uv").first.channels[0].name shouldBe "Parrot NHBRM"
         run(cps, exact, runsFor = "target-qdmr/dm32uv").first.channels[0].name shouldBe "Parrot"
-        run(cps, exact, runsFor = "target-qdmr/qdmr-generic").first.channels[0].name shouldBe "Parrot NHBM"
+        run(cps, exact, runsFor = "target-qdmr/qdmr-generic").first.channels[0].name shouldBe "Parrot NHBRM"
     }
 
     @Test
