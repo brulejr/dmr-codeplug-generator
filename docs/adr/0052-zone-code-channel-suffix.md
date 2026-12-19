@@ -5,7 +5,7 @@
 
 ## Context
 
-The DM-32UV CPS lists a zone's members by channel name (ADR-0030), so every channel name in
+Issue #94. The DM-32UV CPS lists a zone's members by channel name (ADR-0030), so every channel name in
 its codeplug must be unique. The GD-168 CPS does the same (ADR-0033). The DB25-D (CPEditor)
 needs a channel name unique only within each zone that holds it (ADR-0034). qdmr refers to
 channels by id and needs no unique names.

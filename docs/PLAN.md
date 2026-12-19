@@ -858,7 +858,7 @@ working version stays 0.4.0-SNAPSHOT.
 
 ### M17 Zone suffix for channel names
 
-Planning (ADR-0052), at the owner's request (2026-12-19). The DM-32UV CPS needs every channel
+Planning (ADR-0052), from issue #94 at the owner's request (2026-12-19). The DM-32UV CPS needs every channel
 name unique across the codeplug. Today the CPS targets make them unique by themselves
 (ADR-0043). The owner wants that control in the Channels transform instead:
 
@@ -999,4 +999,4 @@ All decisions raised in planning are settled. New ones get an ADR when settled.
 | D49 | Pattern-based renames of zones and channels (issue #77) | a `rules` parameter in the Zones and Channels transformers, no new transformer; `pattern => replacement` per line as Java regular expressions, run in order; a channel rule limited by mode and zone pattern before `::`; zones keep their ids and are not merged; one report entry per rule; `ParameterType.Text(lines)` and `Plugin.check(params)` in the plugin API | 0049 |
 | D50 | Scan lists filtered, grouped, renamed and edited like zones (issue #78) | the Scan lists transformer (1.1.0) gains `network`, `band` and `one` groupings, filters by mode, zone pattern and channel name patterns, and scan list rules in the zone rules' syntax, lists keeping their ids; the editor gains a whole scan list layout per layer like the zone layout, which takes over the channels' scan list field edits; emptied laid-out lists are left out | 0050 (proposed) |
 | D51 | Filters on the codeplug editor (issue #79) | the grid gains search, region, mode, band and edit status filters combined with the Show menu, in one `EditorFilter` carried by every editor request and kept in the Edits tab's address; the Zones and Scan lists panels gain name searches; `Bands` moves into the plugin API | 0051 (proposed) |
-| D52 | Unique channel names on radios that need them | the Channels transform (1.2.0) can add each zone's code (at most 4 characters, computed, pinnable) to every channel name, on radios whose profile needs unique names or on every radio; profiles declare `channelNames` (`ANY`, `ZONE`, `CODEPLUG`); targets rename no channels and report each duplicate left as an error; a generation with any error is refused, writing nothing; supersedes D43 for channel names | 0052 |
+| D52 | Unique channel names on radios that need them (issue #94) | the Channels transform (1.2.0) can add each zone's code (at most 4 characters, computed, pinnable) to every channel name, on radios whose profile needs unique names or on every radio; profiles declare `channelNames` (`ANY`, `ZONE`, `CODEPLUG`); targets rename no channels and report each duplicate left as an error; a generation with any error is refused, writing nothing; supersedes D43 for channel names | 0052 |
