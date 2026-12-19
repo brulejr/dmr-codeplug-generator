@@ -24,6 +24,7 @@ package io.brulejr.generation
 
 import io.brulejr.recipe.AddedChannel
 import io.brulejr.recipe.CodeplugEdits
+import io.brulejr.recipe.LayoutScanList
 import io.brulejr.recipe.LayoutZone
 
 /**
@@ -33,6 +34,8 @@ import io.brulejr.recipe.LayoutZone
  * @property hidden the hidden channel ids, sorted
  * @property unused the edited channel ids the codeplug built from the viewer's pool now lacks,
  *   sorted; null where the codeplug was not built to find them
+ * @property scanLists the whole scan list layout (ADR-0050); null when the layer has none
+ * @property unscanned with [scanLists], the channels it puts in no scan list
  * @property added the channels that exist only in this recipe, in the order they were added
  * @property settings a radio layer's radio-only settings per channel id (ADR-0047)
  * @property zoneSettings a radio layer's radio-only settings per zone id
@@ -45,6 +48,8 @@ data class CodeplugEditsView(
     val unused: List<String>? = null,
     val zones: List<LayoutZone>? = null,
     val unzoned: List<String> = emptyList(),
+    val scanLists: List<LayoutScanList>? = null,
+    val unscanned: List<String> = emptyList(),
     val added: List<AddedChannel> = emptyList(),
     val settings: Map<String, Map<String, String?>> = emptyMap(),
     val zoneSettings: Map<String, Map<String, String?>> = emptyMap(),
@@ -53,7 +58,7 @@ data class CodeplugEditsView(
     companion object {
         fun of(layer: String, edits: CodeplugEdits, unused: List<String>? = null) =
             CodeplugEditsView(
-                layer, edits.channels.toSortedMap(), edits.hidden.sorted(), unused, edits.zones, edits.unzoned, edits.added,
+                layer, edits.channels.toSortedMap(), edits.hidden.sorted(), unused, edits.zones, edits.unzoned, edits.scanLists, edits.unscanned, edits.added,
                 edits.settings.toSortedMap(), edits.zoneSettings.toSortedMap(), edits.radioSettings.toSortedMap(),
             )
     }

@@ -29,6 +29,7 @@ import io.brulejr.pluginapi.radio.Bandwidth
 import io.brulejr.pluginapi.radio.DmrLimits
 import io.brulejr.pluginapi.radio.Power
 import io.brulejr.recipe.AddedChannel
+import io.brulejr.recipe.LayoutScanList
 import io.brulejr.recipe.LayoutZone
 import java.math.BigDecimal
 
@@ -97,6 +98,33 @@ fun checkLayout(zones: List<LayoutZone>, unzoned: List<String>): Map<String, Str
     }
     if ((zones.flatMap { it.channelIds } + unzoned).any { it.isBlank() || it.length > EDIT_MAX_ID }) {
         errors["zones.channelIds"] = "are channel ids, at most $EDIT_MAX_ID characters"
+    }
+    return errors
+}
+
+/** The most lists an edited scan list layout holds: a guard only, as radios hold 250 at most (ADR-0050). */
+const val EDIT_MAX_SCAN_LISTS = 1_000
+
+/**
+ * Why a scan list layout is refused (ADR-0050), as messages keyed like the API's `errors`; empty when it is not. The
+ * rules are the zone layout's ([checkLayout]): names trimmed, required, at most [EDIT_NAME_LENGTH] characters and
+ * unique ignoring case; ids required and unique; channel ids not checked against the codeplug.
+ */
+fun checkScanLayout(lists: List<LayoutScanList>, unscanned: List<String>): Map<String, String> {
+    val errors = linkedMapOf<String, String>()
+    if (lists.size > EDIT_MAX_SCAN_LISTS) errors["scanLists"] = "are at most $EDIT_MAX_SCAN_LISTS"
+    val ids = lists.map { it.id }
+    if (ids.any { it.isBlank() || it.length > EDIT_MAX_ID }) errors["scanLists.id"] = "is required, at most $EDIT_MAX_ID characters"
+    else if (ids.toSet().size != ids.size) errors["scanLists.id"] = "must differ from list to list"
+    val names = lists.map { it.name.trim() }
+    when {
+        names.any { it.isEmpty() } -> errors["scanLists.name"] = "is required"
+        names.any { it.length > EDIT_NAME_LENGTH } -> errors["scanLists.name"] = "is at most $EDIT_NAME_LENGTH characters"
+        names.map { it.lowercase() }.toSet().size != names.size ->
+            errors["scanLists.name"] = "must differ from list to list: ${names.groupBy { it.lowercase() }.values.first { it.size > 1 }.first()}"
+    }
+    if ((lists.flatMap { it.channelIds } + unscanned).any { it.isBlank() || it.length > EDIT_MAX_ID }) {
+        errors["scanLists.channelIds"] = "are channel ids, at most $EDIT_MAX_ID characters"
     }
     return errors
 }

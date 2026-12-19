@@ -1,0 +1,27 @@
+info:
+  name: Set Codeplug Scan Lists
+  type: http
+  seq: 37
+
+http:
+  method: PUT
+  url: "{{dmr_codeplug_generator_url}}/api/recipes/{{recipe_id}}/codeplug/edits/scan-lists?layer=common"
+  body:
+    type: json
+    data: |-
+      {
+        "scanLists": [
+          { "id": "scan-favorites", "name": "Favorites", "channelIds": ["{{channel_id}}"] }
+        ],
+        "unscanned": []
+      }
+  auth:
+    type: basic
+    username: "{{operator_username}}"
+    password: "{{operator_password}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

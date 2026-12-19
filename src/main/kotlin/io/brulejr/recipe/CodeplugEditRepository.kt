@@ -47,6 +47,9 @@ class CodeplugEditRepository(private val jdbc: JdbcClient, private val json: Jso
         val zones = root.path("zones").takeIf { it.isArray }?.toList()?.map { zone: JsonNode ->
             LayoutZone(zone.path("id").asString(), zone.path("name").asString(), strings(zone.path("channelIds")))
         }
+        val scanLists = root.path("scanLists").takeIf { it.isArray }?.toList()?.map { list: JsonNode ->
+            LayoutScanList(list.path("id").asString(), list.path("name").asString(), strings(list.path("channelIds")))
+        }
         val added = root.path("added").toList().map { channel: JsonNode ->
             AddedChannel(
                 id = channel.path("id").asString(),
@@ -63,6 +66,8 @@ class CodeplugEditRepository(private val jdbc: JdbcClient, private val json: Jso
             hidden = strings(root.path("hidden")).toSet(),
             zones = zones,
             unzoned = strings(root.path("unzoned")),
+            scanLists = scanLists,
+            unscanned = strings(root.path("unscanned")),
             added = added,
             settings = settings,
             zoneSettings = zoneSettings,

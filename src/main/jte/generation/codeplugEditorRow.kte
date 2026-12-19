@@ -55,6 +55,13 @@
                                     <option value="${option}" selected="${option == current}">${option}</option>
                                 @endfor
                             </select>
+                        @elseif(field == "scanList" && editor.scanLaidOut)
+                            <%-- With a scan list layout the cell moves the channel in it (ADR-0050, decision 8). --%>
+                            !{val scanFrom = editor.scanFrom(row, zone)}
+                            <input name="to" value="${editor.scanLayout.list(scanFrom)?.name ?: ""}" list="scan-list-names"
+                                   aria-label="scan list of ${c.name}" placeholder="none" maxlength="32" style="min-width: 8rem"
+                                   class="form-control" hx-post="${base}/scan-list?from=${scanFrom ?: ""}&${q}" hx-include="this"
+                                   hx-trigger="change" hx-target="#editor-scan-lists" hx-swap="outerHTML">
                         @else
                             <input name="f.${field}" value="${if (field == "name") c.name else c.scanList ?: ""}"
                                    aria-label="${if (field == "name") "name" else "scan list"} of ${c.name}" maxlength="32"
@@ -157,6 +164,12 @@
                     hx-post="${base}/move?delta=-1&${q}" hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-up"></i></button>
             <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} down"
                     hx-post="${base}/move?delta=1&${q}" hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-down"></i></button>
+        @endif
+        @if(editor.owned && editor.isScanList(zone))
+            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} up in the scan list"
+                    hx-post="${base}/scan-list/move?delta=-1&${q}" hx-target="#editor-scan-lists" hx-swap="outerHTML"><i class="bi bi-arrow-up"></i></button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} down in the scan list"
+                    hx-post="${base}/scan-list/move?delta=1&${q}" hx-target="#editor-scan-lists" hx-swap="outerHTML"><i class="bi bi-arrow-down"></i></button>
         @endif
         @if(row.added)
             <span class="badge text-bg-warning" title="Added by hand: it is in no pool">added</span>

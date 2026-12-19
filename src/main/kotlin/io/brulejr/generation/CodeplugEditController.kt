@@ -148,6 +148,26 @@ class CodeplugEditController(
         @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
     ): CodeplugEditsView = codeplugEditService.undoLayout(viewer(authentication), id, layer)
 
+    /**
+     * Sets the whole scan list layout (ADR-0050): `{"scanLists": [{"id": "scan-hill", "name": "Hill", "channelIds": [...]}],
+     * "unscanned": [...]}`. It takes over the channels' scan list edits.
+     */
+    @PutMapping("/scan-lists")
+    fun setScanLayout(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestBody body: ScanListLayoutRequest,
+    ): CodeplugEditsView = codeplugEditService.setScanLayout(viewer(authentication), id, layer, body.scanLists, body.unscanned)
+
+    /** Drops the scan list layout, so the transforms' scan lists show again. */
+    @DeleteMapping("/scan-lists")
+    fun undoScanLayout(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+    ): CodeplugEditsView = codeplugEditService.undoScanLayout(viewer(authentication), id, layer)
+
     /** Removes every channel field edit and hidden channel, keeping the zone layout. */
     @DeleteMapping("/channels")
     fun undoChannels(

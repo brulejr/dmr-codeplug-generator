@@ -194,6 +194,85 @@ class CodeplugEditViewController(
         model: Model,
     ): String = changeLayout(authentication, id, layer, zone.orEmpty(), model) { layout, original -> layout.zoneUndone(channelId, original) }
 
+    /** The Scan lists body (ADR-0050), when its section first opens. */
+    @GetMapping("/recipes/{id}/codeplug/edit/scan-lists")
+    fun scanLists(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, model: Model): String {
+        model.addAttribute("editor", codeplugEditService.editor(viewer(authentication), id, layer))
+        model.addAttribute("errors", emptyMap<String, String>())
+        return "generation/codeplugEditorScanLists"
+    }
+
+    @PostMapping("/recipes/{id}/codeplug/edit/scan-lists")
+    fun addScanList(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam zone: String?, @RequestParam name: String, model: Model): String =
+        changeScanLayout(authentication, id, layer, zone.orEmpty(), model) { it.withList(name) }
+
+    @PostMapping("/recipes/{id}/codeplug/edit/scan-lists/{listId}/name")
+    fun renameScanList(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @PathVariable listId: String,
+        @RequestParam zone: String?,
+        @RequestParam name: String,
+        model: Model,
+    ): String = changeScanLayout(authentication, id, layer, zone.orEmpty(), model) { it.renamed(listId, name) }
+
+    @PostMapping("/recipes/{id}/codeplug/edit/scan-lists/{listId}/move")
+    fun moveScanList(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @PathVariable listId: String,
+        @RequestParam zone: String?,
+        @RequestParam delta: Int,
+        model: Model,
+    ): String = changeScanLayout(authentication, id, layer, zone.orEmpty(), model) { it.listMoved(listId, delta) }
+
+    @PostMapping("/recipes/{id}/codeplug/edit/scan-lists/{listId}/remove")
+    fun removeScanList(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @PathVariable listId: String, @RequestParam zone: String?, model: Model): String =
+        changeScanLayout(authentication, id, layer, zone.orEmpty(), model) { it.withoutList(listId) }
+
+    /** Drops the scan list layout, so the transforms' scan lists show again. */
+    @PostMapping("/recipes/{id}/codeplug/edit/scan-lists/undo")
+    fun undoScanLists(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam zone: String?, model: Model): String {
+        val viewer = viewer(authentication)
+        codeplugEditService.undoScanLayout(viewer, id, layer)
+        return scanChanged(viewer, id, layer, zone.orEmpty(), model)
+    }
+
+    /**
+     * Moves a channel out of scan list `from` (an id; empty for none) to the end of the list named `to`, in any case,
+     * a new list when none has that name (empty for none). Only with a scan list layout; without one, the cell saves
+     * the channel's scan list field.
+     */
+    @PostMapping("/recipes/{id}/codeplug/edit/channels/{channelId}/scan-list")
+    fun moveToScanList(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @PathVariable channelId: String,
+        @RequestParam zone: String?,
+        @RequestParam(defaultValue = "") from: String,
+        @RequestParam(defaultValue = "") to: String,
+        model: Model,
+    ): String = changeScanLayout(authentication, id, layer, zone.orEmpty(), model) { it.channelMoved(channelId, from.ifEmpty { null }, to) }
+
+    /** Moves a channel up or down within the scan list the filter shows. */
+    @PostMapping("/recipes/{id}/codeplug/edit/channels/{channelId}/scan-list/move")
+    fun moveInScanList(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @PathVariable channelId: String,
+        @RequestParam zone: String,
+        @RequestParam delta: Int,
+        model: Model,
+    ): String = changeScanLayout(authentication, id, layer, zone, model) {
+        val listId = zone.takeIf { f -> f.startsWith(CodeplugEditorView.SCAN) }?.removePrefix(CodeplugEditorView.SCAN)
+            ?: throw CodeplugEditException(mapOf("zone" to "shows no scan list"))
+        it.channelMovedWithin(listId, channelId, delta)
+    }
+
     /** Removes every channel field edit and hidden channel, keeping the zones, then reloads the page. */
     @PostMapping("/recipes/{id}/codeplug/edit/channels/undo")
     fun undoChannels(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, response: HttpServletResponse): String {
@@ -474,6 +553,27 @@ class CodeplugEditViewController(
             e.errors
         }
         return changed(viewer, id, layer, zone, model, errors)
+    }
+
+    /** Applies [change] to the scan list layout and sends back the scan lists and grid, with its refusal if any. */
+    private fun changeScanLayout(authentication: Authentication, id: Long, layer: String, zone: String, model: Model, change: (ScanListLayout) -> ScanListLayout): String {
+        val viewer = viewer(authentication)
+        val errors = try {
+            codeplugEditService.changeScanLayout(viewer, id, layer, change)
+            emptyMap()
+        } catch (e: CodeplugEditException) {
+            e.errors
+        }
+        return scanChanged(viewer, id, layer, zone, model, errors)
+    }
+
+    private fun scanChanged(viewer: Account, id: Long, layer: String, zone: String, model: Model, errors: Map<String, String> = emptyMap()): String {
+        val editor = codeplugEditService.editor(viewer, id, layer)
+        model.addAttribute("editor", editor)
+        model.addAttribute("zone", editor.filter(zone))
+        model.addAttribute("pageRows", pageRows())
+        model.addAttribute("errors", errors)
+        return "generation/codeplugEditorScanChanged"
     }
 
     private fun changed(viewer: Account, id: Long, layer: String, zone: String, model: Model, errors: Map<String, String> = emptyMap()): String {

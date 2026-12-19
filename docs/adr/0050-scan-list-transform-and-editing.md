@@ -139,3 +139,25 @@ steps.
 - **A `New` list for new channels in an edited layout.** Rejected, see decision 9.
 - **Keep the grid's field edits beside the layout.** Rejected: two sources for one
   channel's list would need precedence rules the owner would have to learn.
+
+## Amendment for step 15b (proposed)
+
+Building the editor's scan list layout settled these details:
+
+- **Stored as `scanLists` and `unscanned`**, as zones are stored as `zones` and `unzoned`.
+  `unscanned` lists the channels the layout puts in no list on purpose, so they aren't taken
+  for channels new to the pool.
+- **The cell moves to a list by name, and a new name makes a new list.** The zone cell is
+  different: it refuses a zone that isn't there yet. A scan list's field edit always made a
+  list from a new name, and the cell keeps that. With a layout, the API's channel edit with
+  `scanList` moves the channel in the layout the same way.
+- **A channel added by hand while there is a layout** is placed in it: in the list its
+  `scanList` names (a new one when no list has that name), or in no list.
+- **The scan list filter shares the grid's filter**, as `scan:<list id>` among the zone
+  choices. Every request already carries that filter, so nothing new is needed to keep it.
+- **No per-list undo.** The panel undoes the whole layout. It marks lists added by hand, and
+  lists that hold no channels, which aren't written.
+- **"A radio without scan lists" is a device feature.** `DeviceFeature.SCAN_LISTS` is in the
+  default feature set, and the RadioFoundry profile leaves it out. A limit of 0 would have
+  been the other way, but device limits must be positive. The fit is unchanged: RadioFoundry's
+  writer still drops the lists and reports `SCAN_LISTS_DROPPED`.
