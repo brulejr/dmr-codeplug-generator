@@ -20,6 +20,7 @@
   SOFTWARE.
 --%>
 @import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.generation.EditorFilter
 @import io.brulejr.recipe.Recipe
 @import io.brulejr.recipe.RecipeTargetPreview
 @import io.brulejr.recipe.SharedRecipe
@@ -30,7 +31,7 @@
 @param shared: SharedRecipe? = null
 @param editor: CodeplugEditorView?
 @param error: String?
-@param zone: String
+@param filter: EditorFilter
 @param pageRows: Int
 
 <%-- The recipe's Edits tab (ADR-0048, amendment for 13f and 13g), the codeplug editor (ADR-0045): one layer of the
@@ -43,7 +44,7 @@
         The last step before generating: hand edits to the codeplug, kept by channel and replayed as the pool changes, the
         common layer's for every radio and each radio's own on top of them.</p>
     @if(editor != null)
-        @template.generation.codeplugEditorTabs(editor = editor)
+        @template.generation.codeplugEditorTabs(editor = editor, filter = filter)
     @endif
     @if(editor == null)
         <div class="alert alert-danger"><i class="bi bi-x-octagon me-1"></i>${error ?: "The codeplug cannot be built."}</div>
@@ -108,16 +109,16 @@
                     @template.generation.codeplugEditorAddedStatus(editor = editor)
                 </summary>
                 <div class="card-body">
-                    @template.generation.codeplugEditorAdd(editor = editor, zone = zone)
+                    @template.generation.codeplugEditorAdd(editor = editor, filter = filter)
                 </div>
             </details>
         @endif
         <details class="card card-section" data-section="channels">
             <summary class="card-header"><i class="bi bi-pencil-square"></i>Channels
-                @template.generation.codeplugEditorChannelsStatus(editor = editor)
+                @template.generation.codeplugEditorChannelsStatus(editor = editor, filter = filter)
             </summary>
             <div class="card-body">
-                @template.generation.codeplugEditorGrid(editor = editor, zone = zone, pageRows = pageRows)
+                @template.generation.codeplugEditorGrid(editor = editor, filter = filter, pageRows = pageRows)
             </div>
         </details>
       </div>

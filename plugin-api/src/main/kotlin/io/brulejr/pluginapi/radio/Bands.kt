@@ -19,11 +19,16 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
+package io.brulejr.pluginapi.radio
 
-package io.brulejr.plugins.transform.core
+/**
+ * The amateur band a frequency falls in, as hams name it; empty outside the bands radios here cover. The transforms
+ * name zones and scan lists by it, and the codeplug editor filters by it (ADR-0051).
+ */
+object Bands {
+    /** The bands [of] names, from the lowest. */
+    val ALL: List<String> = listOf("6m", "VHF", "1.25m", "UHF", "33cm")
 
-/** The amateur band a frequency falls in, as hams name it; empty outside the bands radios here cover. */
-internal object Bands {
     fun of(hz: Long): String = when (hz) {
         in 50_000_000L..54_000_000L -> "6m"
         in 136_000_000L..174_000_000L -> "VHF"

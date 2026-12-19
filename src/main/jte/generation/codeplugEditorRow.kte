@@ -20,12 +20,13 @@
   SOFTWARE.
 --%>
 @import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.generation.EditorFilter
 @import io.brulejr.generation.EditorRow
 @import io.brulejr.pluginapi.radio.Bandwidth
 @import io.brulejr.pluginapi.radio.Power
 @param editor: CodeplugEditorView
 @param row: EditorRow
-@param zone: String
+@param filter: EditorFilter
 @param oob: Boolean = false
 @param settingsOpen: Boolean = false
 
@@ -33,7 +34,8 @@
 !{val c = row.channel}
 !{val base = "/recipes/${editor.recipe.id}/codeplug/edit/channels/${c.id}"}
 !{val editable = editor.owned && !row.hidden}
-!{val q = "zone=${zone}"}
+!{val q = filter.query()}
+!{val zone = filter.zone}
 !{val from = if (editor.isZone(zone)) zone else if (zone == CodeplugEditorView.NONE) null else row.zoneId}
 <tr id="row-${c.id}" class="${if (row.hidden) "opacity-50" else ""}">
     @for(field in listOf("name", "power", "bandwidth", "scanList"))
@@ -159,13 +161,13 @@
         </td>
     @endif
     <td class="text-end text-nowrap">
-        @if(editor.owned && editor.isZone(zone))
+        @if(editor.owned && editor.isZone(zone) && !filter.narrowed)
             <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} up"
                     hx-post="${base}/move?delta=-1&${q}" hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-up"></i></button>
             <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} down"
                     hx-post="${base}/move?delta=1&${q}" hx-target="#editor-zones" hx-swap="outerHTML"><i class="bi bi-arrow-down"></i></button>
         @endif
-        @if(editor.owned && editor.isScanList(zone))
+        @if(editor.owned && editor.isScanList(zone) && !filter.narrowed)
             <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} up in the scan list"
                     hx-post="${base}/scan-list/move?delta=-1&${q}" hx-target="#editor-scan-lists" hx-swap="outerHTML"><i class="bi bi-arrow-up"></i></button>
             <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move ${c.name} down in the scan list"
@@ -197,5 +199,5 @@
     </td>
 </tr>
 @if(oob)
-    @template.generation.codeplugEditorChannelsStatus(editor = editor, oob = true)
+    @template.generation.codeplugEditorChannelsStatus(editor = editor, filter = filter, oob = true)
 @endif

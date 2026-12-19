@@ -23,6 +23,7 @@
 package io.brulejr.generation
 
 import io.brulejr.pluginapi.parameter.ParameterSpec
+import io.brulejr.pluginapi.radio.Bands
 import io.brulejr.recipe.CodeplugEdits
 import io.brulejr.recipe.Recipe
 import java.net.URLEncoder
@@ -101,9 +102,14 @@ data class CodeplugEditorView(
     /** The page's address for this layer: the common layer's has no `layer`. */
     val path: String get() = pathOf(layer)
 
-    /** The page's address for layer [value]. */
-    fun pathOf(value: String): String = "/recipes/${recipe.id}/edits" +
-        if (value == CodeplugEdits.COMMON) "" else "?layer=" + URLEncoder.encode(value, Charsets.UTF_8)
+    /** The page's address for layer [value], with [filter] (ADR-0051). */
+    fun pathOf(value: String, filter: EditorFilter = EditorFilter()): String {
+        val query = listOfNotNull(
+            if (value == CodeplugEdits.COMMON) null else "layer=" + URLEncoder.encode(value, Charsets.UTF_8),
+            filter.address().ifEmpty { null },
+        ).joinToString("&")
+        return "/recipes/${recipe.id}/edits" + if (query.isEmpty()) "" else "?$query"
+    }
 
     /** The `hx-vals` every request of the page carries, so it acts on this layer. */
     val layerVals: String get() = "{\"layer\":\"$layer\"}"
@@ -133,7 +139,7 @@ data class CodeplugEditorView(
      * zones shows in each), those in no zone (`none`), the hidden ones (`hidden`), or a scan list's
      * (`scan:<id>`) in its order (ADR-0050).
      */
-    fun rows(filter: String): List<EditorRow> = when (filter) {
+    private fun shown(filter: String): List<EditorRow> = when (filter) {
         "" -> rows
         NONE -> rows.filter { it.zoneId == null }
         HIDDEN -> rows.filter { it.hidden }
@@ -148,6 +154,53 @@ data class CodeplugEditorView(
     /** [filter] when it still picks something this editor has, else every row (`""`). */
     fun filter(filter: String): String =
         if (filter == "" || filter == NONE || filter == HIDDEN || layout.zones.any { it.id == filter } || isScanList(filter)) filter else ""
+
+    /**
+     * [filter] with each value this editor cannot pick dropped (ADR-0051): a zone or scan list of another layer, a mode,
+     * band or status it does not know. A region or search is kept: it may just match nothing.
+     */
+    fun filter(filter: EditorFilter): EditorFilter = filter.copy(
+        zone = filter(filter.zone),
+        mode = filter.mode.takeIf { it in MODES }.orEmpty(),
+        band = filter.band.takeIf { it in Bands.ALL || it == OTHER_BAND }.orEmpty(),
+        status = filter.status.takeIf { it in STATUSES }.orEmpty(),
+    )
+
+    /** The rows [filter] picks, in the order the Show menu gives them (ADR-0051). */
+    fun rows(filter: EditorFilter): List<EditorRow> {
+        val q = filter.q.lowercase()
+        return shown(filter.zone).filter { row ->
+            (q.isEmpty() || haystack(row).any { it.lowercase().contains(q) }) &&
+                (filter.region.isEmpty() || (row.region ?: NONE).equals(filter.region, ignoreCase = true)) &&
+                (filter.mode.isEmpty() || row.channel.mode.equals(filter.mode, ignoreCase = true)) &&
+                (filter.band.isEmpty() || row.band.ifEmpty { OTHER_BAND } == filter.band) &&
+                when (filter.status) {
+                    EDITED -> edited(row)
+                    ADDED -> row.added
+                    HIDDEN -> row.hidden
+                    else -> true
+                }
+        }
+    }
+
+    /** What the search looks in for [row]. */
+    private fun haystack(row: EditorRow): List<String> =
+        listOfNotNull(row.channel.name, row.callsign, row.city, row.channel.talkgroup, row.zone, row.channel.scanList)
+
+    /** Whether the layer changes [row] in any way: a field, a setting, its zone, or hiding it. */
+    fun edited(row: EditorRow): Boolean = row.edited.isNotEmpty() || row.settings.isNotEmpty() || row.hidden || zoneEdited(row)
+
+    /** The regions the layer's channels are in, sorted, then `none` when some have none. */
+    val regions: List<String> get() {
+        val found = rows.mapNotNull { it.region }.distinct().sorted()
+        return if (rows.any { it.region == null }) found + NONE else found
+    }
+
+    /** The bands the layer's channels are on, lowest first, then [OTHER_BAND] when some are outside them. */
+    val bands: List<String> get() {
+        val found = rows.map { it.band }.toSet()
+        return Bands.ALL.filter { it in found } + if ("" in found) listOf(OTHER_BAND) else emptyList()
+    }
 
     /** Whether [filter] picks one scan list, whose channels can then be moved up and down. */
     fun isScanList(filter: String): Boolean = hasScanLists && scanLayout.list(scanListOfFilter(filter)) != null
@@ -201,5 +254,12 @@ data class CodeplugEditorView(
         const val NONE = "none"
         const val HIDDEN = "hidden"
         const val SCAN = "scan:"
+        const val EDITED = "edited"
+        const val ADDED = "added"
+
+        /** The band filter's value for the channels outside every band, named as the transforms name such a group. */
+        const val OTHER_BAND = "Other"
+        val MODES = setOf("dmr", "fm")
+        val STATUSES = setOf(EDITED, ADDED, HIDDEN)
     }
 }

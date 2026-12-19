@@ -34,6 +34,7 @@ import io.brulejr.pluginapi.naming.NameFit
 import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.parameter.ParameterType
 import io.brulejr.pluginapi.parameter.ParameterValues
+import io.brulejr.pluginapi.radio.Bands
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportStage
 import io.brulejr.pluginapi.report.Severity

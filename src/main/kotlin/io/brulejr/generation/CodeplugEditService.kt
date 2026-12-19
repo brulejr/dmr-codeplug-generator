@@ -25,7 +25,11 @@ package io.brulejr.generation
 import io.brulejr.account.Account
 import io.brulejr.catalog.CatalogService
 import io.brulejr.recipe.AddedChannel
+import io.brulejr.pluginapi.candidate.Candidate
+import io.brulejr.pluginapi.candidate.CandidateRepeater
 import io.brulejr.pluginapi.ir.CodeplugIR
+import io.brulejr.pluginapi.place.Places
+import io.brulejr.pluginapi.radio.Bands
 import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.target.DeviceFeature
 import io.brulejr.pluginapi.target.DeviceProfile
@@ -293,6 +297,8 @@ class CodeplugEditService(
         val edited = PreviewChannel.of(layered.output).associateBy { it.id }
         val zoneNames = layout.zones.associate { it.id to it.name }
         val sources = transformed.channels.associate { it.id to it.provenance?.candidateId }
+        val repeaters = sources.mapValues { (_, id) -> id?.let(layered.candidate) as? CandidateRepeater }
+        val bands = transformed.channels.associate { it.id to Bands.of(it.rxHz) }
         val order = layout.order().withIndex().associate { (i, id) -> id to i }
         val rows = PreviewChannel.of(transformed).sortedBy { order[it.id] ?: Int.MAX_VALUE }.map { original ->
             val zoneId = layout.zoneOf(original.id)
@@ -306,6 +312,10 @@ class CodeplugEditService(
                 added = edits.added(original.id) != null,
                 settings = edits.settings[original.id].orEmpty().filterValues { it != null }.mapValues { it.value!! },
                 effective = layered.settings.raw(original.id),
+                region = repeaters[original.id]?.region?.let(Places::shortRegion),
+                callsign = repeaters[original.id]?.callsign,
+                city = repeaters[original.id]?.city,
+                band = bands[original.id].orEmpty(),
             )
         }
         val present = transformed.channels.map { it.id }.toSet()
@@ -421,13 +431,13 @@ class CodeplugEditService(
     private fun layered(viewer: Account, recipe: Recipe, layer: String, edits: CodeplugEdits): Layered = try {
         if (layer == CodeplugEdits.COMMON) {
             val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, CodeplugBuilder.NO_RADIO)
-            Layered(built.transformed, built.ir, null, ResolvedSettings.NONE)
+            Layered(built.transformed, built.ir, null, ResolvedSettings.NONE, built.selection.candidates::candidate)
         } else {
             val profile = recipeService.resolve(recipe.targets.first { it.value == layer }).second
             val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, profile)
             val target = recipe.targets.first { it.value == layer }
             val fitted = CodeplugBuilder.fit(built.ir, profile, layer, edits, builder.settingSpecs(target, profile))
-            Layered(fitted.input, fitted.ir, profile, fitted.settings)
+            Layered(fitted.input, fitted.ir, profile, fitted.settings, built.selection.candidates::candidate)
         }
     } catch (e: IllegalStateException) {
         throw GenerationRefusedException("The codeplug cannot be built: ${e.message}.")
@@ -468,8 +478,15 @@ class CodeplugEditService(
      * @property output what they make, fitted again for a radio layer
      * @property profile the radio's device profile; null for the common layer
      * @property settings a radio layer's radio-only settings resolved over [output]
+     * @property candidate the pool record a channel was made from, by candidate id
      */
-    private data class Layered(val input: CodeplugIR, val output: CodeplugIR, val profile: DeviceProfile?, val settings: ResolvedSettings)
+    private data class Layered(
+        val input: CodeplugIR,
+        val output: CodeplugIR,
+        val profile: DeviceProfile?,
+        val settings: ResolvedSettings,
+        val candidate: (String) -> Candidate? = { null },
+    )
 
     private fun owned(viewer: Account, recipeId: Long, layer: String, channelId: String): Recipe {
         val recipe = recipeService.recipe(viewer, recipeId)

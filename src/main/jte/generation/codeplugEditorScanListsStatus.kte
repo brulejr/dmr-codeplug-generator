@@ -31,7 +31,7 @@
         <span class="badge text-bg-warning">edited</span>
         @if(editor.owned)
             <button type="button" class="btn btn-sm btn-outline-secondary fw-normal" hx-post="/recipes/${editor.recipe.id}/codeplug/edit/scan-lists/undo"
-                    hx-include="#editor-zone" hx-target="#editor-scan-lists" hx-swap="outerHTML"
+                    hx-include="#editor-filters" hx-target="#editor-scan-lists" hx-swap="outerHTML"
                     hx-confirm="Drop your scan list changes and use the transforms' scan lists again?" data-confirm-label="Use the transforms' scan lists">
                 <i class="bi bi-arrow-counterclockwise me-1"></i>Undo scan list edits
             </button>
