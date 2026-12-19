@@ -29,7 +29,7 @@
 @param openSettings: String? = null
 
 <%-- The answer to a zone change (ADR-0045): the Zones body, with the grid's first page and both section headers out of band. --%>
-@template.generation.codeplugEditorZones(editor = editor, errors = errors, settingErrors = settingErrors, openSettings = openSettings)
+@template.generation.codeplugEditorZones(editor = editor, filter = filter, errors = errors, settingErrors = settingErrors, openSettings = openSettings)
 @template.generation.codeplugEditorGrid(editor = editor, filter = filter, pageRows = pageRows, oob = true)
 @template.generation.codeplugEditorZonesStatus(editor = editor, oob = true)
 @template.generation.codeplugEditorChannelsStatus(editor = editor, filter = filter, oob = true)

@@ -33,6 +33,8 @@ import java.net.URLEncoder
  * @property mode `dmr` or `fm`
  * @property band a band as [io.brulejr.pluginapi.radio.Bands] names it
  * @property status `edited`, `added` or `hidden`
+ * @property zq the Zones panel's search: text found in a zone's name, ignoring case (ADR-0051, decision 6)
+ * @property sq the Scan lists panel's search: text found in a list's name, ignoring case
  */
 data class EditorFilter(
     val zone: String = "",
@@ -41,16 +43,19 @@ data class EditorFilter(
     val mode: String = "",
     val band: String = "",
     val status: String = "",
+    val zq: String = "",
+    val sq: String = "",
 ) {
     /** Whether a filter other than the Show menu narrows the grid; channels are moved within a zone or list only without one. */
     val narrowed: Boolean get() = q.isNotEmpty() || region.isNotEmpty() || mode.isNotEmpty() || band.isNotEmpty() || status.isNotEmpty()
 
-    /** Whether any filter is set, the Show menu's included. */
+    /** Whether any of the grid's filters is set, the Show menu's included; the panels' searches are not the grid's. */
     val any: Boolean get() = narrowed || zone.isNotEmpty()
 
     /** The filters set, as request parameters, in a fixed order. */
     fun params(): List<Pair<String, String>> =
-        listOf("zone" to zone, "q" to q, "region" to region, "mode" to mode, "band" to band, "status" to status).filter { it.second.isNotEmpty() }
+        listOf("zone" to zone, "q" to q, "region" to region, "mode" to mode, "band" to band, "status" to status, "zq" to zq, "sq" to sq)
+            .filter { it.second.isNotEmpty() }
 
     /** The filters as an editor request's query string, without its `?`: always the Show menu's `zone`, then those set. */
     fun query(): String = encode(listOf("zone" to zone) + params().filterNot { it.first == "zone" })
@@ -77,6 +82,8 @@ data class EditorFilter(
                 mode = value("mode").lowercase(),
                 band = value("band"),
                 status = if (hidden) CodeplugEditorView.HIDDEN else value("status").lowercase(),
+                zq = value("zq").take(MAX_QUERY),
+                sq = value("sq").take(MAX_QUERY),
             )
         }
 

@@ -609,7 +609,7 @@ checks by hand; the PR lists these under "Manual checks").
 | 13  | Recipe page tabs          | Done (13a to 13g; [manual] checks pending) |
 | 14  | Pattern renames           | Done |
 | 15  | Scan lists like zones     | Done |
-| 16  | Editor filters            | In progress (16a done; [manual] check pending) |
+| 16  | Editor filters            | Done (16a, 16b; [manual] checks pending) |
 
 ### M0 Walking skeleton
 
@@ -853,7 +853,7 @@ working version stays 0.4.0-SNAPSHOT.
 | Step | Delivers | Exit criteria |
 | ---- | -------- | ------------- |
 | 16a (done; [manual] check pending) | The grid's filters (ADR-0051, decisions 1 to 5): search (`q`) over name, callsign, city, talkgroup, zone and scan list; region (`region`, from the layer's channels, with `none`); mode (`mode`); band (`band`, `Bands` moved into the plugin API); status (`status`: edited, added, hidden, hidden leaving the Show menu, `zone=hidden` still read); all combined with the Show menu; one `EditorFilter` bound on every editor route and carried by every save, move and undo; read from the Edits tab's URL and pushed with each filter change, kept across layers but for zone and scan list; "*n* of *m* channels" and Clear; moves within a zone or list only when it is the only filter | [auto] each filter narrows the grid and they combine with the Show menu; [auto] the search finds a channel by name, callsign, city, talkgroup, zone and scan list, ignoring case; [auto] region offers the channels' regions and `none`; [auto] status picks edited, added and hidden channels, and `zone=hidden` still shows the hidden ones; [auto] a save, a move and an undo answer with the grid as filtered; [auto] the Edits tab opened with filters in its URL shows them set, and a filter change pushes the address; [auto] the band names are unchanged in the Zones and Scan lists transforms' goldens; [auto] no up and down buttons when another filter narrows the list; [manual] on one of your large recipes, find a town's repeaters and every FM channel of a state, edit one, and reload |
-| 16b | The panels' search boxes (ADR-0051, decisions 6 to 8): `zq` for Zones and `sq` for Scan lists, narrowing rows by name with "*n* of *m*", a zone's settings following its row; kept in the URL and through the panel's changes; adding clears the search | [auto] each search narrows its panel, ignoring case, and says how many of how many; [auto] a rename, a move and a removal answer with the panel still searched; [auto] adding a zone or list clears the search and shows it; [auto] the searches are read from the URL; [manual] search a few hundred zones and rename one |
+| 16b (done; [manual] check pending) | The panels' search boxes (ADR-0051, decisions 6 to 8): `zq` for Zones and `sq` for Scan lists, narrowing rows by name with "*n* of *m*", a zone's settings following its row; kept in the URL and through the panel's changes; adding clears the search | [auto] each search narrows its panel, ignoring case, and says how many of how many; [auto] a rename, a move and a removal answer with the panel still searched; [auto] adding a zone or list clears the search and shows it; [auto] the searches are read from the URL; [manual] search a few hundred zones and rename one |
 
 ### M2–M10
 

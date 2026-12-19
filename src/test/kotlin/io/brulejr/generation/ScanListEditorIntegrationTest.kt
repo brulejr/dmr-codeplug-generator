@@ -279,7 +279,7 @@ class ScanListEditorIntegrationTest(
         mockMvc.put("/api/sources/$source/shares/user-bob-$tag") { with(alice); with(csrf()) }.andExpect { status { isOk() } }
         val shared = mockMvc.get("/recipes/$recipe/codeplug/edit/scan-lists") { with(bob) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
         shared shouldContain "NH Testville"
-        shared shouldNotContain "<input"
+        shared shouldNotContain "aria-label=\"name of scan list"
         shared shouldNotContain "Add scan list"
 
         form("/scan-lists/scan-nh-testville/name", "name" to "Bob's", "zone" to "", who = bob).andExpect { status { isNotFound() } }
