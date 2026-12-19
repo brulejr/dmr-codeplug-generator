@@ -37,6 +37,7 @@ import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportStage
 import io.brulejr.pluginapi.report.Severity
 import io.brulejr.pluginapi.target.ArtifactSink
+import io.brulejr.pluginapi.target.ChannelNameScope
 import io.brulejr.pluginapi.target.DeviceLimits
 import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.pluginapi.target.TargetContext
@@ -281,6 +282,8 @@ class AnytoneCpsTargetPlugin : TargetPlugin {
                 rxGroupListNameLength = AnytoneCpsWriter.NAME_LENGTH,
                 talkgroupNameLength = AnytoneCpsWriter.NAME_LENGTH,
             ),
+            // its CPS lists zone members by channel name (ADR-0052).
+            channelNames = ChannelNameScope.CODEPLUG,
         )
     }
 }

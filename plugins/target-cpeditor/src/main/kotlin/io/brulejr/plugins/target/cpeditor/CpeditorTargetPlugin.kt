@@ -37,6 +37,7 @@ import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportStage
 import io.brulejr.pluginapi.report.Severity
 import io.brulejr.pluginapi.target.ArtifactSink
+import io.brulejr.pluginapi.target.ChannelNameScope
 import io.brulejr.pluginapi.target.DeviceLimits
 import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.pluginapi.target.TargetContext
@@ -310,6 +311,8 @@ class CpeditorTargetPlugin(private val mapper: JsonMapper = JsonMapper()) : Targ
                 rxGroupListNameLength = CpeditorCodeplugWriter.NAME_LENGTH,
                 talkgroupNameLength = CpeditorCodeplugWriter.NAME_LENGTH,
             ),
+            // CPEditor keeps channels in zones (ADR-0052).
+            channelNames = ChannelNameScope.ZONE,
         )
     }
 }

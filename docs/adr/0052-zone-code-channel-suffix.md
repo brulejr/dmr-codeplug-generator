@@ -128,6 +128,25 @@ The owner's choices (2026-12-19):
    radio", and anything a radio can live with is a `WARN`. The preview never refuses; it
    shows the errors.
 
+### Amendment for 17a (2026-12-19)
+
+Details settled while building step 17a, within the decisions above:
+
+- **The space a code takes.** The name is shortened to leave room for a space and the code
+  it actually gets, so a 3-character code (`OAK`) leaves one more character for the name.
+- **Codes shorter than 4 characters.** A name with fewer letters than that gives a shorter
+  code: `Oak` → `OAK`, `FM` → `FM`.
+- **Words for the code.**
+    - Only the first four words count.
+    - A zone name with no letters or digits is coded as if it were named `Zone`.
+    - Letters outside A–Z, such as `Ç`, are dropped.
+- **Pinned codes** may be written in lowercase; they are uppercased.
+- **A pinned name shared by two zones** goes to the first zone by id. The other gets a
+  computed code.
+- **Channels with no suffix.** A channel that neither the templates nor the rules rename
+  and that gets no code (it is in no zone, or the suffix is off) keeps its name unshortened,
+  as before. The device fit shortens it.
+
 ## Consequences
 
 - The recipe decides every channel name, and the names are the same for every copy at every
