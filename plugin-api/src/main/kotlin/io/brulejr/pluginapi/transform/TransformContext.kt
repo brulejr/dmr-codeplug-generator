@@ -31,6 +31,12 @@ interface TransformContext {
     val deviceProfile: DeviceProfile
     val report: ReportSink
 
+    /**
+     * The recipe target the chain runs for, as `plugin/profile` (such as `target-dm32uv-cps/dm32uv`); null for the
+     * codeplug before it is fitted to a radio (ADR-0052, amendment for 17a).
+     */
+    val target: String? get() = null
+
     /** The candidate a channel came from (its `provenance.candidateId`), for city, network or location. */
     fun candidate(id: String): Candidate?
 }

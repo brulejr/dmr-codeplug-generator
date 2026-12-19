@@ -66,6 +66,7 @@ class ZoneSuffixIntegrationTest(
     }
     private val qdmr = "target-qdmr/qdmr-generic"
     private val dm32uv = "target-dm32uv-cps/dm32uv"
+    private val gd168 = "target-anytone-cps/gd168"
     private val csv = "kind,name,callsign,rx_mhz,tx_mhz,mode,color_code,ctcss_tx,ctcss_rx,city,region,country,network,talkgroups\n" +
         "repeater,Hill,N0CALL,442.1125,447.1125,DMR,1,,,Sampleton,VT,US,BrandMeister,TS1:9990\n" +
         "repeater,Ridge,N1CALL,443.1125,448.1125,DMR,1,,,Testville,NH,US,BrandMeister,TS1:9990\n"
@@ -88,19 +89,24 @@ class ZoneSuffixIntegrationTest(
             mockMvc.post("/api/recipes") {
                 with(alice); with(csrf())
                 contentType = MediaType.APPLICATION_JSON
-                content = """{"name": "Suffix $tag", "targets": ["$qdmr", "$dm32uv"], "sourceIds": [$source]}"""
+                content = """{"name": "Suffix $tag", "targets": ["$qdmr", "$dm32uv", "$gd168"], "sourceIds": [$source]}"""
             }.andExpect { status { isCreated() } }.andReturn().response.contentAsString,
         )["id"].asLong()
         putTransforms(id, chain("unique", pins)).andExpect { status { isOk() } }
         return id
     }
 
-    private fun chain(suffix: String, zoneCodes: String): String = json.writeValueAsString(
+    private fun chain(suffix: String, zoneCodes: String, radios: String? = null): String = json.writeValueAsString(
         listOf(
             mapOf("pluginId" to "transform-zones"),
-            mapOf("pluginId" to "transform-names", "params" to mapOf("template" to "Parrot", "suffix" to suffix, "zoneCodes" to zoneCodes)),
+            mapOf(
+                "pluginId" to "transform-names",
+                "params" to mapOfNotNull("template" to "Parrot", "suffix" to suffix, "zoneCodes" to zoneCodes, radios?.let { "suffixTargets" to it }),
+            ),
         ),
     )
+
+    private fun mapOfNotNull(vararg pairs: Pair<String, String>?): Map<String, String> = pairs.filterNotNull().toMap()
 
     private fun putTransforms(id: Long, body: String): ResultActionsDsl = mockMvc.put("/api/recipes/$id/transforms") {
         with(alice); with(csrf())
@@ -133,6 +139,33 @@ class ZoneSuffixIntegrationTest(
         radio["entries"].toList().map { "${it["code"].asString()} ${it["subject"].asString()}" }.let {
             it.contains("ZONE_CODE NH Testville") shouldBe true
         }
+    }
+
+    @Test
+    fun `with radios listed, the DM-32UV CPS gets the codes and the GD-168 CPS does not`() {
+        putTransforms(recipe, chain("unique", pins, "target-dm32uv-cps")).andExpect { status { isOk() } }
+        names(preview(dm32uv)).forEach { it shouldContain Regex(" [A-Z0-9]{1,4}$") }
+        // No zone codes on the GD-168; until 17b its target still tags the repeated name itself (ADR-0043).
+        val vermont = ZoneCodes.candidates("VT Sampleton").first()
+        names(preview(gd168)).none { it.endsWith(" TST") || it.endsWith(" $vermont") } shouldBe true
+
+        // Without a list, both CPS radios need unique names, so both get them.
+        putTransforms(recipe, chain("unique", pins)).andExpect { status { isOk() } }
+        names(preview(gd168)) shouldContainExactlyInAnyOrder listOf("Parrot $vermont", "Parrot TST")
+    }
+
+    @Test
+    fun `a radios field not in target form is refused when saving`() {
+        val refused = putTransforms(recipe, chain("unique", pins, "DM-32UV")).andExpect { status { isBadRequest() } }
+            .andReturn().response.contentAsString
+        json.readTree(refused)["errors"].properties().map { it.key } shouldBe listOf("transforms[1].params.suffixTargets")
+    }
+
+    @Test
+    fun `the Targets tab shows each target as the radios field takes it`() {
+        val tab = mockMvc.get("/recipes/$recipe/targets") { with(alice) }.andExpect { status { isOk() } }.andReturn().response.contentAsString
+        tab shouldContain ">$dm32uv</code>"
+        tab shouldContain ">$gd168</code>"
     }
 
     @Test

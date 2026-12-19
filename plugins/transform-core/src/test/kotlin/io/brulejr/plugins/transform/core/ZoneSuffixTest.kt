@@ -176,6 +176,38 @@ class ZoneSuffixTest {
         plugin.descriptor.version shouldBe "1.2.0"
     }
 
+    @Test
+    fun `with radios listed, only those targets get the codes`() {
+        val values = ParameterValues(mapOf(NamesTransformPlugin.SUFFIX to "unique", NamesTransformPlugin.SUFFIX_TARGETS to "target-dm32uv-cps"))
+        run(cps, values, runsFor = "target-dm32uv-cps/dm32uv").first.channels[0].name shouldBe "Parrot NHBM"
+        run(cps, values, runsFor = "target-anytone-cps/gd168").first.channels[0].name shouldBe "Parrot"
+        run(cps, values).first.channels[0].name shouldBe "Parrot"
+
+        val exact = ParameterValues(
+            mapOf(NamesTransformPlugin.SUFFIX to "always", NamesTransformPlugin.SUFFIX_TARGETS to " target-qdmr/qdmr-generic , target-dm32uv-cps/dm32uv "),
+        )
+        run(cps, exact, runsFor = "target-dm32uv-cps/dm32uv").first.channels[0].name shouldBe "Parrot NHBM"
+        run(cps, exact, runsFor = "target-qdmr/dm32uv").first.channels[0].name shouldBe "Parrot"
+        run(cps, exact, runsFor = "target-qdmr/qdmr-generic").first.channels[0].name shouldBe "Parrot NHBM"
+    }
+
+    @Test
+    fun `listing a radio never turns the suffix on where the mode leaves it off`() {
+        val values = ParameterValues(mapOf(NamesTransformPlugin.SUFFIX to "unique", NamesTransformPlugin.SUFFIX_TARGETS to "target-qdmr"))
+        run(profile(ChannelNameScope.ANY, 16), values, runsFor = "target-qdmr/dm32uv").first.channels[0].name shouldBe "Parrot"
+    }
+
+    @Test
+    fun `the radios field takes targets by commas in plugin-id form`() {
+        val pattern = Regex(NamesTransformPlugin.TARGETS_PATTERN)
+        listOf("", "target-dm32uv-cps", "target-dm32uv-cps/dm32uv, target-anytone-cps/gd168", " target-qdmr ").forEach {
+            pattern.matches(it) shouldBe true
+        }
+        listOf("DM-32UV", "target-dm32uv-cps/", "a//b", "target-qdmr,,x", "target qdmr").forEach {
+            pattern.matches(it) shouldBe false
+        }
+    }
+
     private fun suffix(mode: String) = ParameterValues(mapOf(NamesTransformPlugin.SUFFIX to mode))
 
     private fun profile(scope: ChannelNameScope, length: Int) =
@@ -191,10 +223,16 @@ class ZoneSuffixTest {
         colorCode = 1, timeslot = Timeslot.TS2, txTalkgroupId = "tg-bm-9990", provenance = Provenance(repeater.id),
     )
 
-    private fun run(profile: DeviceProfile, values: ParameterValues, input: CodeplugIR = ir): Pair<CodeplugIR, List<ReportEntry>> {
+    private fun run(
+        profile: DeviceProfile,
+        values: ParameterValues,
+        input: CodeplugIR = ir,
+        runsFor: String? = null,
+    ): Pair<CodeplugIR, List<ReportEntry>> {
         val entries = mutableListOf<ReportEntry>()
         val context = object : TransformContext {
             override val deviceProfile = profile
+            override val target = runsFor
             override val report = ReportSink { entries += it }
             override fun candidate(id: String) = candidates[id]
         }

@@ -39,7 +39,7 @@
             @for(entry in targets.withIndex())
                 !{val label = labels[entry.value] ?: "${entry.value} (not loaded)"}
                 <li class="list-group-item d-flex align-items-center gap-2">
-                    <span class="flex-grow-1">${label}@if(entry.value in off)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">off</span>@endif</span>
+                    <span class="flex-grow-1">${label} <code class="small text-body-secondary ms-1" title="This target in the Channels transform's Zone suffix radios">${entry.value}</code>@if(entry.value in off)<span class="badge text-bg-warning ms-1" title="Switched off by an admin">off</span>@endif</span>
                     <form method="post" action="${base}" hx-post="${base}" hx-target="#recipe-targets-tab" hx-swap="outerHTML">
                         <input type="hidden" name="${page.csrfParameter}" value="${page.csrfToken}">
                         <input type="hidden" name="index" value="${entry.index}">

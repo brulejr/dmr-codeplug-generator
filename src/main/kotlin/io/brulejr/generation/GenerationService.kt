@@ -167,7 +167,7 @@ class GenerationService(
                 if (view == PreviewView.RAW) Triple(built.expanded, built, built.expandedEntries) else Triple(built.ir, built, built.entries)
             } else {
                 val (plugin, profile) = recipeService.resolve(target)
-                val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, profile)
+                val built = builder.build(viewer, recipe, CodeplugBuilder.PREVIEW_SETTINGS, profile, target.value)
                 val fitted = builder.fit(built, recipe, target, profile)
                 settings = fitted.settings
                 val entries = (built.entries + fitted.entries).toMutableList()
@@ -372,7 +372,7 @@ class GenerationService(
         val entries = mutableListOf<ReportEntry>()
         val (target, profile) = recipeService.resolve(recipeTarget)
 
-        val built = builder.build(viewer, recipe, settings, profile) { step, repeaters ->
+        val built = builder.build(viewer, recipe, settings, profile, recipeTarget.value) { step, repeaters ->
             when (step) {
                 "select" -> progress.publish(runId, ProgressEvent("select", "Selecting from your pool", 10))
                 "expand" -> progress.publish(runId, ProgressEvent("expand", "Making channels from $repeaters repeaters", 30))

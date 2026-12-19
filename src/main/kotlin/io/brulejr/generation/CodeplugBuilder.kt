@@ -61,6 +61,7 @@ class CodeplugBuilder(
         recipe: Recipe,
         settings: RadioSettings,
         profile: DeviceProfile,
+        target: String? = null,
         onStep: (step: String, repeaters: Int) -> Unit = { _, _ -> },
     ): BuiltCodeplug {
         val entries = mutableListOf<ReportEntry>()
@@ -74,7 +75,7 @@ class CodeplugBuilder(
 
         val expandedEntries = entries.toList()
         onStep("transform", selection.candidates.repeaters.size)
-        val transformed = transform(expansion.ir, recipe, profile, entries) { selection.candidates.candidate(it) }
+        val transformed = transform(expansion.ir, recipe, profile, target, entries) { selection.candidates.candidate(it) }
         val (edited, editEntries) = CodeplugEditor(CodeplugEditor.stage(CodeplugEdits.COMMON))
             .apply(transformed, recipeService.codeplugEdits(recipe, CodeplugEdits.COMMON))
         entries += editEntries
@@ -96,6 +97,7 @@ class CodeplugBuilder(
         input: CodeplugIR,
         recipe: Recipe,
         profile: DeviceProfile,
+        runsFor: String?,
         entries: MutableList<ReportEntry>,
         candidate: (String) -> Candidate?,
     ): CodeplugIR = recipe.spec.transforms.fold(input) { ir, step ->
@@ -113,6 +115,7 @@ class CodeplugBuilder(
             object : TransformContext {
                 override val deviceProfile = profile
                 override val report = ReportSink { entries += it }
+                override val target = runsFor
                 override fun candidate(id: String) = candidate(id)
             },
         )

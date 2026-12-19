@@ -102,6 +102,14 @@ class NamesTransformPlugin : TransformPlugin {
                     "lists zone members by name, such as the DM-32UV and GD-168 CPS, need unique names",
             ),
             ParameterSpec(
+                key = SUFFIX_TARGETS,
+                label = "Zone suffix radios",
+                type = ParameterType.Text(maxLength = 500, pattern = TARGETS_PATTERN),
+                help = "Only these of the recipe's targets, separated by commas, as the Targets tab shows them, such as " +
+                    "target-dm32uv-cps/dm32uv, or a target's plugin alone, such as target-dm32uv-cps. Empty for every " +
+                    "radio the suffix applies to",
+            ),
+            ParameterSpec(
                 key = ZONE_CODES,
                 label = "Zone codes",
                 type = ParameterType.Text(maxLength = ZoneCodes.MAX_LENGTH, lines = ZoneCodes.LINES),
@@ -174,7 +182,7 @@ class NamesTransformPlugin : TransformPlugin {
             SUFFIX_UNIQUE -> ctx.deviceProfile.channelNames == ChannelNameScope.CODEPLUG
             else -> false
         }
-        if (!on) return null
+        if (!on || !listed(params.text(SUFFIX_TARGETS), ctx.target)) return null
         val max = ctx.deviceProfile.limits.channelNameLength
         if (max != null && max < MIN_SUFFIXED_LENGTH) {
             ctx.report.add(
@@ -203,6 +211,14 @@ class NamesTransformPlugin : TransformPlugin {
             )
         }
         return assignment
+    }
+
+    /** Whether [target] is among [targets] (`plugin/profile` or `plugin`, by commas); every target when none are given. */
+    private fun listed(targets: String?, target: String?): Boolean {
+        val wanted = targets.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        if (wanted.isEmpty()) return true
+        if (target == null) return false
+        return wanted.any { it == target || it == target.substringBefore('/') }
     }
 
     private fun reportSuffix(suffixed: Int, noZone: Int, ctx: TransformContext) {
@@ -255,9 +271,14 @@ class NamesTransformPlugin : TransformPlugin {
         const val RULES = "rules"
         const val SUFFIX = "suffix"
         const val ZONE_CODES = "zoneCodes"
+        const val SUFFIX_TARGETS = "suffixTargets"
         const val SUFFIX_OFF = "off"
         const val SUFFIX_UNIQUE = "unique"
         const val SUFFIX_ALWAYS = "always"
+
+        /** Targets by commas, each `plugin` or `plugin/profile` in plugin-id form. */
+        private const val TARGET = "[a-z][a-z0-9]*(-[a-z0-9]+)*(/[a-z][a-z0-9]*(-[a-z0-9]+)*)?"
+        const val TARGETS_PATTERN = "^\\s*($TARGET(\\s*,\\s*$TARGET)*)?\\s*$"
 
         /** The shortest names a zone code fits in: a space and the code take 5 characters. */
         const val MIN_SUFFIXED_LENGTH = 10

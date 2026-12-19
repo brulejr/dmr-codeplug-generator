@@ -146,6 +146,24 @@ Details settled while building step 17a, within the decisions above:
 - **Channels with no suffix.** A channel that neither the templates nor the rules rename
   and that gets no code (it is in no zone, or the suffix is off) keeps its name unshortened,
   as before. The device fit shortens it.
+- **Choosing the radios (the owner's request, 2026-12-19).** The DM-32UV CPS and GD-168
+  CPS are both `CODEPLUG`, so the mode alone can't give the codes to one and not the
+  other. The owner wants one recipe for every radio, not one per radio. So:
+    - Channels gets a **Zone suffix radios** field (`suffixTargets`): the recipe's targets
+      separated by commas, as `plugin/profile` (`target-dm32uv-cps/dm32uv`) or a plugin
+      alone (`target-dm32uv-cps`).
+    - When it lists targets, the suffix applies only to those the mode also allows. Empty
+      means every radio the mode allows, as before. The common view is for no target, so it
+      gets no codes while the field lists any.
+    - `TransformContext` gains `target`, the `plugin/profile` the chain runs for (null for
+      the common view). The radio views, the editor's radio layers and generations pass it.
+    - The Targets tab shows each target's `plugin/profile` beside its name, so it can be
+      copied into the field.
+
+  This takes up the "pick the devices in the transform" alternative, keyed by recipe
+  target rather than profile id. That tells the DM-32UV CPS (`target-dm32uv-cps/dm32uv`)
+  apart from qdmr's DM-32UV (`target-qdmr/dm32uv`), and needs no list of profiles fixed
+  when the plugin is built.
 
 ## Consequences
 
@@ -177,9 +195,9 @@ Details settled while building step 17a, within the decisions above:
 - **Codes kept on the IR `Zone`, computed by the Zones transform**: they could then be shown
   in the preview, but that changes the plugin API for one consumer. It can be revisited if
   scan lists or another transform want codes.
-- **Pick the devices by id in the transform** (a list of profiles to suffix): the transform
-  plugin can't list other plugins' profiles as fixed options. The profile's scope covers the
-  need.
+- **Pick the devices by profile id in the transform**: the plugin can't list other plugins'
+  profiles as fixed options, and qdmr and the DM-32UV CPS share the id `dm32uv`. Taken up by
+  recipe target instead, in the amendment for 17a.
 - **Write the files anyway, with the errors in the report**: lets the user look at the
   output, but a DM-32UV CPS import would quietly put the wrong channels in zones. The owner
   chose to refuse (2026-12-19).
