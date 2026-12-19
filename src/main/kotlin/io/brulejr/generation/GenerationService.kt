@@ -25,6 +25,7 @@ package io.brulejr.generation
 import io.brulejr.account.Account
 import io.brulejr.contacts.ContactsService
 import io.brulejr.pluginapi.StableIds
+import io.brulejr.pluginapi.candidate.CandidateSet
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.RadioSettings
 import io.brulejr.pluginapi.parameter.ParameterValues
@@ -247,8 +248,10 @@ class GenerationService(
 
     fun runsOf(viewer: Account, recipeId: Long, limit: Int = 10): List<GenerationRun> = repository.runsOf(viewer.id!!, recipeId, limit)
 
-    /** The run's report, while its artifact is kept. */
-    fun report(run: GenerationRun): GenerationReport? = run.artifactPath?.let { packager.readReport(Path.of(it).parent) }
+    /** The run's report, while its artifact is kept, or a refused run's report (ADR-0052, decision 9). */
+    fun report(run: GenerationRun): GenerationReport? =
+        run.artifactPath?.let { packager.readReport(Path.of(it).parent) }
+            ?: if (run.status == GenerationStatus.FAILED) packager.readReport(datafill.artifactDir.resolve(run.id.toString())) else null
 
     /**
      * The codeplug the viewer's run [id] wrote (ADR-0046), in the preview's shape, with the run's
@@ -313,6 +316,8 @@ class GenerationService(
             repository.expire(run.id)
         }
         if (expiring.isNotEmpty()) log.info("Removed the artifacts of {} expired generations", expiring.size)
+        // Refused runs keep only their report, for as long as a ZIP is kept.
+        repository.failedBefore(Instant.now(clock).minus(datafill.retention)).forEach { deleteTree(datafill.artifactDir.resolve(it.toString())) }
         lastPurge.set(PurgeOutcome(Instant.now(clock), expiring.size))
         return expiring.size
     }
@@ -357,6 +362,9 @@ class GenerationService(
             repository.markRunning(runId)
             val path = generate(runId, viewer, recipe, recipeTarget, settings)
             log.info("Generation {} of recipe {} wrote {}", runId, recipe.id, path.fileName)
+        } catch (e: RunRefusedException) {
+            log.info("Generation {} of recipe {} refused: {}", runId, recipe.id, e.message)
+            repository.fail(runId, e.message!!, Instant.now(clock), e.counts)
         } catch (e: Exception) {
             log.warn("Generation {} of recipe {} failed", runId, recipe.id, e)
             runCatching { deleteTree(datafill.artifactDir.resolve(runId.toString())) }
@@ -386,6 +394,7 @@ class GenerationService(
         val fitted = builder.fit(built, recipe, recipeTarget, profile)
         entries += fitted.entries
         val ir = fitted.ir
+        refuseOnErrors(runId, recipe, target, profile, startedAt, selection.candidates, ir, entries)
 
         progress.publish(runId, ProgressEvent("write", "Writing the codeplug for ${target.descriptor.name}", 70))
         val runDir = datafill.artifactDir.resolve(runId.toString())
@@ -501,6 +510,47 @@ class GenerationService(
         progress.finished(runId)
     }
 
+    /**
+     * Refuses the run when its report, with what the target's `prepare` adds, has an error (ADR-0052, decision 9):
+     * keeps the report in the run's folder, writes nothing else, and throws [RunRefusedException].
+     */
+    private fun refuseOnErrors(
+        runId: Long,
+        recipe: Recipe,
+        target: TargetPlugin,
+        profile: DeviceProfile,
+        startedAt: Instant,
+        candidates: CandidateSet,
+        ir: CodeplugIR,
+        entries: List<ReportEntry>,
+    ) {
+        val checked = entries.toMutableList()
+        target.prepare(
+            ir,
+            object : TargetContext {
+                override val params = ParameterValues()
+                override val deviceProfile = profile
+                override val report = ReportSink { checked += it }
+            },
+        )
+        val errors = checked.filter { it.severity == Severity.ERROR }
+        if (errors.isEmpty()) return
+        val counts = linkedMapOf(
+            "repeaters" to candidates.repeaters.size,
+            "simplex" to candidates.simplex.size,
+            "warnings" to checked.count { it.severity == Severity.WARN },
+            "errors" to errors.size,
+        )
+        val report = GenerationReport(
+            runId = runId, recipe = recipe.name, target = target.descriptor.id, deviceProfile = profile.id,
+            startedAt = startedAt, finishedAt = Instant.now(clock), files = emptyList(), counts = counts, entries = checked,
+        )
+        packager.writeReport(datafill.artifactDir.resolve(runId.toString()), report)
+        val first = errors.take(REFUSAL_SHOWN).joinToString(", ") { "${it.code} \"${it.subject}\"" } + if (errors.size > REFUSAL_SHOWN) ", ..." else ""
+        val noun = if (errors.size == 1) "error" else "errors"
+        throw RunRefusedException("Refused: ${errors.size} $noun in the report ($first). Nothing was written; fix them and generate again.", counts)
+    }
+
     private fun deleteTree(dir: Path) {
         if (!Files.exists(dir)) return
         Files.walk(dir).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }
@@ -508,6 +558,9 @@ class GenerationService(
 
     private companion object {
         const val STAGING = "staging"
+
+        /** How many errors a refused run's message names. */
+        const val REFUSAL_SHOWN = 3
 
         val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm").withZone(ZoneOffset.UTC)
     }

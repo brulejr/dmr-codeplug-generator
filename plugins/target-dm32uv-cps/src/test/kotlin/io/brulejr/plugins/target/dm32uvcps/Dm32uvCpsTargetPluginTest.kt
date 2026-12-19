@@ -25,13 +25,16 @@ package io.brulejr.plugins.target.dm32uvcps
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.ir.DigitalChannel
 import io.brulejr.pluginapi.ir.PrivateContact
+import io.brulejr.pluginapi.naming.DuplicateChannelNames
 import io.brulejr.pluginapi.parameter.ParameterValues
 import io.brulejr.pluginapi.radio.Tone
 import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportSink
+import io.brulejr.pluginapi.report.Severity
 import io.brulejr.pluginapi.target.TargetContext
 import io.brulejr.pluginapi.target.WriteReport
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -39,6 +42,7 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -84,26 +88,48 @@ class Dm32uvCpsTargetPluginTest {
     }
 
     @Test
-    fun `names are made plain and unique, and each change is reported`() {
+    fun `names are made plain, channel names never renamed, and each change is reported`() {
         val entries = mutableListOf<ReportEntry>()
         val files = write(CpsSamples.MIXED, entries = entries).first
         val names = rows(files, "channels.csv").map { it[1] }
 
-        names shouldContainAll listOf("Odd FM #2", "2m Calling", "2m calling~2")
+        names shouldContainAll listOf("Odd FM #2", "2m Calling", "2m calling")
         files.filterKeys { it.endsWith(".csv") }.values.forEach { it shouldNotContain "\"" }
-        entries.filter { it.code == "CPS_NAME" }.map { it.subject } shouldContainExactlyInAnyOrder
-            listOf("Odd, \"FM\" | #2", "2m calling")
+        entries.filter { it.code == "CPS_NAME" }.map { it.subject } shouldContainExactlyInAnyOrder listOf("Odd, \"FM\" | #2")
     }
 
     @Test
-    fun `a channel name repeated in another zone takes that zone's name, and the first stays as it is`() {
+    fun `a channel name repeated anywhere, even only in case, is an error naming the count`() {
+        val entries = mutableListOf<ReportEntry>()
+        write(CpsSamples.MIXED, entries = entries)
+        entries.filter { it.code == DuplicateChannelNames.CODE }.let { errors ->
+            errors.map { it.severity }.toSet() shouldBe setOf(Severity.ERROR)
+            errors.map { it.subject } shouldContainExactly listOf("2m Calling")
+            errors.single().detail shouldStartWith "2 channels named \"2m Calling\": the CPS lists each zone's channels by name"
+        }
+    }
+
+    @Test
+    fun `a channel name repeated in another zone is written as it is, and is an error`() {
         val ir = CpsSamples.MIXED.let { sample ->
             sample.copy(channels = sample.channels.map { if (it.id == "r1-ts1-9990" || it.id == "s3") (it as DigitalChannel).copy(name = "Parrot") else it })
         }
-        val names = rows(write(ir).first, "channels.csv").map { it[1] }
+        val entries = mutableListOf<ReportEntry>()
+        val names = rows(write(ir, entries = entries).first, "channels.csv").map { it[1] }
 
-        names shouldContainAll listOf("Parrot", "Parrot Simplex", "2m calling~2")
-        names.forEach { it shouldNotContain "Parrot~" }
+        names.count { it == "Parrot" } shouldBe 2
+        names.forEach { it shouldNotContain "~" }
+        entries.filter { it.code == DuplicateChannelNames.CODE }.map { it.subject } shouldContainExactlyInAnyOrder listOf("Parrot", "2m Calling")
+    }
+
+    @Test
+    fun `names that clash only once made plain text are caught`() {
+        val ir = CpsSamples.MIXED.let { sample ->
+            sample.copy(channels = sample.channels.map { if (it.id == "s3") (it as DigitalChannel).copy(name = "Odd FM #2") else it })
+        }
+        val entries = mutableListOf<ReportEntry>()
+        write(ir, entries = entries)
+        entries.filter { it.code == DuplicateChannelNames.CODE }.map { it.subject } shouldContain "Odd FM #2"
     }
 
     @Test

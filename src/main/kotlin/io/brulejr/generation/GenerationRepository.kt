@@ -57,10 +57,19 @@ class GenerationRepository(private val jdbc: JdbcClient, private val json: JsonM
             .param("counts", json.writeValueAsString(counts)).update()
     }
 
-    fun fail(id: Long, error: String, now: Instant) {
-        jdbc.sql("UPDATE generation_run SET status = 'FAILED', finished_at = :now, error = :error WHERE id = :id")
-            .param("id", id).param("now", Timestamp.from(now)).param("error", error.take(2000)).update()
+    /** Marks the run failed with [error], and the report [counts] of a refused run (ADR-0052). */
+    fun fail(id: Long, error: String, now: Instant, counts: Map<String, Int>? = null) {
+        jdbc.sql(
+            "UPDATE generation_run SET status = 'FAILED', finished_at = :now, error = :error, " +
+                "report_counts = COALESCE(CAST(:counts AS jsonb), report_counts) WHERE id = :id",
+        ).param("id", id).param("now", Timestamp.from(now)).param("error", error.take(2000))
+            .param("counts", counts?.let(json::writeValueAsString)).update()
     }
+
+    /** The ids of runs that failed before [cutoff], whose kept reports can go. */
+    fun failedBefore(cutoff: Instant): List<Long> =
+        jdbc.sql("SELECT id FROM generation_run WHERE status = 'FAILED' AND finished_at < :cutoff")
+            .param("cutoff", Timestamp.from(cutoff)).query { rs, _ -> rs.getLong("id") }.list()
 
     /** Runs a restart cut short; returns how many. */
     fun failUnfinished(error: String, now: Instant): Int =

@@ -333,7 +333,7 @@
         {
           "ID": 2,
           "Type": "ANALOG",
-          "Name": "2m cllng~2",
+          "Name": "2m calling",
           "Rx Freq": 146550000,
           "Tx Freq": 146550000,
           "Tx Power": "HIGH",

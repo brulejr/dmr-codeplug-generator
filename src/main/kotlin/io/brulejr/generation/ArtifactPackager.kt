@@ -58,6 +58,12 @@ class ArtifactPackager(private val json: JsonMapper) {
         return zip
     }
 
+    /** Keeps [report] alone in [dir], for a run refused before it wrote anything (ADR-0052). */
+    fun writeReport(dir: Path, report: GenerationReport) {
+        Files.createDirectories(dir)
+        Files.write(dir.resolve(REPORT_JSON), json.writerWithDefaultPrettyPrinter().writeValueAsBytes(report))
+    }
+
     fun readReport(dir: Path): GenerationReport? {
         val file = dir.resolve(REPORT_JSON)
         return if (Files.isRegularFile(file)) json.readValue(Files.readAllBytes(file), GenerationReport::class.java) else null

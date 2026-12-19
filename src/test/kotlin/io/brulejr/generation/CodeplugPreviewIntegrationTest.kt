@@ -282,21 +282,15 @@ class CodeplugPreviewIntegrationTest(
     }
 
     @Test
-    fun `a radio's view is what its generation writes, with repeated names told apart by zone`() {
+    fun `a radio's view shows repeated channel names as they are, each repeat an error`() {
         val alice = user()
         val id = recipe(alice, twoParrots, target = "target-dm32uv-cps/dm32uv")
 
         preview(alice, id)["channels"].toList().map { it["name"].asString() } shouldContainExactly listOf("TG 9990", "TG 9990")
         val radio = preview(alice, id, "target-dm32uv-cps/dm32uv")
-        val names = radio["channels"].toList().map { it["name"].asString() }
-        names[0] shouldBe "TG 9990"
-        names[1] shouldStartWith "TG 9990 "
-        names.forEach { it shouldNotContain "~" }
-        radio["entries"].toList().map { it["code"].asString() } shouldContain "CPS_NAME"
-
-        val (_, channels) = generate(alice, id, "channels.csv")
-        val written = channels.lines().drop(1).filter { it.isNotBlank() }.map { it.split(',')[1].trim('"') }
-        written shouldContainExactly names
+        radio["channels"].toList().map { it["name"].asString() } shouldContainExactly listOf("TG 9990", "TG 9990")
+        val errors = radio["entries"].toList().filter { it["code"].asString() == "DUPLICATE_CHANNEL_NAME" }
+        errors.map { it["severity"].asString() to it["subject"].asString() } shouldContainExactly listOf("ERROR" to "TG 9990")
     }
 
     @Test
