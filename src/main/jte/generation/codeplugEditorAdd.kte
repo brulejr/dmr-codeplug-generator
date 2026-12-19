@@ -36,7 +36,7 @@
 !{val base = "/recipes/${editor.recipe.id}/codeplug/edit/added"}
 !{val kind = if (values["kind"] == "dmr") "dmr" else "fm"}
 !{val zoneName = values["addTo"] ?: editor.zoneName(filter.zone) ?: ""}
-<form id="editor-add" hx-post="${base}" hx-include="#editor-filters" hx-target="#editor-add" hx-swap="outerHTML">
+<form id="editor-add" hx-post="${base}" hx-include="#editor-filters, #editor-zq, #editor-sq" hx-target="#editor-add" hx-swap="outerHTML">
     @if(added != null)
         <div class="alert alert-success py-2" role="status"><i class="bi bi-check-circle me-1"></i>Added ${added}.</div>
     @endif
@@ -54,7 +54,7 @@
         <div class="col-6 col-md-2">
             <label class="form-label small" for="add-kind">Mode</label>
             <select id="add-kind" name="kind" class="form-select form-select-sm"
-                    hx-get="${base}/form" hx-include="closest form, #editor-filters" hx-trigger="change" hx-target="#editor-add" hx-swap="outerHTML">
+                    hx-get="${base}/form" hx-include="closest form, #editor-filters, #editor-zq, #editor-sq" hx-trigger="change" hx-target="#editor-add" hx-swap="outerHTML">
                 <option value="fm" selected="${kind == "fm"}">FM</option>
                 <option value="dmr" selected="${kind == "dmr"}">DMR</option>
             </select>
@@ -107,7 +107,7 @@
 </form>
 @if(refresh)
     @template.generation.codeplugEditorGrid(editor = editor, filter = filter, pageRows = pageRows, oob = true)
-    @template.generation.codeplugEditorZones(editor = editor, oob = true)
+    @template.generation.codeplugEditorZones(editor = editor, filter = filter, oob = true)
     @template.generation.codeplugEditorZonesStatus(editor = editor, oob = true)
     @template.generation.codeplugEditorAddedStatus(editor = editor, oob = true)
     @template.generation.codeplugEditorTabs(editor = editor, filter = filter, oob = true)

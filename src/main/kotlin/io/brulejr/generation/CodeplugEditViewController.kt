@@ -135,17 +135,35 @@ class CodeplugEditViewController(
         return "generation/codeplugEditorRows"
     }
 
-    /** The Zones body, when its section first opens. */
+    /**
+     * The Zones body, when its section first opens and for its search (ADR-0051, decision 6), whose answer pushes the
+     * Edits tab's address with the filters.
+     */
     @GetMapping("/recipes/{id}/codeplug/edit/zones")
-    fun zones(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, model: Model): String {
-        model.addAttribute("editor", codeplugEditService.editor(viewer(authentication), id, layer))
-        model.addAttribute("errors", emptyMap<String, String>())
-        return "generation/codeplugEditorZones"
-    }
+    fun zones(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestParam filters: Map<String, String>,
+        model: Model,
+        response: HttpServletResponse,
+    ): String = panel(authentication, id, layer, filters, model, response, "generation/codeplugEditorZones")
 
+    /** Adds a zone, clearing the Zones panel's search so the new zone shows (ADR-0051, decision 8). */
     @PostMapping("/recipes/{id}/codeplug/edit/zones")
-    fun addZone(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam filters: Map<String, String>, @RequestParam name: String, model: Model): String =
-        changeLayout(authentication, id, layer, EditorFilter.of(filters), model) { layout, _ -> layout.withZone(name) }
+    fun addZone(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestParam filters: Map<String, String>,
+        @RequestParam name: String,
+        model: Model,
+        response: HttpServletResponse,
+    ): String {
+        val filter = EditorFilter.of(filters).copy(zq = "")
+        response.setHeader("HX-Push-Url", path(id, layer, filter))
+        return changeLayout(authentication, id, layer, filter, model) { layout, _ -> layout.withZone(name) }
+    }
 
     @PostMapping("/recipes/{id}/codeplug/edit/zones/{zoneId}/name")
     fun renameZone(
@@ -202,17 +220,43 @@ class CodeplugEditViewController(
         model: Model,
     ): String = changeLayout(authentication, id, layer, EditorFilter.of(filters), model) { layout, original -> layout.zoneUndone(channelId, original) }
 
-    /** The Scan lists body (ADR-0050), when its section first opens. */
+    /** The Scan lists body (ADR-0050), when its section first opens and for its search, as [zones]. */
     @GetMapping("/recipes/{id}/codeplug/edit/scan-lists")
-    fun scanLists(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, model: Model): String {
-        model.addAttribute("editor", codeplugEditService.editor(viewer(authentication), id, layer))
-        model.addAttribute("errors", emptyMap<String, String>())
-        return "generation/codeplugEditorScanLists"
+    fun scanLists(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestParam filters: Map<String, String>,
+        model: Model,
+        response: HttpServletResponse,
+    ): String = panel(authentication, id, layer, filters, model, response, "generation/codeplugEditorScanLists")
+
+    /** Adds a scan list, clearing the Scan lists panel's search so the new list shows. */
+    @PostMapping("/recipes/{id}/codeplug/edit/scan-lists")
+    fun addScanList(
+        authentication: Authentication,
+        @PathVariable id: Long,
+        @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String,
+        @RequestParam filters: Map<String, String>,
+        @RequestParam name: String,
+        model: Model,
+        response: HttpServletResponse,
+    ): String {
+        val filter = EditorFilter.of(filters).copy(sq = "")
+        response.setHeader("HX-Push-Url", path(id, layer, filter))
+        return changeScanLayout(authentication, id, layer, filter, model) { it.withList(name) }
     }
 
-    @PostMapping("/recipes/{id}/codeplug/edit/scan-lists")
-    fun addScanList(authentication: Authentication, @PathVariable id: Long, @RequestParam(defaultValue = CodeplugEdits.COMMON) layer: String, @RequestParam filters: Map<String, String>, @RequestParam name: String, model: Model): String =
-        changeScanLayout(authentication, id, layer, EditorFilter.of(filters), model) { it.withList(name) }
+    /** A panel's body as [view] renders it, with the filters, pushing the Edits tab's address with them. */
+    private fun panel(authentication: Authentication, id: Long, layer: String, filters: Map<String, String>, model: Model, response: HttpServletResponse, view: String): String {
+        val editor = codeplugEditService.editor(viewer(authentication), id, layer)
+        val filter = editor.filter(EditorFilter.of(filters))
+        model.addAttribute("editor", editor)
+        model.addAttribute("filter", filter)
+        model.addAttribute("errors", emptyMap<String, String>())
+        response.setHeader("HX-Push-Url", path(id, layer, filter))
+        return view
+    }
 
     @PostMapping("/recipes/{id}/codeplug/edit/scan-lists/{listId}/name")
     fun renameScanList(
@@ -614,6 +658,6 @@ class CodeplugEditViewController(
         const val SETTING = "s."
 
         /** The request parameters [EditorFilter] reads, which are not an added channel's fields. */
-        val FILTER_KEYS = setOf("zone", "q", "region", "mode", "band", "status")
+        val FILTER_KEYS = setOf("zone", "q", "region", "mode", "band", "status", "zq", "sq")
     }
 }

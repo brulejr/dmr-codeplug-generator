@@ -34,7 +34,7 @@
 <div id="editor-grid" hx-swap-oob="${if (oob) "outerHTML:#editor-grid" else null}">
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
     <form id="editor-filters" class="d-flex flex-wrap gap-2 align-items-center" role="search" aria-label="Filter the channels"
-          hx-get="${grid}" hx-trigger="change, input from:#editor-q delay:400ms, submit" hx-target="#editor-grid" hx-swap="outerHTML">
+          hx-get="${grid}" hx-include="#editor-zq, #editor-sq" hx-trigger="change, input from:#editor-q delay:400ms, submit" hx-target="#editor-grid" hx-swap="outerHTML">
         <label for="editor-zone" class="small text-body-secondary">Show</label>
         <select id="editor-zone" name="zone" class="form-select form-select-sm w-auto">
             <option value="" selected="${filter.zone == ""}">Every zone</option>

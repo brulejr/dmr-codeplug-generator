@@ -20,7 +20,9 @@
   SOFTWARE.
 --%>
 @import io.brulejr.generation.CodeplugEditorView
+@import io.brulejr.generation.EditorFilter
 @param editor: CodeplugEditorView
+@param filter: EditorFilter = EditorFilter()
 @param errors: Map<String, String> = mapOf()
 @param oob: Boolean = false
 
@@ -34,6 +36,16 @@
             @for(e in errors.entries)<div><i class="bi bi-x-octagon me-1"></i>${e.key.substringAfterLast('.')} ${e.value}</div>@endfor
         </div>
     @endif
+    !{val matching = editor.scanListsMatching(filter.sq)}
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+        <input id="editor-sq" type="search" name="sq" value="${filter.sq}" maxlength="${EditorFilter.MAX_QUERY}" placeholder="Search scan lists"
+               aria-label="Search scan lists by name" class="form-control form-control-sm w-auto"
+               hx-get="${base}/scan-lists" hx-include="this, #editor-filters, #editor-zq" hx-trigger="input changed delay:400ms, search"
+               hx-target="#editor-scan-lists" hx-swap="outerHTML">
+        @if(filter.sq.isNotEmpty())
+            <span class="small text-body-secondary" id="editor-scan-lists-count">${matching.size} of ${lists.size} scan lists</span>
+        @endif
+    </div>
     <p class="small text-body-secondary">Scan lists in the order the radios list them. Changing one takes over every
         list from the transforms and the channels' scan list edits; channels new to the pool then join their own list
         if it is here, or no list. A list left without channels is not written to the radio.</p>
@@ -42,14 +54,14 @@
     @else
         <table class="table table-sm align-middle small mb-2">
             <tbody>
-            @for(entry in lists.withIndex())
+            @for(entry in matching)
                 !{val l = entry.value}
                 !{val count = "${l.channelIds.size} ${if (l.channelIds.size == 1) "channel" else "channels"}"}
                 <tr>
                     <td style="min-width: 14rem">
                         @if(editor.owned)
                             <input name="name" value="${l.name}" maxlength="32" aria-label="name of scan list ${l.name}"
-                                   class="form-control form-control-sm" hx-post="${base}/scan-lists/${l.id}/name" hx-include="this, #editor-filters"
+                                   class="form-control form-control-sm" hx-post="${base}/scan-lists/${l.id}/name" hx-include="this, #editor-filters, #editor-zq, #editor-sq"
                                    hx-trigger="change" hx-target="#editor-scan-lists" hx-swap="outerHTML">
                         @else
                             ${l.name}
@@ -63,13 +75,13 @@
                     <td class="text-end text-nowrap">
                         @if(editor.owned)
                             <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move scan list ${l.name} up"
-                                    disabled="${entry.index == 0}" hx-post="${base}/scan-lists/${l.id}/move?delta=-1" hx-include="#editor-filters"
+                                    disabled="${entry.index == 0}" hx-post="${base}/scan-lists/${l.id}/move?delta=-1" hx-include="#editor-filters, #editor-zq, #editor-sq"
                                     hx-target="#editor-scan-lists" hx-swap="outerHTML"><i class="bi bi-arrow-up"></i></button>
                             <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move scan list ${l.name} down"
-                                    disabled="${entry.index == lists.size - 1}" hx-post="${base}/scan-lists/${l.id}/move?delta=1" hx-include="#editor-filters"
+                                    disabled="${entry.index == lists.size - 1}" hx-post="${base}/scan-lists/${l.id}/move?delta=1" hx-include="#editor-filters, #editor-zq, #editor-sq"
                                     hx-target="#editor-scan-lists" hx-swap="outerHTML"><i class="bi bi-arrow-down"></i></button>
                             <button type="button" class="btn btn-sm btn-outline-danger" aria-label="Remove scan list ${l.name}"
-                                    hx-post="${base}/scan-lists/${l.id}/remove" hx-include="#editor-filters" hx-target="#editor-scan-lists" hx-swap="outerHTML"
+                                    hx-post="${base}/scan-lists/${l.id}/remove" hx-include="#editor-filters, #editor-zq, #editor-sq" hx-target="#editor-scan-lists" hx-swap="outerHTML"
                                     hx-confirm="Remove scan list ${l.name}? Its channels in no other list are then scanned in none." data-confirm-label="Remove">
                                 <i class="bi bi-trash"></i></button>
                         @endif
@@ -83,7 +95,7 @@
         </table>
     @endif
     @if(editor.owned)
-        <form class="d-flex gap-2" hx-post="${base}/scan-lists" hx-include="#editor-filters" hx-target="#editor-scan-lists" hx-swap="outerHTML">
+        <form class="d-flex gap-2" hx-post="${base}/scan-lists" hx-include="#editor-filters, #editor-zq, #editor-sq" hx-target="#editor-scan-lists" hx-swap="outerHTML">
             <input name="name" maxlength="32" required placeholder="New scan list name" aria-label="New scan list name"
                    class="form-control form-control-sm w-auto">
             <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1"></i>Add scan list</button>

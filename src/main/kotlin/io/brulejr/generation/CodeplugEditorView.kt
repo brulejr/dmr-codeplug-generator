@@ -25,6 +25,8 @@ package io.brulejr.generation
 import io.brulejr.pluginapi.parameter.ParameterSpec
 import io.brulejr.pluginapi.radio.Bands
 import io.brulejr.recipe.CodeplugEdits
+import io.brulejr.recipe.LayoutScanList
+import io.brulejr.recipe.LayoutZone
 import io.brulejr.recipe.Recipe
 import java.net.URLEncoder
 
@@ -189,6 +191,14 @@ data class CodeplugEditorView(
 
     /** Whether the layer changes [row] in any way: a field, a setting, its zone, or hiding it. */
     fun edited(row: EditorRow): Boolean = row.edited.isNotEmpty() || row.settings.isNotEmpty() || row.hidden || zoneEdited(row)
+
+    /** The zones whose names hold [zq], ignoring case, each with its place in the layout (ADR-0051, decision 6). */
+    fun zonesMatching(zq: String): List<IndexedValue<LayoutZone>> =
+        layout.zones.withIndex().filter { zq.isEmpty() || it.value.name.contains(zq, ignoreCase = true) }
+
+    /** The scan lists whose names hold [sq], ignoring case, each with its place in the layout. */
+    fun scanListsMatching(sq: String): List<IndexedValue<LayoutScanList>> =
+        scanLayout.lists.withIndex().filter { sq.isEmpty() || it.value.name.contains(sq, ignoreCase = true) }
 
     /** The regions the layer's channels are in, sorted, then `none` when some have none. */
     val regions: List<String> get() {
