@@ -140,7 +140,7 @@ steps.
 - **Keep the grid's field edits beside the layout.** Rejected: two sources for one
   channel's list would need precedence rules the owner would have to learn.
 
-## Amendment for step 15b (proposed)
+## Amendment for step 15b (accepted 2026-12-18)
 
 Building the editor's scan list layout settled these details:
 
