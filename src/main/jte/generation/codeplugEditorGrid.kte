@@ -42,6 +42,14 @@
                 <option value="${CodeplugEditorView.NONE}" selected="${zone == CodeplugEditorView.NONE}">In no zone</option>
             @endif
             <option value="${CodeplugEditorView.HIDDEN}" selected="${zone == CodeplugEditorView.HIDDEN}">Hidden</option>
+            @if(editor.hasScanLists && editor.scanListsInOrder.isNotEmpty())
+                <optgroup label="Scan lists">
+                    @for(l in editor.scanListsInOrder)
+                        !{val value = editor.scanFilter(l.first)}
+                        <option value="${value}" selected="${zone == value}">${l.second}</option>
+                    @endfor
+                </optgroup>
+            @endif
         </select>
         <span class="small text-body-secondary">${rows.size} ${if (rows.size == 1) "channel" else "channels"}</span>
     </div>

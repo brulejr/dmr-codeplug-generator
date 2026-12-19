@@ -42,6 +42,11 @@ import java.net.URLEncoder
  * @property settingSpecs a radio layer's radio-only settings its target offers (ADR-0047); none for the common layer
  * @property radioSettings the radio layer's own values for the whole radio, by key
  * @property zoneSettings the radio layer's own values per zone id, by key
+ * @property scanLayout the scan lists as they apply (ADR-0050): the edited layout, or the transforms' lists with the
+ *   channels' scan list edits
+ * @property scanLaidOut whether the layer has an edited scan list layout
+ * @property scanOriginal the ids of the lists the layer has without its layout, which added lists are marked against
+ * @property hasScanLists whether the layer's radio has scan lists; the common layer always does
  */
 data class CodeplugEditorView(
     val recipe: Recipe,
@@ -58,6 +63,10 @@ data class CodeplugEditorView(
     val settingSpecs: List<ParameterSpec> = emptyList(),
     val radioSettings: Map<String, String> = emptyMap(),
     val zoneSettings: Map<String, Map<String, String>> = emptyMap(),
+    val scanLayout: ScanListLayout = ScanListLayout(emptyList(), emptyList()),
+    val scanLaidOut: Boolean = false,
+    val scanOriginal: Set<String> = emptySet(),
+    val hasScanLists: Boolean = true,
 ) {
     /** Whether the layer has radio-only settings to show: a radio's, whose target offers some. */
     val hasSettings: Boolean get() = settingSpecs.isNotEmpty()
@@ -121,7 +130,8 @@ data class CodeplugEditorView(
 
     /**
      * The rows [filter] picks: every row (`""`), a zone's by id in its order (a channel in several
-     * zones shows in each), those in no zone (`none`) or the hidden ones (`hidden`).
+     * zones shows in each), those in no zone (`none`), the hidden ones (`hidden`), or a scan list's
+     * (`scan:<id>`) in its order (ADR-0050).
      */
     fun rows(filter: String): List<EditorRow> = when (filter) {
         "" -> rows
@@ -129,13 +139,36 @@ data class CodeplugEditorView(
         HIDDEN -> rows.filter { it.hidden }
         else -> {
             val byId = rows.associateBy { it.channel.id }
-            layout.zones.firstOrNull { it.id == filter }?.channelIds.orEmpty().mapNotNull { byId[it] }
+            val ids = scanListOfFilter(filter)?.let { scanLayout.list(it)?.channelIds }
+                ?: layout.zones.firstOrNull { it.id == filter }?.channelIds
+            ids.orEmpty().mapNotNull { byId[it] }
         }
     }
 
     /** [filter] when it still picks something this editor has, else every row (`""`). */
     fun filter(filter: String): String =
-        if (filter == "" || filter == NONE || filter == HIDDEN || layout.zones.any { it.id == filter }) filter else ""
+        if (filter == "" || filter == NONE || filter == HIDDEN || layout.zones.any { it.id == filter } || isScanList(filter)) filter else ""
+
+    /** Whether [filter] picks one scan list, whose channels can then be moved up and down. */
+    fun isScanList(filter: String): Boolean = hasScanLists && scanLayout.list(scanListOfFilter(filter)) != null
+
+    /** The scan list id [filter] names (`scan:<id>`), or null. */
+    fun scanListOfFilter(filter: String): String? = filter.takeIf { it.startsWith(SCAN) }?.removePrefix(SCAN)
+
+    /** The filter value showing scan list [listId]. */
+    fun scanFilter(listId: String): String = SCAN + listId
+
+    /** The scan lists, by id and name, in order. */
+    val scanListsInOrder: List<Pair<String, String>> get() = scanLayout.lists.map { it.id to it.name }
+
+    /** The id of the list a channel's scan list cell moves [row] out of: the one the filter shows, else its first. */
+    fun scanFrom(row: EditorRow, filter: String): String? = scanListOfFilter(filter)?.takeIf { isScanList(filter) } ?: scanLayout.listOf(row.channel.id)
+
+    /** Whether scan list [listId] was added by hand. */
+    fun scanListAdded(listId: String): Boolean = scanLaidOut && listId !in scanOriginal
+
+    /** How many channels the layout puts in no scan list. */
+    val unscannedCount: Int get() = scanLayout.unscanned.size
 
     /** Whether [filter] picks one zone, whose channels can then be moved up and down. */
     fun isZone(filter: String): Boolean = layout.zones.any { it.id == filter }
@@ -167,5 +200,6 @@ data class CodeplugEditorView(
     companion object {
         const val NONE = "none"
         const val HIDDEN = "hidden"
+        const val SCAN = "scan:"
     }
 }

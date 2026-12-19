@@ -90,6 +90,18 @@
                 </div>
             </div>
         </details>
+        @if(editor.hasScanLists)
+            <details class="card card-section mb-4" data-section="scan-lists">
+                <summary class="card-header"><i class="bi bi-broadcast"></i>Scan lists
+                    @template.generation.codeplugEditorScanListsStatus(editor = editor)
+                </summary>
+                <div class="card-body">
+                    <div id="editor-scan-lists" hx-get="/recipes/${recipe.id}/codeplug/edit/scan-lists" hx-trigger="intersect once" hx-swap="outerHTML">
+                        <span class="small text-body-secondary">Loading the scan lists...</span>
+                    </div>
+                </div>
+            </details>
+        @endif
         @if(editor.owned)
             <details class="card card-section mb-4" data-section="add">
                 <summary class="card-header"><i class="bi bi-plus-square"></i>Add a channel

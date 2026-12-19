@@ -29,7 +29,7 @@ data class DeviceProfile(
     val id: String,
     val name: String,
     val limits: DeviceLimits = DeviceLimits.NONE,
-    val features: Set<DeviceFeature> = setOf(DeviceFeature.ANALOG, DeviceFeature.DMR, DeviceFeature.DUAL_TIMESLOT),
+    val features: Set<DeviceFeature> = setOf(DeviceFeature.ANALOG, DeviceFeature.DMR, DeviceFeature.DUAL_TIMESLOT, DeviceFeature.SCAN_LISTS),
 ) {
     init {
         require(Regex(PluginDescriptor.ID_REGEX).matches(id)) { "device profile id '$id' must match ${PluginDescriptor.ID_REGEX}" }

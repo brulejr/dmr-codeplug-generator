@@ -1,0 +1,40 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.generation.CodeplugEditorView
+@param editor: CodeplugEditorView
+@param oob: Boolean = false
+
+<%-- The Scan lists section's header status (ADR-0050): its count, "edited" and its undo; sent out of band with each scan
+     list change. --%>
+<span id="scan-lists-status" class="section-actions" hx-swap-oob="${if (oob) "outerHTML:#scan-lists-status" else null}">
+    <span class="badge text-bg-secondary">${editor.scanLayout.lists.size}</span>
+    @if(editor.scanLaidOut)
+        <span class="badge text-bg-warning">edited</span>
+        @if(editor.owned)
+            <button type="button" class="btn btn-sm btn-outline-secondary fw-normal" hx-post="/recipes/${editor.recipe.id}/codeplug/edit/scan-lists/undo"
+                    hx-include="#editor-zone" hx-target="#editor-scan-lists" hx-swap="outerHTML"
+                    hx-confirm="Drop your scan list changes and use the transforms' scan lists again?" data-confirm-label="Use the transforms' scan lists">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Undo scan list edits
+            </button>
+        @endif
+    @endif
+</span>

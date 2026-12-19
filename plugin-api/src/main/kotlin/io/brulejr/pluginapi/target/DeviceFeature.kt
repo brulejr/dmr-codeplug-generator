@@ -26,4 +26,7 @@ enum class DeviceFeature {
     ANALOG,
     DMR,
     DUAL_TIMESLOT,
+
+    /** The radio keeps scan lists; without it the codeplug editor offers no scan list layout (ADR-0050). */
+    SCAN_LISTS,
 }

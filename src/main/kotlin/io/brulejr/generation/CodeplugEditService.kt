@@ -27,8 +27,10 @@ import io.brulejr.catalog.CatalogService
 import io.brulejr.recipe.AddedChannel
 import io.brulejr.pluginapi.ir.CodeplugIR
 import io.brulejr.pluginapi.parameter.ParameterSpec
+import io.brulejr.pluginapi.target.DeviceFeature
 import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.recipe.CodeplugEdits
+import io.brulejr.recipe.LayoutScanList
 import io.brulejr.recipe.LayoutZone
 import io.brulejr.recipe.Recipe
 import io.brulejr.recipe.RecipeService
@@ -80,7 +82,14 @@ class CodeplugEditService(
         val checked = fields.mapValues { (field, value) -> checkChannelField(field, value) }
         val errors = checked.filterValues { it.isFailure }.mapValues { it.value.exceptionOrNull()!!.message!! }
         if (errors.isNotEmpty()) throw CodeplugEditException(errors)
-        return save(viewer, recipe, layer) { it.withFields(channelId, checked.mapValues { (_, value) -> value.getOrNull() }) }
+        val values = checked.mapValues { (_, value) -> value.getOrNull() }
+        val edits = recipeService.codeplugEdits(recipe, layer)
+        if (edits.scanLists == null || CodeplugEdits.SCAN_LIST !in values) return save(viewer, recipe, layer) { it.withFields(channelId, values) }
+        // With a scan list layout, the channel moves in it: out of its first list into the one named (ADR-0050, decision 8).
+        val layout = scanLayout(layer, layered(viewer, recipe, layer, edits).input, edits)
+        val moved = layout.channelMoved(channelId, layout.listOf(channelId), values[CodeplugEdits.SCAN_LIST])
+        val rest = values - CodeplugEdits.SCAN_LIST
+        return saveScanLayout(viewer, recipe, layer, moved) { if (rest.isEmpty()) it else it.withFields(channelId, rest) }
     }
 
     /**
@@ -146,6 +155,59 @@ class CodeplugEditService(
     }
 
     /**
+     * Sets the layer's whole scan list layout (ADR-0050): [lists] with their channels in order, and the [unscanned]
+     * channels. It takes over the channels' scan list edits. Names are trimmed; channels the codeplug lacks are kept,
+     * and leave the layout silently.
+     *
+     * @throws CodeplugEditException naming what is refused, or for a radio without scan lists; nothing is saved then
+     * @throws NoSuchElementException if the recipe is not the viewer's, or has no such layer
+     */
+    fun setScanLayout(viewer: Account, recipeId: Long, layer: String, lists: List<LayoutScanList>, unscanned: List<String>): CodeplugEditsView {
+        val recipe = recipeService.recipe(viewer, recipeId)
+        checkLayer(recipe, layer)
+        return saveScanLayout(viewer, recipe, layer, ScanListLayout(lists, unscanned))
+    }
+
+    /** Drops the layer's scan list layout, so the transforms' scan lists show again. */
+    fun undoScanLayout(viewer: Account, recipeId: Long, layer: String): CodeplugEditsView {
+        val recipe = recipeService.recipe(viewer, recipeId)
+        checkLayer(recipe, layer)
+        return save(viewer, recipe, layer) { it.withScanLayout(null) }
+    }
+
+    /**
+     * Changes the layer's scan list layout as the editor does: [change] gets the layout as it applies now (the
+     * transforms' lists and the channels' scan list edits before the first change), and returns the layout to save.
+     *
+     * @throws CodeplugEditException if [change] or the layout it makes is refused; nothing is saved then
+     * @throws NoSuchElementException if the recipe is not the viewer's, or has no such layer
+     * @throws GenerationRefusedException when the codeplug cannot be built
+     */
+    fun changeScanLayout(viewer: Account, recipeId: Long, layer: String, change: (ScanListLayout) -> ScanListLayout): CodeplugEditsView {
+        val recipe = recipeService.recipe(viewer, recipeId)
+        checkLayer(recipe, layer)
+        val edits = recipeService.codeplugEdits(recipe, layer)
+        return saveScanLayout(viewer, recipe, layer, change(scanLayout(layer, layered(viewer, recipe, layer, edits).input, edits)))
+    }
+
+    /** Checks and saves [layout] as the layer's scan list layout, with [also] changing the edits too. */
+    private fun saveScanLayout(
+        viewer: Account,
+        recipe: Recipe,
+        layer: String,
+        layout: ScanListLayout,
+        also: (CodeplugEdits) -> CodeplugEdits = { it },
+    ): CodeplugEditsView {
+        if (layerProfile(recipe, layer)?.let(::hasScanLists) == false) {
+            throw CodeplugEditException(mapOf("scanLists" to "are not something this radio has, so it has no scan list layout"))
+        }
+        val trimmed = layout.lists.map { it.copy(id = it.id.trim(), name = it.name.trim().replace(Regex("\\s+"), " ")) }
+        val errors = checkScanLayout(trimmed, layout.unscanned)
+        if (errors.isNotEmpty()) throw CodeplugEditException(errors)
+        return save(viewer, recipe, layer) { also(it.withScanLayout(trimmed, layout.unscanned.distinct())) }
+    }
+
+    /**
      * Adds a channel that exists only in this recipe: [input] holds an added channel's fields (see
      * [AddedChannel]), checked as the pool checks a hand-added record; a DMR one's talkgroup must be
      * one the viewer can see. It goes last in zone [zoneId] of the layer's zones as they apply now,
@@ -170,6 +232,12 @@ class CodeplugEditService(
         if (edits.zones != null) {
             next = if (zoneId == null) next.withLayout(edits.zones, edits.unzoned + channel.id)
             else next.withLayout(edits.zones!!.map { if (it.id == zoneId) it.copy(channelIds = it.channelIds + channel.id) else it }, edits.unzoned)
+        }
+        val lists = edits.scanLists
+        if (lists != null) {
+            // The layout places it: in the list its scan list names, or a new one, or in none.
+            val placed = ScanListLayout(lists, edits.unscanned + channel.id).channelMoved(channel.id, null, checked[CodeplugEdits.SCAN_LIST])
+            next = next.withScanLayout(placed.lists, placed.unscanned)
         }
         checkRadio(layered, layer, edits, next)
         recipeService.saveCodeplugEdits(recipe, layer, next)
@@ -199,6 +267,10 @@ class CodeplugEditService(
     /** The codeplug the layer's edits apply to: [transformed] with the layer's added channels. */
     private fun base(layer: String, transformed: CodeplugIR, edits: CodeplugEdits): CodeplugIR =
         CodeplugEditor(CodeplugEditor.stage(layer)).base(transformed, edits)
+
+    /** The scan lists as the layer's edits give them to [transformed], hidden channels included (ADR-0050). */
+    private fun scanLayout(layer: String, transformed: CodeplugIR, edits: CodeplugEdits): ScanListLayout =
+        CodeplugEditor(CodeplugEditor.stage(layer)).scanLayout(transformed, edits)
 
     /** The zones before any zone edit: the transforms', with the added channels in the zones they were added to. */
     private fun start(layer: String, transformed: CodeplugIR, edits: CodeplugEdits): ZoneLayout =
@@ -237,6 +309,7 @@ class CodeplugEditService(
             )
         }
         val present = transformed.channels.map { it.id }.toSet()
+        val profile = layered.profile
         return CodeplugEditorView(
             recipe = recipe,
             layer = layer,
@@ -252,8 +325,15 @@ class CodeplugEditService(
             settingSpecs = runCatching { specs(recipe, layer) }.getOrDefault(emptyList()),
             radioSettings = edits.radioSettings.filterValues { it != null }.mapValues { it.value!! },
             zoneSettings = edits.zoneSettings.mapValues { (_, values) -> values.filterValues { it != null }.mapValues { it.value!! } },
+            scanLayout = scanLayout(layer, layered.input, edits),
+            scanLaidOut = edits.scanLists != null,
+            scanOriginal = scanLayout(layer, layered.input, edits.withScanLayout(null)).lists.map { it.id }.toSet(),
+            hasScanLists = profile == null || hasScanLists(profile),
         )
     }
+
+    /** Whether radio [profile] keeps scan lists (ADR-0050, amendment for 15b). */
+    private fun hasScanLists(profile: DeviceProfile): Boolean = DeviceFeature.SCAN_LISTS in profile.features
 
     /** Removes every edit of channel [channelId] in this layer, as for an edit whose channel is gone. */
     fun forget(viewer: Account, recipeId: Long, layer: String, channelId: String): CodeplugEditsView {

@@ -1,0 +1,92 @@
+<%--
+  Copyright (c) 2026 Jon Brule (KC1ZDJ) <brulejr@gmail.com>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+--%>
+@import io.brulejr.generation.CodeplugEditorView
+@param editor: CodeplugEditorView
+@param errors: Map<String, String> = mapOf()
+@param oob: Boolean = false
+
+<%-- The Scan lists section's body (ADR-0050), loaded when the section first opens and sent back by every scan list
+     change. Changes carry the grid's filter by including #editor-zone. --%>
+!{val base = "/recipes/${editor.recipe.id}/codeplug/edit"}
+!{val lists = editor.scanLayout.lists}
+<div id="editor-scan-lists" hx-swap-oob="${if (oob) "outerHTML:#editor-scan-lists" else null}">
+    @if(errors.isNotEmpty())
+        <div class="alert alert-danger py-2" role="alert">
+            @for(e in errors.entries)<div><i class="bi bi-x-octagon me-1"></i>${e.key.substringAfterLast('.')} ${e.value}</div>@endfor
+        </div>
+    @endif
+    <p class="small text-body-secondary">Scan lists in the order the radios list them. Changing one takes over every
+        list from the transforms and the channels' scan list edits; channels new to the pool then join their own list
+        if it is here, or no list. A list left without channels is not written to the radio.</p>
+    @if(lists.isEmpty())
+        <p class="small text-body-secondary">No scan lists.</p>
+    @else
+        <table class="table table-sm align-middle small mb-2">
+            <tbody>
+            @for(entry in lists.withIndex())
+                !{val l = entry.value}
+                !{val count = "${l.channelIds.size} ${if (l.channelIds.size == 1) "channel" else "channels"}"}
+                <tr>
+                    <td style="min-width: 14rem">
+                        @if(editor.owned)
+                            <input name="name" value="${l.name}" maxlength="32" aria-label="name of scan list ${l.name}"
+                                   class="form-control form-control-sm" hx-post="${base}/scan-lists/${l.id}/name" hx-include="this, #editor-zone"
+                                   hx-trigger="change" hx-target="#editor-scan-lists" hx-swap="outerHTML">
+                        @else
+                            ${l.name}
+                        @endif
+                    </td>
+                    <td class="text-body-secondary text-nowrap">
+                        ${count}
+                        @if(editor.scanListAdded(l.id))<span class="badge text-bg-warning ms-1">added</span>@endif
+                        @if(l.channelIds.isEmpty())<span class="badge text-bg-secondary ms-1">not written</span>@endif
+                    </td>
+                    <td class="text-end text-nowrap">
+                        @if(editor.owned)
+                            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move scan list ${l.name} up"
+                                    disabled="${entry.index == 0}" hx-post="${base}/scan-lists/${l.id}/move?delta=-1" hx-include="#editor-zone"
+                                    hx-target="#editor-scan-lists" hx-swap="outerHTML"><i class="bi bi-arrow-up"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Move scan list ${l.name} down"
+                                    disabled="${entry.index == lists.size - 1}" hx-post="${base}/scan-lists/${l.id}/move?delta=1" hx-include="#editor-zone"
+                                    hx-target="#editor-scan-lists" hx-swap="outerHTML"><i class="bi bi-arrow-down"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" aria-label="Remove scan list ${l.name}"
+                                    hx-post="${base}/scan-lists/${l.id}/remove" hx-include="#editor-zone" hx-target="#editor-scan-lists" hx-swap="outerHTML"
+                                    hx-confirm="Remove scan list ${l.name}? Its channels in no other list are then scanned in none." data-confirm-label="Remove">
+                                <i class="bi bi-trash"></i></button>
+                        @endif
+                    </td>
+                </tr>
+            @endfor
+            @if(editor.unscannedCount > 0)
+                <tr><td class="text-body-secondary">In no scan list</td><td class="text-body-secondary">${editor.unscannedCount} ${if (editor.unscannedCount == 1) "channel" else "channels"}</td><td></td></tr>
+            @endif
+            </tbody>
+        </table>
+    @endif
+    @if(editor.owned)
+        <form class="d-flex gap-2" hx-post="${base}/scan-lists" hx-include="#editor-zone" hx-target="#editor-scan-lists" hx-swap="outerHTML">
+            <input name="name" maxlength="32" required placeholder="New scan list name" aria-label="New scan list name"
+                   class="form-control form-control-sm w-auto">
+            <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1"></i>Add scan list</button>
+        </form>
+    @endif
+</div>

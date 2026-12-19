@@ -36,6 +36,7 @@ import io.brulejr.pluginapi.report.ReportEntry
 import io.brulejr.pluginapi.report.ReportStage
 import io.brulejr.pluginapi.report.Severity
 import io.brulejr.pluginapi.target.ArtifactSink
+import io.brulejr.pluginapi.target.DeviceFeature
 import io.brulejr.pluginapi.target.DeviceLimits
 import io.brulejr.pluginapi.target.DeviceProfile
 import io.brulejr.pluginapi.target.TargetContext
@@ -361,6 +362,8 @@ class QdmrTargetPlugin(private val datafill: QdmrTargetDatafill) : TargetPlugin 
                 rxGroupListNameLength = 16,
                 talkgroupNameLength = 16,
             ),
+            // No scan lists: the editor drops them, so the codeplug editor offers no scan list layout (ADR-0050).
+            features = setOf(DeviceFeature.ANALOG, DeviceFeature.DMR, DeviceFeature.DUAL_TIMESLOT),
         )
 
         /** dmrconf's `--radio` name for each profile that is one radio. */

@@ -33,6 +33,10 @@ package io.brulejr.recipe
  *   keeps the transforms' zones
  * @property unzoned with [zones], the channels the layout puts in no zone, in order, so they are
  *   not taken for channels new to the pool
+ * @property scanLists the whole scan list layout (ADR-0050), lists and their channels in order; null when the layer
+ *   keeps the scan lists the transforms and the channels' scan list edits give
+ * @property unscanned with [scanLists], the channels the layout puts in no scan list, so they are not taken for
+ *   channels new to the pool
  * @property added the channels that exist only in this recipe, in the order they were added
  * @property settings a radio layer's radio-only settings per channel id (ADR-0047): key to value
  * @property zoneSettings a radio layer's radio-only settings per zone id, the fitted zone's
@@ -44,12 +48,14 @@ data class CodeplugEdits(
     val hidden: Set<String> = emptySet(),
     val zones: List<LayoutZone>? = null,
     val unzoned: List<String> = emptyList(),
+    val scanLists: List<LayoutScanList>? = null,
+    val unscanned: List<String> = emptyList(),
     val added: List<AddedChannel> = emptyList(),
     val settings: Map<String, Map<String, String?>> = emptyMap(),
     val zoneSettings: Map<String, Map<String, String?>> = emptyMap(),
     val radioSettings: Map<String, String?> = emptyMap(),
 ) {
-    fun isEmpty(): Boolean = channels.isEmpty() && hidden.isEmpty() && zones == null && added.isEmpty() &&
+    fun isEmpty(): Boolean = channels.isEmpty() && hidden.isEmpty() && zones == null && scanLists == null && added.isEmpty() &&
         settings.isEmpty() && zoneSettings.isEmpty() && radioSettings.isEmpty()
 
     /** Whether this layer sets any radio-only setting, at any level. */
@@ -72,6 +78,16 @@ data class CodeplugEdits(
     /** These edits with [zones] and [unzoned] as the whole layout, or none for null. */
     fun withLayout(zones: List<LayoutZone>?, unzoned: List<String> = emptyList()): CodeplugEdits =
         copy(zones = zones, unzoned = if (zones == null) emptyList() else unzoned)
+
+    /**
+     * These edits with [lists] and [unscanned] as the whole scan list layout, or none for null. A layout takes over
+     * the channels' scan list edits, which are dropped: the layout holds what they did (ADR-0050, decision 8).
+     */
+    fun withScanLayout(lists: List<LayoutScanList>?, unscanned: List<String> = emptyList()): CodeplugEdits {
+        if (lists == null) return copy(scanLists = null, unscanned = emptyList())
+        val fields = channels.mapValues { (_, fields) -> fields - SCAN_LIST }.filterValues { it.isNotEmpty() }
+        return copy(scanLists = lists, unscanned = unscanned, channels = fields)
+    }
 
     /** These edits with [channelId]'s [fields] set, over its earlier ones. */
     fun withFields(channelId: String, fields: Map<String, String?>): CodeplugEdits =
@@ -116,6 +132,8 @@ data class CodeplugEdits(
         settings = settings - id,
         zones = zones?.map { it.copy(channelIds = it.channelIds - id) },
         unzoned = unzoned - id,
+        scanLists = scanLists?.map { it.copy(channelIds = it.channelIds - id) },
+        unscanned = unscanned - id,
     )
 
     /** The channel ids these edits name, radio-only settings included; the added channels are not among them. */
@@ -139,5 +157,8 @@ data class CodeplugEdits(
 
         /** The layer replayed after the transform chain, for every radio of the recipe. */
         const val COMMON = "common"
+
+        /** The channel field naming its scan list. */
+        const val SCAN_LIST = "scanList"
     }
 }
